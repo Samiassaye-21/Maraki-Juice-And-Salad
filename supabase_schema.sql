@@ -133,22 +133,22 @@ CREATE POLICY "Public write app_state" ON public.app_state FOR ALL USING (true);
 -- 8. Seed Official 16 Takeaway Food Menu Items
 INSERT INTO public.menu_items (id, name, english_name, category, menu_type, price, container_type, is_available, emoji, image_url, description)
 VALUES 
-    ('m1', 'ማራኪ ኮምቦ ሳላድ', 'Maraki Combo Salad', 'Salad', 'Food', 430, 'box', true, '🥗✨', 'https://images.unsplash.com/photo-1540420773420-3366772f4999?auto=format&fit=crop&w=600&q=80', 'የተሟላ ማራኪ ኮምቦ ሳላድ በአቮካዶ፣ ዶሮና ትኩስ አትክልት'),
-    ('m2', 'ሳላድ', 'Salad', 'Salad', 'Food', 320, 'box', true, '🥗', 'https://images.unsplash.com/photo-1512621776951-a57141f2eefd?auto=format&fit=crop&w=600&q=80', 'ትኩስ ሰላጣ ከአትክልትና ድሬሲንግ ጋር'),
-    ('m3', 'ፓስታ በሳላድ', 'Pasta with Salad', 'Pasta & Rice', 'Food', 320, 'box', true, '🍝🥗', 'https://images.unsplash.com/photo-1551183053-bf91a1d81141?auto=format&fit=crop&w=600&q=80', 'ጣፋጭ የተቀቀለ ፓስታ ከትኩስ ሰላጣ ጋር'),
-    ('m4', 'ሩዝ በሳላድ', 'Rice with Salad', 'Pasta & Rice', 'Food', 320, 'box', true, '🍚🥗', 'https://images.unsplash.com/photo-1512058564366-18510be2db19?auto=format&fit=crop&w=600&q=80', 'ጥሩ ተደርጎ የተዘጋጀ ሩዝ ከሰላጣ ጋር'),
-    ('m5', 'ፓስታ በአትክልት', 'Pasta with Vegetables', 'Pasta & Rice', 'Food', 320, 'box', true, '🍝🥦', 'https://images.unsplash.com/photo-1621996346565-e3d5d6281691?auto=format&fit=crop&w=600&q=80', 'ፓስታ ከተለያዩ ትኩስ አትክልቶች ጋር'),
-    ('m6', 'ሩዝ በአትክልት', 'Rice with Vegetables', 'Pasta & Rice', 'Food', 320, 'box', true, '🍚🥕', 'https://images.unsplash.com/photo-1603133872878-684f208fb84b?auto=format&fit=crop&w=600&q=80', 'በካሮት፣ አተርና ጥቅል ጎመን የተዘጋጀ አትክልት ሩዝ'),
-    ('m7', 'ፓስታ በእንቁላል', 'Pasta with Egg', 'Pasta & Rice', 'Food', 320, 'box', true, '🍝🥚', 'https://images.unsplash.com/photo-1546549032-9571cd6b27df?auto=format&fit=crop&w=600&q=80', 'ፓስታ በእንቁላል ተዘጋጅቶ የቀረበ'),
-    ('m8', 'ሩዝ በእንቁላል', 'Rice with Egg', 'Pasta & Rice', 'Food', 320, 'box', true, '🍚🥚', 'https://images.unsplash.com/photo-1569718212165-3a8278d5f624?auto=format&fit=crop&w=600&q=80', 'በእንቁላል የተጠበሰ ጣፋጭ ሩዝ'),
-    ('m9', 'እንቁላል ፍርፍር', 'Egg Firfir', 'Eggs & Firfir', 'Food', 230, 'box', true, '🍳', 'https://images.unsplash.com/photo-1525351484163-7529414344d8?auto=format&fit=crop&w=600&q=80', 'በባህላዊ መንገድ በሽንኩርትና ቃሪያ የተዘጋጀ እንቁላል ፍርፍር'),
-    ('m10', 'እንቁላል ስልስ', 'Egg Sils', 'Eggs & Firfir', 'Food', 230, 'box', true, '🍳🍅', 'https://images.unsplash.com/photo-1565299585323-38d6b0865b47?auto=format&fit=crop&w=600&q=80', 'በጣፋጭ የቲማቲም ስልስ የተሰራ ትኩስ እንቁላል'),
-    ('m11', 'እንቁላል ሳንድዊች', 'Egg Sandwich', 'Sandwiches', 'Food', 120, 'box', true, '🥪🥚', 'https://images.unsplash.com/photo-1528735602780-2552fd46c7af?auto=format&fit=crop&w=600&q=80', 'ትኩስ የእንቁላል ሳንድዊች በሰላጣና ቲማቲም'),
-    ('m12', 'አትክልት ሳንድዊች', 'Vegetable Sandwich', 'Sandwiches', 'Food', 100, 'box', true, '🥪🥑', 'https://images.unsplash.com/photo-1509722747041-616f39b57569?auto=format&fit=crop&w=600&q=80', 'በአቮካዶና ትኩስ አትክልት የተዘጋጀ ሳንድዊች'),
-    ('m13', 'ፍሩት ፓንች', 'Fruit Punch', 'Salad', 'Food', 320, 'box', true, '🍍🥭', 'https://images.unsplash.com/photo-1519996529931-28324d5a630e?auto=format&fit=crop&w=600&q=80', 'ማንጎ፣ ፓፓያ፣ አናናስና ሙዝ በማር የተዘጋጀ የፍራፍሬ ቦውል'),
-    ('m14', 'ፍርፍር', 'Firfir', 'Eggs & Firfir', 'Food', 200, 'box', true, '🥘', 'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?auto=format&fit=crop&w=600&q=80', 'በበርበሬና ቅመማቅመም የተዘጋጀ የእንጀራ ፍርፍር'),
-    ('m15', 'ፓስታ በስጎ', 'Pasta with Sugo', 'Pasta & Rice', 'Food', 200, 'box', true, '🍝🍅', 'https://images.unsplash.com/photo-1551183053-bf91a1d81141?auto=format&fit=crop&w=600&q=80', 'በልዩ የቲማቲም ስጎ የተሰራ ትኩስ ፓስታ'),
-    ('m16', 'ቴስቲሶያ', 'Tasty Soya', 'Eggs & Firfir', 'Food', 200, 'box', true, '🍲🌱', 'https://images.unsplash.com/photo-1543339308-43e59d6b73a6?auto=format&fit=crop&w=600&q=80', 'በጥሩ ቅመም የተዘጋጀ ጣፋጭ የአኩሪ አተር ወጥ (ቴስቲሶያ)')
+    ('m1', 'ማራኪ ኮምቦ ሳላድ', 'Maraki Combo Salad', 'Salad', 'Food', 430, 'box', true, '🥗✨', '/menu-images/m1.jpg', 'የተሟላ ማራኪ ኮምቦ ሳላድ በአቮካዶ፣ ዶሮና ትኩስ አትክልት'),
+    ('m2', 'ሳላድ', 'Salad', 'Salad', 'Food', 320, 'box', true, '🥗', '/menu-images/m2.jpg', 'ትኩስ ሰላጣ ከአትክልትና ድሬሲንግ ጋር'),
+    ('m3', 'ፓስታ በሳላድ', 'Pasta with Salad', 'Pasta & Rice', 'Food', 320, 'box', true, '🍝🥗', '/menu-images/m3.jpg', 'ጣፋጭ የተቀቀለ ፓስታ ከትኩስ ሰላጣ ጋር'),
+    ('m4', 'ሩዝ በሳላድ', 'Rice with Salad', 'Pasta & Rice', 'Food', 320, 'box', true, '🍚🥗', '/menu-images/m4.jpg', 'ጥሩ ተደርጎ የተዘጋጀ ሩዝ ከሰላጣ ጋር'),
+    ('m5', 'ፓስታ በአትክልት', 'Pasta with Vegetables', 'Pasta & Rice', 'Food', 320, 'box', true, '🍝🥦', '/menu-images/m5.jpg', 'ፓስታ ከተለያዩ ትኩስ አትክልቶች ጋር'),
+    ('m6', 'ሩዝ በአትክልት', 'Rice with Vegetables', 'Pasta & Rice', 'Food', 320, 'box', true, '🍚🥕', '/menu-images/m6.jpg', 'በካሮት፣ አተርና ጥቅል ጎመን የተዘጋጀ አትክልት ሩዝ'),
+    ('m7', 'ፓስታ በእንቁላል', 'Pasta with Egg', 'Pasta & Rice', 'Food', 320, 'box', true, '🍝🥚', '/menu-images/m7.jpg', 'ፓስታ በእንቁላል ተዘጋጅቶ የቀረበ'),
+    ('m8', 'ሩዝ በእንቁላል', 'Rice with Egg', 'Pasta & Rice', 'Food', 320, 'box', true, '🍚🥚', '/menu-images/m8.jpg', 'በእንቁላል የተጠበሰ ጣፋጭ ሩዝ'),
+    ('m9', 'እንቁላል ፍርፍር', 'Egg Firfir', 'Eggs & Firfir', 'Food', 230, 'box', true, '🍳', '/menu-images/m9.jpg', 'በባህላዊ መንገድ በሽንኩርትና ቃሪያ የተዘጋጀ እንቁላል ፍርፍር'),
+    ('m10', 'እንቁላል ስልስ', 'Egg Sils', 'Eggs & Firfir', 'Food', 230, 'box', true, '🍳🍅', '/menu-images/m10.jpg', 'በጣፋጭ የቲማቲም ስልስ የተሰራ ትኩስ እንቁላል'),
+    ('m11', 'እንቁላል ሳንድዊች', 'Egg Sandwich', 'Sandwiches', 'Food', 120, 'box', true, '🥪🥚', '/menu-images/m11.jpg', 'ትኩስ የእንቁላል ሳንድዊች በሰላጣና ቲማቲም'),
+    ('m12', 'አትክልት ሳንድዊች', 'Vegetable Sandwich', 'Sandwiches', 'Food', 100, 'box', true, '🥪🥑', '/menu-images/m12.jpg', 'በአቮካዶና ትኩስ አትክልት የተዘጋጀ ሳንድዊች'),
+    ('m13', 'ፍሩት ፓንች', 'Fruit Punch', 'Salad', 'Food', 320, 'box', true, '🍍🥭', '/menu-images/m13.jpg', 'ማንጎ፣ ፓፓያ፣ አናናስና ሙዝ በማር የተዘጋጀ የፍራፍሬ ቦውል'),
+    ('m14', 'ፍርፍር', 'Firfir', 'Eggs & Firfir', 'Food', 200, 'box', true, '🥘', '/menu-images/m14.jpg', 'በበርበሬና ቅመማቅመም የተዘጋጀ የእንጀራ ፍርፍር'),
+    ('m15', 'ፓስታ በስጎ', 'Pasta with Sugo', 'Pasta & Rice', 'Food', 200, 'box', true, '🍝🍅', '/menu-images/m3.jpg', 'በልዩ የቲማቲም ስጎ የተሰራ ትኩስ ፓስታ'),
+    ('m16', 'ቴስቲሶያ', 'Tasty Soya', 'Eggs & Firfir', 'Food', 200, 'box', true, '🍲🌱', '/menu-images/m16.jpg', 'በጥሩ ቅመም የተዘጋጀ ጣፋጭ የአኩሪ አተር ወጥ (ቴስቲሶያ)')
 ON CONFLICT (id) DO UPDATE 
 SET name = EXCLUDED.name,
     english_name = EXCLUDED.english_name,

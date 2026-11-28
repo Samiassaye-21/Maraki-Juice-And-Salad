@@ -91,7 +91,7 @@ import {
   Flame,
   ChevronRight
 } from 'lucide-react';
-import { dbService, isSupabaseConfigured, setApplyingRemoteSync } from './lib/supabaseClient';
+import { dbService, isSupabaseConfigured, setApplyingRemoteSync, resolveFastMenuImageUrl } from './lib/supabaseClient';
 import { TRANSLATIONS } from './utils/i18n';
 
 export const MARAKI_REAL_FOOD_MENU = [
@@ -104,7 +104,7 @@ export const MARAKI_REAL_FOOD_MENU = [
     containerType: 'box', 
     isAvailable: true, 
     emoji: '🥗✨',
-    imageUrl: 'https://images.unsplash.com/photo-1540420773420-3366772f4999?auto=format&fit=crop&w=600&q=80',
+    imageUrl: '/menu-images/m1.jpg',
     description: 'የተሟላ ማራኪ ኮምቦ ሳላድ በአቮካዶ፣ ዶሮና ትኩስ አትክልት'
   },
   { 
@@ -116,7 +116,7 @@ export const MARAKI_REAL_FOOD_MENU = [
     containerType: 'box', 
     isAvailable: true, 
     emoji: '🥗',
-    imageUrl: 'https://images.unsplash.com/photo-1512621776951-a57141f2eefd?auto=format&fit=crop&w=600&q=80',
+    imageUrl: '/menu-images/m2.jpg',
     description: 'ትኩስ ሰላጣ ከአትክልትና ድሬሲንግ ጋር'
   },
   { 
@@ -128,7 +128,7 @@ export const MARAKI_REAL_FOOD_MENU = [
     containerType: 'box', 
     isAvailable: true, 
     emoji: '🍝🥗',
-    imageUrl: 'https://images.unsplash.com/photo-1551183053-bf91a1d81141?auto=format&fit=crop&w=600&q=80',
+    imageUrl: '/menu-images/m3.jpg',
     description: 'ጣፋጭ የተቀቀለ ፓስታ ከትኩስ ሰላጣ ጋር'
   },
   { 
@@ -140,7 +140,7 @@ export const MARAKI_REAL_FOOD_MENU = [
     containerType: 'box', 
     isAvailable: true, 
     emoji: '🍚🥗',
-    imageUrl: 'https://images.unsplash.com/photo-1512058564366-18510be2db19?auto=format&fit=crop&w=600&q=80',
+    imageUrl: '/menu-images/m4.jpg',
     description: 'ጥሩ ተደርጎ የተዘጋጀ ሩዝ ከሰላጣ ጋር'
   },
   { 
@@ -152,7 +152,7 @@ export const MARAKI_REAL_FOOD_MENU = [
     containerType: 'box', 
     isAvailable: true, 
     emoji: '🍝🥦',
-    imageUrl: 'https://images.unsplash.com/photo-1608897013039-887f21d8c804?auto=format&fit=crop&w=600&q=80',
+    imageUrl: '/menu-images/m5.jpg',
     description: 'ፓስታ ከተለያዩ ትኩስ አትክልቶች ጋር'
   },
   { 
@@ -164,7 +164,7 @@ export const MARAKI_REAL_FOOD_MENU = [
     containerType: 'box', 
     isAvailable: true, 
     emoji: '🍚🥕',
-    imageUrl: 'https://images.unsplash.com/photo-1603133872878-684f208fb84b?auto=format&fit=crop&w=600&q=80',
+    imageUrl: '/menu-images/m6.jpg',
     description: 'በካሮት፣ አተርና ጥቅል ጎመን የተዘጋጀ አትክልት ሩዝ'
   },
   { 
@@ -176,7 +176,7 @@ export const MARAKI_REAL_FOOD_MENU = [
     containerType: 'box', 
     isAvailable: true, 
     emoji: '🍝🥚',
-    imageUrl: 'https://images.unsplash.com/photo-1546549032-9571cd6b27df?auto=format&fit=crop&w=600&q=80',
+    imageUrl: '/menu-images/m7.jpg',
     description: 'ፓስታ በእንቁላል ተዘጋጅቶ የቀረበ'
   },
   { 
@@ -188,7 +188,7 @@ export const MARAKI_REAL_FOOD_MENU = [
     containerType: 'box', 
     isAvailable: true, 
     emoji: '🍚🥚',
-    imageUrl: 'https://images.unsplash.com/photo-1569718212165-3a8278d5f624?auto=format&fit=crop&w=600&q=80',
+    imageUrl: '/menu-images/m8.jpg',
     description: 'በእንቁላል የተጠበሰ ጣፋጭ ሩዝ'
   },
   { 
@@ -200,7 +200,7 @@ export const MARAKI_REAL_FOOD_MENU = [
     containerType: 'box', 
     isAvailable: true, 
     emoji: '🍳',
-    imageUrl: 'https://images.unsplash.com/photo-1525351484163-7529414344d8?auto=format&fit=crop&w=600&q=80',
+    imageUrl: '/menu-images/m9.jpg',
     description: 'በባህላዊ መንገድ በሽንኩርትና ቃሪያ የተዘጋጀ እንቁላል ፍርፍር'
   },
   { 
@@ -212,7 +212,7 @@ export const MARAKI_REAL_FOOD_MENU = [
     containerType: 'box', 
     isAvailable: true, 
     emoji: '🍳🍅',
-    imageUrl: 'https://images.unsplash.com/photo-1565299585323-38d6b0865b47?auto=format&fit=crop&w=600&q=80',
+    imageUrl: '/menu-images/m10.jpg',
     description: 'በጣፋጭ የቲማቲም ስልስ የተሰራ ትኩስ እንቁላል'
   },
   { 
@@ -224,7 +224,7 @@ export const MARAKI_REAL_FOOD_MENU = [
     containerType: 'box', 
     isAvailable: true, 
     emoji: '🥪🥚',
-    imageUrl: 'https://images.unsplash.com/photo-1528735602780-2552fd46c7af?auto=format&fit=crop&w=600&q=80',
+    imageUrl: '/menu-images/m11.jpg',
     description: 'ትኩስ የእንቁላል ሳንድዊች በሰላጣና ቲማቲም'
   },
   { 
@@ -236,7 +236,7 @@ export const MARAKI_REAL_FOOD_MENU = [
     containerType: 'box', 
     isAvailable: true, 
     emoji: '🥪🥑',
-    imageUrl: 'https://images.unsplash.com/photo-1509722747041-616f39b57569?auto=format&fit=crop&w=600&q=80',
+    imageUrl: '/menu-images/m12.jpg',
     description: 'በአቮካዶና ትኩስ አትክልት የተዘጋጀ ሳንድዊች'
   },
   { 
@@ -248,7 +248,7 @@ export const MARAKI_REAL_FOOD_MENU = [
     containerType: 'box', 
     isAvailable: true, 
     emoji: '🍍🥭',
-    imageUrl: 'https://images.unsplash.com/photo-1519996529931-28324d5a630e?auto=format&fit=crop&w=600&q=80',
+    imageUrl: '/menu-images/m13.jpg',
     description: 'ማንጎ፣ ፓፓያ፣ አናናስና ሙዝ በማር የተዘጋጀ የፍራፍሬ ቦውል'
   },
   { 
@@ -260,7 +260,7 @@ export const MARAKI_REAL_FOOD_MENU = [
     containerType: 'box', 
     isAvailable: true, 
     emoji: '🥘',
-    imageUrl: 'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?auto=format&fit=crop&w=600&q=80',
+    imageUrl: '/menu-images/m14.jpg',
     description: 'በበርበሬና ቅመማቅመም የተዘጋጀ የእንጀራ ፍርፍር'
   },
   { 
@@ -272,7 +272,7 @@ export const MARAKI_REAL_FOOD_MENU = [
     containerType: 'box', 
     isAvailable: true, 
     emoji: '🍝🍅',
-    imageUrl: 'https://images.unsplash.com/photo-1551183053-bf91a1d81141?auto=format&fit=crop&w=600&q=80',
+    imageUrl: '/menu-images/m3.jpg',
     description: 'በልዩ የቲማቲም ስጎ የተሰራ ትኩስ ፓስታ'
   },
   { 
@@ -285,7 +285,7 @@ export const MARAKI_REAL_FOOD_MENU = [
     containerType: 'box', 
     isAvailable: true, 
     emoji: '🍲🌱',
-    imageUrl: 'https://images.unsplash.com/photo-1543339308-43e59d6b73a6?auto=format&fit=crop&w=600&q=80',
+    imageUrl: '/menu-images/m16.jpg',
     description: 'በጥሩ ቅመም የተዘጋጀ ጣፋጭ የአኩሪ አተር ወጥ (ቴስቲሶያ)'
   },
   // Authentic Maraki Juices & Smoothies
@@ -299,7 +299,7 @@ export const MARAKI_REAL_FOOD_MENU = [
     containerType: 'cup', 
     isAvailable: true, 
     emoji: '🥤✨',
-    imageUrl: 'https://images.unsplash.com/photo-1546173159-315724a31696?auto=format&fit=crop&w=600&q=80',
+    imageUrl: '/menu-images/j1.jpg',
     description: 'በአቮካዶ፣ ማንጎ፣ ፓፓያና ብርቱካን የተዘጋጀ ልዩ ማራኪ ስፔሻል ጁስ'
   },
   { 
@@ -312,7 +312,7 @@ export const MARAKI_REAL_FOOD_MENU = [
     containerType: 'cup', 
     isAvailable: true, 
     emoji: '🍹',
-    imageUrl: 'https://images.unsplash.com/photo-1553530666-ba11a7da3888?auto=format&fit=crop&w=600&q=80',
+    imageUrl: '/menu-images/j2.jpg',
     description: 'ጣፋጭ የማንጎና አቮካዶ ባለሁለት ቀለም ስፕሪስ'
   },
   { 
@@ -325,7 +325,7 @@ export const MARAKI_REAL_FOOD_MENU = [
     containerType: 'cup', 
     isAvailable: true, 
     emoji: '🥑🥤',
-    imageUrl: 'https://images.unsplash.com/photo-1540420773420-3366772f4999?auto=format&fit=crop&w=600&q=80',
+    imageUrl: '/menu-images/m1.jpg',
     description: 'ወፍራም ትኩስ አቮካዶ በሎሚና በቪምቶ'
   },
   { 
@@ -338,7 +338,7 @@ export const MARAKI_REAL_FOOD_MENU = [
     containerType: 'cup', 
     isAvailable: true, 
     emoji: '🥭🥤',
-    imageUrl: 'https://images.unsplash.com/photo-1546833999-b9f581a1996d?auto=format&fit=crop&w=600&q=80',
+    imageUrl: '/menu-images/j4.jpg',
     description: 'የሀዋሳ የተመረጠ ትኩስና ጣፋጭ ማንጎ ጁስ'
   },
   { 
@@ -351,7 +351,7 @@ export const MARAKI_REAL_FOOD_MENU = [
     containerType: 'cup', 
     isAvailable: true, 
     emoji: '🍈🥤',
-    imageUrl: 'https://images.unsplash.com/photo-1517456793572-1d8efd6dc135?auto=format&fit=crop&w=600&q=80',
+    imageUrl: '/menu-images/j5.jpg',
     description: 'በሎሚና በበረዶ የተዘጋጀ ትኩስ ፓፓያ ጁስ'
   },
   { 
@@ -364,7 +364,7 @@ export const MARAKI_REAL_FOOD_MENU = [
     containerType: 'cup', 
     isAvailable: true, 
     emoji: '🍊🥤',
-    imageUrl: 'https://images.unsplash.com/photo-1613478223719-2ab802602423?auto=format&fit=crop&w=600&q=80',
+    imageUrl: '/menu-images/j6.jpg',
     description: '100% ንፁህ የተጨመቀ የብርቱካን ጭማቂ'
   },
   { 
@@ -377,7 +377,7 @@ export const MARAKI_REAL_FOOD_MENU = [
     containerType: 'cup', 
     isAvailable: true, 
     emoji: '🍉🥤',
-    imageUrl: 'https://images.unsplash.com/photo-1589733955941-5eeaf752f6dd?auto=format&fit=crop&w=600&q=80',
+    imageUrl: '/menu-images/j7.jpg',
     description: 'ትኩስ የበጋ ቀዝቃዛ የሐባብ ጭማቂ'
   },
   { 
@@ -390,7 +390,7 @@ export const MARAKI_REAL_FOOD_MENU = [
     containerType: 'cup', 
     isAvailable: true, 
     emoji: '🍍🥤',
-    imageUrl: 'https://images.unsplash.com/photo-1550258987-190a2d41a8ba?auto=format&fit=crop&w=600&q=80',
+    imageUrl: '/menu-images/j8.jpg',
     description: 'የተመረጠ ትኩስ አናናስ በበረዶ'
   }
 ];
@@ -669,7 +669,16 @@ export default function App() {
   const [foodMenu, setFoodMenu] = useState(() => {
     try {
       const saved = localStorage.getItem('maraki_chef_food_menu_v2');
-      return saved ? JSON.parse(saved) : MARAKI_REAL_FOOD_MENU;
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          return parsed.map(item => ({
+            ...item,
+            imageUrl: resolveFastMenuImageUrl(item.id, item.imageUrl)
+          }));
+        }
+      }
+      return MARAKI_REAL_FOOD_MENU;
     } catch (e) {
       return MARAKI_REAL_FOOD_MENU;
     }
@@ -876,14 +885,16 @@ export default function App() {
           const prevById = new Map(prev.map(i => [i.id, i]));
           return remoteMenu.map(item => {
             const existing = prevById.get(item.id);
+            const fastImageUrl = resolveFastMenuImageUrl(item.id, item.imageUrl ?? existing?.imageUrl);
             return existing
               ? {
                   ...existing,
                   ...item,
+                  imageUrl: fastImageUrl,
                   homePrice: item.homePrice ?? existing.homePrice ?? null,
                   originalPrice: item.originalPrice ?? existing.originalPrice ?? null
                 }
-              : item;
+              : { ...item, imageUrl: fastImageUrl };
           });
         });
       }
@@ -2520,24 +2531,22 @@ export default function App() {
                           >
                             {/* Dish Image Header */}
                             <div className="w-full h-36 relative bg-slate-100 dark:bg-slate-800 overflow-hidden">
+                              <div className="image-icon-fallback w-full h-full flex items-center justify-center bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
+                                {isDrink ? <CupSoda className="w-10 h-10" /> : <UtensilsCrossed className="w-10 h-10" />}
+                              </div>
                               {dish.imageUrl && (
                                 <img
                                   src={dish.imageUrl}
-                                  alt={primaryTitle}
+                                  alt=""
+                                  aria-hidden="true"
+                                  loading="eager"
+                                  decoding="async"
                                   onError={(e) => {
                                     e.currentTarget.style.display = 'none';
-                                    const fallback = e.currentTarget.parentElement.querySelector('.image-icon-fallback');
-                                    if (fallback) fallback.style.display = 'flex';
                                   }}
-                                  className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                                  className="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                                 />
                               )}
-                              <div
-                                className="image-icon-fallback w-full h-full items-center justify-center bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
-                                style={{ display: dish.imageUrl ? 'none' : 'flex' }}
-                              >
-                                {isDrink ? <CupSoda className="w-10 h-10" /> : <UtensilsCrossed className="w-10 h-10" />}
-                              </div>
 
                               {/* Packaging Badge */}
                               <div className="absolute top-2.5 left-2.5 bg-slate-900/75 backdrop-blur-md text-white text-[10px] font-bold px-2 py-1 rounded-lg flex items-center gap-1 border border-white/15">

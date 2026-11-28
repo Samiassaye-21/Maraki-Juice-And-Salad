@@ -1,6 +1,45 @@
 import { createClient } from '@supabase/supabase-js';
 import { getOrderBeuMetrics } from '../utils/beuHelpers';
 
+export const DEFAULT_LOCAL_MENU_IMAGES = {
+  m1: '/menu-images/m1.jpg',
+  m2: '/menu-images/m2.jpg',
+  m3: '/menu-images/m3.jpg',
+  m4: '/menu-images/m4.jpg',
+  m5: '/menu-images/m5.jpg',
+  m6: '/menu-images/m6.jpg',
+  m7: '/menu-images/m7.jpg',
+  m8: '/menu-images/m8.jpg',
+  m9: '/menu-images/m9.jpg',
+  m10: '/menu-images/m10.jpg',
+  m11: '/menu-images/m11.jpg',
+  m12: '/menu-images/m12.jpg',
+  m13: '/menu-images/m13.jpg',
+  m14: '/menu-images/m14.jpg',
+  m15: '/menu-images/m3.jpg',
+  m16: '/menu-images/m16.jpg',
+  j1: '/menu-images/j1.jpg',
+  j2: '/menu-images/j2.jpg',
+  j3: '/menu-images/m1.jpg',
+  j4: '/menu-images/j4.jpg',
+  j5: '/menu-images/j5.jpg',
+  j6: '/menu-images/j6.jpg',
+  j7: '/menu-images/j7.jpg',
+  j8: '/menu-images/j8.jpg'
+};
+
+/**
+ * Resolve menu image URL so default items always load instantly from local optimized assets
+ * instead of slow external Unsplash CDNs, while preserving custom owner-uploaded photos.
+ */
+export function resolveFastMenuImageUrl(id, rawUrl) {
+  const localDefault = id ? DEFAULT_LOCAL_MENU_IMAGES[id] : undefined;
+  if (!rawUrl || String(rawUrl).startsWith('https://images.unsplash.com/')) {
+    return localDefault || rawUrl || undefined;
+  }
+  return rawUrl;
+}
+
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL || '';
 const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY || '';
 
@@ -166,7 +205,7 @@ export const dbService = {
           containerType: row.container_type || 'box',
           isAvailable: row.is_available !== false,
           emoji: row.emoji || (row.container_type === 'cup' ? '🥤' : '🥗'),
-          imageUrl: row.image_url || undefined,
+          imageUrl: resolveFastMenuImageUrl(row.id, row.image_url),
           description: row.description || ''
         }));
       } catch (err) {
