@@ -198,3 +198,33 @@ CREATE TABLE IF NOT EXISTS public.inventory_transactions (
     tx_date DATE DEFAULT CURRENT_DATE,
     created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
 );
+
+
+ALTER TABLE public.ingredients ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.product_recipes ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.inventory_transactions ENABLE ROW LEVEL SECURITY;
+
+CREATE POLICY "Public read/write ingredients" ON public.ingredients FOR ALL USING (true) WITH CHECK (true);
+CREATE POLICY "Public read/write product_recipes" ON public.product_recipes FOR ALL USING (true) WITH CHECK (true);
+CREATE POLICY "Public read/write inventory_transactions" ON public.inventory_transactions FOR ALL USING (true) WITH CHECK (true);
+
+-- 10. Seed Official 8 Juice Menu Items
+INSERT INTO public.menu_items (id, name, english_name, category, menu_type, price, container_type, is_available, emoji, image_url, description)
+VALUES
+    ('j1', 'ማራኪ ስፔሻል ጁስ', 'Maraki Special Mixed Juice', 'Juices', 'Juice', 180, 'cup', true, '🥤✨', '/menu-images/j1.jpg', 'በአቮካዶ፣ ማንጎ፣ ፓፓያና ብርቱካን የተዘጋጀ ልዩ ማራኪ ስፔሻል ጁስ'),
+    ('j2', 'ስፕሪስ ጁስ', 'Spris Juice (Layered)', 'Juices', 'Juice', 150, 'cup', true, '🍹', '/menu-images/j2.jpg', 'ጣፋጭ የማንጎና አቮካዶ ባለሁለት ቀለም ስፕሪስ'),
+    ('j3', 'አቮካዶ ጁስ', 'Avocado Juice', 'Juices', 'Juice', 140, 'cup', true, '🥑🥤', '/menu-images/m1.jpg', 'ወፍራም ትኩስ አቮካዶ በሎሚና በቪምቶ'),
+    ('j4', 'ማንጎ ጁስ', 'Mango Juice', 'Juices', 'Juice', 150, 'cup', true, '🥭🥤', '/menu-images/j4.jpg', 'የሀዋሳ የተመረጠ ትኩስና ጣፋጭ ማንጎ ጁስ'),
+    ('j5', 'ፓፓያ ጁስ', 'Papaya Juice', 'Juices', 'Juice', 130, 'cup', true, '🍈🥤', '/menu-images/j5.jpg', 'በሎሚና በበረዶ የተዘጋጀ ትኩስ ፓፓያ ጁስ'),
+    ('j6', 'ብርቱካን ጁስ', 'Fresh Orange Juice', 'Juices', 'Juice', 160, 'cup', true, '🍊🥤', '/menu-images/j6.jpg', '100% ንፁህ የተጨመቀ የብርቱካን ጭማቂ'),
+    ('j7', 'ሐባብ ጁስ', 'Watermelon Juice', 'Juices', 'Juice', 140, 'cup', true, '🍉🥤', '/menu-images/j7.jpg', 'ትኩስ የበጋ ቀዝቃዛ የሐባብ ጭማቂ'),
+    ('j8', 'አናናስ ጁስ', 'Pineapple Juice', 'Juices', 'Juice', 150, 'cup', true, '🍍🥤', '/menu-images/j8.jpg', 'የተመረጠ ትኩስ አናናስ በበረዶ')
+ON CONFLICT (id) DO UPDATE
+SET name = EXCLUDED.name,
+    english_name = EXCLUDED.english_name,
+    category = EXCLUDED.category,
+    menu_type = EXCLUDED.menu_type,
+    price = EXCLUDED.price,
+    container_type = EXCLUDED.container_type,
+    image_url = EXCLUDED.image_url,
+    description = EXCLUDED.description;
