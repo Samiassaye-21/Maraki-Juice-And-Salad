@@ -2751,41 +2751,86 @@ export default function ShiftReconciliation({
             ))}
           </div>
 
+          {/* Quick Operating Expense Presets */}
+          <div className="flex flex-wrap items-center gap-1.5 pt-1">
+            <span className="text-[11px] text-slate-500 font-bold mr-1">
+              Quick Fill:
+            </span>
+            {[
+              { name: 'በረዶ (Ice)', cat: 'Fruit & Veg (ፍራፍሬና አትክልት)', amt: '' },
+              { name: 'ሎሚና ዝንጅብል (Lemons)', cat: 'Fruit & Veg (ፍራፍሬና አትክልት)', amt: '' },
+              { name: 'ወተት / ስኳር (Milk/Sugar)', cat: 'Fruit & Veg (ፍራፍሬና አትክልት)', amt: '' },
+              { name: 'ታክሲና ትራንስፖርት (Transport)', cat: 'Transport / Delivery (ትራንስፖርት)', amt: '' },
+              { name: 'ማሸጊያ (Packaging)', cat: 'Packaging / Supplies (ማሸጊያ)', amt: '' }
+            ].map(p => (
+              <button
+                key={p.name}
+                type="button"
+                onClick={() => {
+                  setNewExpName(p.name);
+                  setNewExpCategory(p.cat);
+                  if (p.amt) setNewExpAmount(String(p.amt));
+                }}
+                className="px-2.5 py-1 bg-slate-50 hover:bg-emerald-50 text-slate-700 dark:text-slate-200 border border-slate-200 hover:border-emerald-300 rounded-xl text-[11px] font-bold transition-all active:scale-95"
+              >
+                {p.name}
+              </button>
+            ))}
+          </div>
+
           {/* Inline Add Expense Form */}
-          <form onSubmit={handleAddExpense} className="grid grid-cols-1 sm:grid-cols-4 gap-2.5 pt-2 border-t border-slate-200">
-            <input
-              type="text"
-              required
-              value={newExpName}
-              onChange={(e) => setNewExpName(e.target.value)}
-              placeholder="Expense item (e.g. Ice / በረዶ, Packaging)"
-              className="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-900 outline-none focus:border-emerald-500 focus:bg-white"
-            />
-            <select
-              value={newExpCategory}
-              onChange={(e) => setNewExpCategory(e.target.value)}
-              className="bg-slate-50 border border-slate-200 rounded-xl px-2 py-2 text-xs font-bold text-slate-700 outline-none focus:border-emerald-500 focus:bg-white"
-            >
-              {EXPENSE_CATEGORIES.map(c => (
-                <option key={c} value={c}>{c}</option>
-              ))}
-            </select>
-            <input
-              type="number"
-              required
-              step="any"
-              value={newExpAmount}
-              onChange={(e) => setNewExpAmount(e.target.value)}
-              placeholder="Amount (ETB)"
-              className="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-black text-emerald-900 outline-none focus:border-emerald-500 focus:bg-white"
-            />
-            <button
-              type="submit"
-              className="py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-black flex items-center justify-center gap-1 transition-all shadow-sm active:scale-95"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              <span>+ Add Expense</span>
-            </button>
+          <form onSubmit={handleAddExpense} className="bg-slate-50 dark:bg-slate-900/60 p-3.5 rounded-2xl border border-slate-200/80 grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
+            <div className="sm:col-span-5">
+              <label className="text-[11px] font-black text-slate-700 block mb-1">
+                Expense Item *
+              </label>
+              <input
+                type="text"
+                required
+                value={newExpName}
+                onChange={(e) => setNewExpName(e.target.value)}
+                placeholder="e.g. Ice / በረዶ, Packaging, Transport"
+                className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl px-3.5 py-2.5 text-xs font-bold text-slate-900 dark:text-white placeholder:text-slate-400 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/15"
+              />
+            </div>
+            <div className="sm:col-span-3">
+              <label className="text-[11px] font-black text-slate-700 block mb-1">
+                Category
+              </label>
+              <select
+                value={newExpCategory}
+                onChange={(e) => setNewExpCategory(e.target.value)}
+                className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl px-2.5 py-2.5 text-xs font-bold text-slate-800 dark:text-white outline-none focus:border-emerald-500"
+              >
+                {EXPENSE_CATEGORIES.map(c => (
+                  <option key={c} value={c}>{c}</option>
+                ))}
+              </select>
+            </div>
+            <div className="sm:col-span-2">
+              <label className="text-[11px] font-black text-slate-700 block mb-1">
+                Amount (ETB) *
+              </label>
+              <input
+                type="number"
+                required
+                step="any"
+                min="1"
+                value={newExpAmount}
+                onChange={(e) => setNewExpAmount(e.target.value)}
+                placeholder="e.g. 250"
+                className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2.5 text-xs font-black text-slate-900 dark:text-white placeholder:text-slate-400 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/15"
+              />
+            </div>
+            <div className="sm:col-span-2">
+              <button
+                type="submit"
+                className="w-full py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-black flex items-center justify-center gap-1.5 shadow-sm transition-all active:scale-95"
+              >
+                <Plus className="w-4 h-4 stroke-[3]" />
+                <span>Add Expense</span>
+              </button>
+            </div>
           </form>
         </section>
 
@@ -2884,7 +2929,7 @@ export default function ShiftReconciliation({
                 className="w-full py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-black flex items-center justify-center gap-1.5 shadow-sm transition-all active:scale-95"
               >
                 <Plus className="w-4 h-4 stroke-[3]" />
-                <span>+ Add Transfer</span>
+                <span>Add Transfer</span>
               </button>
             </div>
           </form>
