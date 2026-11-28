@@ -149,13 +149,65 @@ export default function ShiftReconciliation({
     const saved = Number(localStorage.getItem('maraki_standard_juice_price'));
     return saved > 0 ? saved : DEFAULT_JUICE_PRICE;
   }, [standardJuicePrice]);
+const ACTIVE_SHIFT_SELECTOR_KEY = 'maraki_reconciliation_active_selector_v1';
+const getShiftDraftKey = (date, shift) => `maraki_shift_draft_v1_${date}_${shift}`;
+
+function loadShiftDraft(date, shift) {
+  if (!date || !shift) return null;
+  try {
+    const raw = localStorage.getItem(getShiftDraftKey(date, shift));
+    return raw ? JSON.parse(raw) : null;
+  } catch (e) {
+    return null;
+  }
+}
+
+// Local-only draft persistence: NEVER calls dbService / Supabase until SAVE & CLOSE SHIFT is clicked.
+function saveShiftDraftLocalOnly(date, shift, draftObj) {
+  if (!date || !shift) return;
+  try {
+    localStorage.setItem(getShiftDraftKey(date, shift), JSON.stringify(draftObj));
+  } catch (e) {}
+}
+
+function clearShiftDraftLocalOnly(date, shift) {
+  if (!date || !shift) return;
+  try {
+    localStorage.removeItem(getShiftDraftKey(date, shift));
+  } catch (e) {}
+}
+
+function loadActiveShiftSelector() {
+  const today = toLocalIsoDate(new Date());
+  try {
+    const raw = localStorage.getItem(ACTIVE_SHIFT_SELECTOR_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      return {
+        date: parsed.date || today,
+        shift: parsed.shift === 'Night' ? 'Night' : 'Day'
+      };
+    }
+  } catch (e) {}
+  return { date: today, shift: 'Day' };
+}
+
+  const initialSelector = useMemo(() => loadActiveShiftSelector(), []);
+
   // 1. Shift View Mode: 'Day' | 'Night'
-  const [selectedShift, setSelectedShift] = useState('Day');
+  const [selectedShift, setSelectedShift] = useState(initialSelector.shift);
 
   // 2. Date Selection (Synchronized Ethiopian & Local Date)
-  const [selectedDate, setSelectedDate] = useState(() => {
-    return toLocalIsoDate(new Date());
-  });
+  const [selectedDate, setSelectedDate] = useState(initialSelector.date);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(
+        ACTIVE_SHIFT_SELECTOR_KEY,
+        JSON.stringify({ date: selectedDate, shift: selectedShift })
+      );
+    } catch (e) {}
+  }, [selectedDate, selectedShift]);
 
   // 3. Stored Historical Settlements
   const [settlementsHistory, setSettlementsHistory] = useState(() => {
@@ -235,22 +287,31 @@ export default function ShiftReconciliation({
   const [unlockedShiftIds, setUnlockedShiftIds] = useState({});
   const isShiftClosed = Boolean(currentSavedSettlement) && !unlockedShiftIds[currentSavedSettlement?.id];
 
+  const initialDraft = useMemo(
+    () => (currentSavedSettlement ? null : loadShiftDraft(selectedDate, selectedShift)),
+    []
+  );
+  const loadedDraftKeyRef = useRef(getShiftDraftKey(selectedDate, selectedShift));
+
   const [cupsGiven, setCupsGiven] = useState(() => {
     if (currentSavedSettlement && currentSavedSettlement.cupsGiven !== undefined) {
       return currentSavedSettlement.cupsGiven;
     }
+    if (initialDraft && initialDraft.cupsGiven !== undefined) return initialDraft.cupsGiven;
     return carryOverInfo.carriedCups !== null ? carryOverInfo.carriedCups : '';
   });
   const [cupsLeft, setCupsLeft] = useState(() => {
     if (currentSavedSettlement && currentSavedSettlement.cupsLeft !== undefined) {
       return currentSavedSettlement.cupsLeft;
     }
+    if (initialDraft && initialDraft.cupsLeft !== undefined) return initialDraft.cupsLeft;
     return '';
   });
   const [beuDeliveryCups, setBeuDeliveryCups] = useState(() => {
     if (currentSavedSettlement && currentSavedSettlement.beuDeliveryCups !== undefined) {
       return currentSavedSettlement.beuDeliveryCups;
     }
+    if (initialDraft && initialDraft.beuDeliveryCups !== undefined) return initialDraft.beuDeliveryCups;
     return '';
   });
 
@@ -268,12 +329,14 @@ export default function ShiftReconciliation({
     if (currentSavedSettlement && currentSavedSettlement.boxesGiven !== undefined) {
       return currentSavedSettlement.boxesGiven;
     }
+    if (initialDraft && initialDraft.boxesGiven !== undefined) return initialDraft.boxesGiven;
     return carryOverInfo.carriedBoxes !== null ? carryOverInfo.carriedBoxes : '';
   });
   const [boxesLeft, setBoxesLeft] = useState(() => {
     if (currentSavedSettlement && currentSavedSettlement.boxesLeft !== undefined) {
       return currentSavedSettlement.boxesLeft;
     }
+    if (initialDraft && initialDraft.boxesLeft !== undefined) return initialDraft.boxesLeft;
     return '';
   });
   const hasBoxesEntered = boxesGiven !== '' && boxesLeft !== '';
@@ -284,9 +347,12 @@ export default function ShiftReconciliation({
     if (currentSavedSettlement && currentSavedSettlement.foodAssignments) {
       return currentSavedSettlement.foodAssignments;
     }
+    if (initialDraft && initialDraft.foodAssignments) return initialDraft.foodAssignments;
     return {};
   });
-  const [hasManualFoodOverride, setHasManualFoodOverride] = useState(false);
+  const [hasManualFoodOverride, setHasManualFoodOverride] = useState(() =>
+    Boolean(initialDraft?.hasManualFoodOverride)
+  );
   const [showAddFromMenu, setShowAddFromMenu] = useState(false);
   const [menuAddSearch, setMenuAddSearch] = useState('');
   const [editingChefOrder, setEditingChefOrder] = useState(null);
@@ -895,7 +961,9 @@ export default function ShiftReconciliation({
   // SECTION 5: DAILY OPERATING EXPENSES
   // ==============================================================
   const [dailyExpenses, setDailyExpenses] = useState(() => {
-    return currentSavedSettlement?.dailyExpenses ? [...currentSavedSettlement.dailyExpenses] : [];
+    if (currentSavedSettlement?.dailyExpenses) return [...currentSavedSettlement.dailyExpenses];
+    if (initialDraft?.dailyExpenses) return [...initialDraft.dailyExpenses];
+    return [];
   });
   const [newExpName, setNewExpName] = useState('');
   const [newExpCategory, setNewExpCategory] = useState(EXPENSE_CATEGORIES[0]);
@@ -930,26 +998,22 @@ export default function ShiftReconciliation({
     if (currentSavedSettlement?.bankTransfers) {
       return [...currentSavedSettlement.bankTransfers];
     }
-    const saved = localStorage.getItem('maraki_shift_manual_transfers');
-    if (saved) {
-      try {
-        const parsed = JSON.parse(saved);
-        return parsed.filter(t => t.refNumber !== 'FT248902891' && t.id !== 'txn-1');
-      } catch (e) {}
+    if (initialDraft?.bankTransfers) {
+      return [...initialDraft.bankTransfers];
     }
     return [];
   });
 
+  // Keep transfers strictly local in localStorage until SAVE & CLOSE SHIFT is pressed (no DB write).
   useEffect(() => {
     if (!isShiftClosed) {
       localStorage.setItem('maraki_shift_manual_transfers', JSON.stringify(bankTransfers));
-      dbService.saveAppState('maraki_shift_manual_transfers', bankTransfers);
     }
   }, [bankTransfers, isShiftClosed]);
 
   // Unified Shift Switch / Reset Effect:
   // - Closed shift: load exact saved record
-  // - New open shift: carry over ONLY Cups Left & Boxes Left from previous shift, blank EVERYTHING else!
+  // - Open shift: restore local browser draft if present; otherwise carry over Cups/Boxes Left & start blank
   useEffect(() => {
     const existing = settlementsHistory.find(s => s.date === selectedDate && s.shift === selectedShift);
     if (existing) {
@@ -966,26 +1030,89 @@ export default function ShiftReconciliation({
       setBankTransfers(existing.bankTransfers ? [...existing.bankTransfers] : []);
       setRecoverySelections({});
     } else {
+      const draft = loadShiftDraft(selectedDate, selectedShift);
       const carry = resolveCarryOverFromHistory(settlementsHistory, selectedDate, selectedShift);
-      setCupsGiven(carry.carriedCups !== null ? carry.carriedCups : '');
-      setCupsLeft('');
-      setBeuDeliveryCups('');
-      setBoxesGiven(carry.carriedBoxes !== null ? carry.carriedBoxes : '');
-      setBoxesLeft('');
-      setFoodAssignments({});
-      setPendingJuiceCupsInput('');
-      setPendingFoodItems([]);
       const freshDefaults = getShiftDefaultWaiters();
       setShiftDefaultWaiters(freshDefaults);
-      setPendingWaiterName(freshDefaults[selectedShift] || (selectedShift === 'Night' ? 'ወንዴ (Wende)' : 'ሀብታሙ (Habtamu)'));
-      setWaiterOverrideUnlocked(false);
-      setHasManualFoodOverride(false);
-      setRecoverySelections({});
-      setDailyExpenses([]);
-      setBankTransfers([]);
-      localStorage.removeItem('maraki_shift_manual_transfers');
+
+      if (draft) {
+        setCupsGiven(draft.cupsGiven !== undefined ? draft.cupsGiven : (carry.carriedCups !== null ? carry.carriedCups : ''));
+        setCupsLeft(draft.cupsLeft !== undefined ? draft.cupsLeft : '');
+        setBeuDeliveryCups(draft.beuDeliveryCups !== undefined ? draft.beuDeliveryCups : '');
+        setBoxesGiven(draft.boxesGiven !== undefined ? draft.boxesGiven : (carry.carriedBoxes !== null ? carry.carriedBoxes : ''));
+        setBoxesLeft(draft.boxesLeft !== undefined ? draft.boxesLeft : '');
+        setFoodAssignments(draft.foodAssignments ? { ...draft.foodAssignments } : {});
+        setHasManualFoodOverride(Boolean(draft.hasManualFoodOverride));
+        setPendingJuiceCupsInput(draft.pendingJuiceCupsInput !== undefined ? draft.pendingJuiceCupsInput : '');
+        setPendingFoodItems(Array.isArray(draft.pendingFoodItems) ? [...draft.pendingFoodItems] : []);
+        setPendingWaiterName(
+          draft.pendingWaiterName || freshDefaults[selectedShift] || (selectedShift === 'Night' ? 'ወንዴ (Wende)' : 'ሀብታሙ (Habtamu)')
+        );
+        setRecoverySelections(draft.recoverySelections && typeof draft.recoverySelections === 'object' ? draft.recoverySelections : {});
+        setDailyExpenses(Array.isArray(draft.dailyExpenses) ? [...draft.dailyExpenses] : []);
+        setBankTransfers(Array.isArray(draft.bankTransfers) ? [...draft.bankTransfers] : []);
+      } else {
+        setCupsGiven(carry.carriedCups !== null ? carry.carriedCups : '');
+        setCupsLeft('');
+        setBeuDeliveryCups('');
+        setBoxesGiven(carry.carriedBoxes !== null ? carry.carriedBoxes : '');
+        setBoxesLeft('');
+        setFoodAssignments({});
+        setPendingJuiceCupsInput('');
+        setPendingFoodItems([]);
+        setPendingWaiterName(freshDefaults[selectedShift] || (selectedShift === 'Night' ? 'ወንዴ (Wende)' : 'ሀብታሙ (Habtamu)'));
+        setWaiterOverrideUnlocked(false);
+        setHasManualFoodOverride(false);
+        setRecoverySelections({});
+        setDailyExpenses([]);
+        setBankTransfers([]);
+        localStorage.removeItem('maraki_shift_manual_transfers');
+      }
     }
+    loadedDraftKeyRef.current = getShiftDraftKey(selectedDate, selectedShift);
   }, [selectedDate, selectedShift]);
+
+  // Auto-save open shift drafts purely in localStorage (NEVER writes to Supabase database)
+  useEffect(() => {
+    const activeKey = getShiftDraftKey(selectedDate, selectedShift);
+    if (loadedDraftKeyRef.current !== activeKey) return;
+    if (currentSavedSettlement || isShiftClosed) return;
+
+    saveShiftDraftLocalOnly(selectedDate, selectedShift, {
+      cupsGiven,
+      cupsLeft,
+      beuDeliveryCups,
+      boxesGiven,
+      boxesLeft,
+      foodAssignments,
+      hasManualFoodOverride,
+      pendingJuiceCupsInput,
+      pendingFoodItems,
+      pendingWaiterName,
+      recoverySelections,
+      dailyExpenses,
+      bankTransfers,
+      updatedAt: new Date().toISOString()
+    });
+  }, [
+    selectedDate,
+    selectedShift,
+    currentSavedSettlement,
+    isShiftClosed,
+    cupsGiven,
+    cupsLeft,
+    beuDeliveryCups,
+    boxesGiven,
+    boxesLeft,
+    foodAssignments,
+    hasManualFoodOverride,
+    pendingJuiceCupsInput,
+    pendingFoodItems,
+    pendingWaiterName,
+    recoverySelections,
+    dailyExpenses,
+    bankTransfers
+  ]);
 
   // If a closed settlement arrives asynchronously from Supabase after initial render, hydrate it
   useEffect(() => {
@@ -1159,7 +1286,8 @@ export default function ShiftReconciliation({
       onSavedSettlement(newRecord);
     }
 
-    // Clear active manual transfers draft now that it's archived inside newRecord
+    // Clear local draft & transfers draft now that it's officially saved inside newRecord
+    clearShiftDraftLocalOnly(selectedDate, selectedShift);
     localStorage.removeItem('maraki_shift_manual_transfers');
     dbService.deleteAppState('maraki_shift_manual_transfers');
 

@@ -634,6 +634,7 @@ export function clearAllBusinessData({ includeSettings = false, syncCloud = fals
     const dynamicPrefixes = [
       'maraki_sales_orders_',
       'maraki_shift_settlements',
+      'maraki_shift_draft_v1_',
       'maraki_boxes_carry_',
       'maraki_cups_carry_',
       'maraki_shift_slip_',
@@ -645,6 +646,7 @@ export function clearAllBusinessData({ includeSettings = false, syncCloud = fals
       'maraki_waste_boxes',
       'maraki_waste_cups',
       'maraki_shift_manual_transfers',
+      'maraki_reconciliation_active_selector_v1',
       'maraki_opening_cash_balance',
       'maraki_expected_income'
     ];
