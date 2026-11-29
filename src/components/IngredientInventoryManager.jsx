@@ -1425,22 +1425,22 @@ export default function IngredientInventoryManager({
                 </div>
 
                 <div>
-                  <label className="text-[11px] font-black text-slate-700 block mb-1">Supplier</label>
+                  <label className="text-[11px] font-black text-slate-700 block mb-1">Supplier (optional)</label>
                   <input
                     type="text"
                     value={purSupplier}
                     onChange={(e) => setPurSupplier(e.target.value)}
-                    placeholder="e.g. Atkilt Tera / Merkato"
+                    placeholder="Optional (e.g. Atkilt Tera / Merkato)"
                     className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold"
                   />
                 </div>
                 <div>
-                  <label className="text-[11px] font-black text-slate-700 block mb-1">Invoice / Ref #</label>
+                  <label className="text-[11px] font-black text-slate-700 block mb-1">Invoice / Ref # (optional)</label>
                   <input
                     type="text"
                     value={purInvoiceRef}
                     onChange={(e) => setPurInvoiceRef(e.target.value)}
-                    placeholder="e.g. INV-2026-041"
+                    placeholder="Optional (auto-ref if no invoice)"
                     className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold"
                   />
                 </div>
