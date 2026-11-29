@@ -51,11 +51,20 @@ export const isSupabaseConfigured = Boolean(
   !supabaseUrl.includes('placeholder')
 );
 
+let lastSupabaseSyncError = '';
+export const getLastSupabaseSyncError = () => lastSupabaseSyncError;
+const recordSyncError = (context, err) => {
+  const msg = err?.message || err?.error_description || (typeof err === 'string' ? err : JSON.stringify(err));
+  lastSupabaseSyncError = `${context}: ${msg}`;
+  console.warn(lastSupabaseSyncError);
+};
+
 export const supabase = isSupabaseConfigured
   ? createClient(supabaseUrl, supabaseAnonKey, {
       auth: {
-        persistSession: true,
-        autoRefreshToken: true
+        persistSession: false,
+        autoRefreshToken: false,
+        detectSessionInUrl: false
       }
     })
   : null;
@@ -694,9 +703,10 @@ export const dbService = {
       ]);
 
       if (ingErr) {
-        console.warn('Supabase ingredients fetch error:', ingErr);
+        recordSyncError('fetchInventoryBundle(ingredients)', ingErr);
         return null;
       }
+      lastSupabaseSyncError = '';
       if (riErr || prErr || recErr || txErr || setErr) {
         console.warn('Supabase inventory bundle warning:', riErr || prErr || recErr || txErr || setErr);
       }
@@ -816,7 +826,7 @@ export const dbService = {
 
       return { ingredients, recipes, receipts, transactions, settings };
     } catch (err) {
-      console.warn('Supabase offline fallback for fetchInventoryBundle:', err);
+      recordSyncError('fetchInventoryBundle(network)', err);
       return null;
     }
   },

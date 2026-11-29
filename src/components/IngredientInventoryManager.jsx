@@ -51,7 +51,7 @@ import {
   roundQty
 } from '../utils/ingredientInventoryEngine';
 import { toLocalIsoDate } from '../utils/reconciliationHelpers';
-import { dbService, isSupabaseConfigured } from '../lib/supabaseClient';
+import { dbService, isSupabaseConfigured, getLastSupabaseSyncError } from '../lib/supabaseClient';
 
 export default function IngredientInventoryManager({
   foodMenu = [],
@@ -89,7 +89,13 @@ export default function IngredientInventoryManager({
     if (isSupabaseConfigured) {
       setIsSyncingInitial(true);
       hydrateInventoryFromSupabase()
-        .then(reloadLocalCache)
+        .then((res) => {
+          reloadLocalCache();
+          const syncErr = getLastSupabaseSyncError();
+          if (!res && syncErr) {
+            setErrorBanner(`Supabase sync issue: ${syncErr}`);
+          }
+        })
         .finally(() => setIsSyncingInitial(false));
     }
     window.addEventListener('maraki-supabase-synced', reloadLocalCache);
@@ -218,10 +224,15 @@ export default function IngredientInventoryManager({
     }
     setIsBusy(true);
     try {
-      await hydrateInventoryFromSupabase();
+      const res = await hydrateInventoryFromSupabase();
       reloadLocalCache();
       if (onStockChanged) onStockChanged();
-      showNotice('Synced live inventory, recipes, receipts & ledger from Supabase');
+      const syncErr = getLastSupabaseSyncError();
+      if (!res || syncErr) {
+        showError(syncErr || 'Supabase request failed (check browser network / ad-blocker / internet connection).');
+      } else {
+        showNotice(`Synced ${res.ingredients?.length ?? 0} ingredients & ${res.recipes?.length ?? 0} recipes directly from Supabase`);
+      }
     } finally {
       setIsBusy(false);
     }
