@@ -228,3 +228,88 @@ SET name = EXCLUDED.name,
     container_type = EXCLUDED.container_type,
     image_url = EXCLUDED.image_url,
     description = EXCLUDED.description;
+
+-- 11. Extended Ingredient Inventory v2 Columns, Normalized Recipe Ingredients, Stock Receipts, Settings & Transactional RPCs
+ALTER TABLE public.ingredients ADD COLUMN IF NOT EXISTS sku TEXT;
+ALTER TABLE public.ingredients ADD COLUMN IF NOT EXISTS emoji TEXT DEFAULT '📦';
+ALTER TABLE public.ingredients ADD COLUMN IF NOT EXISTS description TEXT;
+ALTER TABLE public.ingredients ADD COLUMN IF NOT EXISTS current_stock NUMERIC(14,4) NOT NULL DEFAULT 0;
+ALTER TABLE public.ingredients ADD COLUMN IF NOT EXISTS max_stock_level NUMERIC(14,4);
+ALTER TABLE public.ingredients ADD COLUMN IF NOT EXISTS average_cost NUMERIC(14,4) NOT NULL DEFAULT 0;
+ALTER TABLE public.ingredients ADD COLUMN IF NOT EXISTS supplier TEXT;
+ALTER TABLE public.ingredients ADD COLUMN IF NOT EXISTS storage_location TEXT;
+ALTER TABLE public.ingredients ADD COLUMN IF NOT EXISTS expiration_date DATE;
+ALTER TABLE public.ingredients ADD COLUMN IF NOT EXISTS status TEXT NOT NULL DEFAULT 'ACTIVE' CHECK (status IN ('ACTIVE', 'INACTIVE'));
+ALTER TABLE public.ingredients ADD COLUMN IF NOT EXISTS yield_cups_per_unit NUMERIC(10,4);
+ALTER TABLE public.ingredients ADD COLUMN IF NOT EXISTS conversion_note TEXT;
+ALTER TABLE public.ingredients ADD COLUMN IF NOT EXISTS updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW();
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_ingredients_sku_unique
+    ON public.ingredients (LOWER(sku))
+    WHERE sku IS NOT NULL AND sku <> '';
+
+ALTER TABLE public.product_recipes ADD COLUMN IF NOT EXISTS product_name TEXT;
+ALTER TABLE public.product_recipes ADD COLUMN IF NOT EXISTS notes TEXT;
+ALTER TABLE public.product_recipes ADD COLUMN IF NOT EXISTS is_active BOOLEAN NOT NULL DEFAULT true;
+ALTER TABLE public.product_recipes ADD COLUMN IF NOT EXISTS updated_by TEXT;
+
+CREATE TABLE IF NOT EXISTS public.recipe_ingredients (
+    id TEXT PRIMARY KEY,
+    product_id TEXT NOT NULL REFERENCES public.menu_items(id) ON DELETE CASCADE,
+    ingredient_id TEXT NOT NULL REFERENCES public.ingredients(id) ON DELETE CASCADE,
+    qty_per_serving NUMERIC(14,4) NOT NULL CHECK (qty_per_serving >= 0),
+    unit TEXT NOT NULL,
+    wastage_pct NUMERIC(6,2) NOT NULL DEFAULT 0 CHECK (wastage_pct >= 0 AND wastage_pct <= 100),
+    is_mandatory BOOLEAN NOT NULL DEFAULT true,
+    notes TEXT,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
+    UNIQUE(product_id, ingredient_id)
+);
+
+CREATE TABLE IF NOT EXISTS public.stock_receipts (
+    id TEXT PRIMARY KEY,
+    ingredient_id TEXT NOT NULL REFERENCES public.ingredients(id) ON DELETE CASCADE,
+    ingredient_name TEXT NOT NULL,
+    quantity NUMERIC(14,4) NOT NULL CHECK (quantity > 0),
+    unit TEXT NOT NULL,
+    purchase_price NUMERIC(14,4) NOT NULL DEFAULT 0 CHECK (purchase_price >= 0),
+    total_cost NUMERIC(14,2) NOT NULL DEFAULT 0 CHECK (total_cost >= 0),
+    supplier TEXT,
+    purchase_date DATE NOT NULL DEFAULT CURRENT_DATE,
+    expiration_date DATE,
+    invoice_ref TEXT,
+    notes TEXT,
+    received_by TEXT,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+);
+
+ALTER TABLE public.inventory_transactions ADD COLUMN IF NOT EXISTS ingredient_name TEXT;
+ALTER TABLE public.inventory_transactions ADD COLUMN IF NOT EXISTS stock_before NUMERIC(14,4);
+ALTER TABLE public.inventory_transactions ADD COLUMN IF NOT EXISTS stock_after NUMERIC(14,4);
+ALTER TABLE public.inventory_transactions ADD COLUMN IF NOT EXISTS unit_cost NUMERIC(14,4) DEFAULT 0;
+ALTER TABLE public.inventory_transactions ADD COLUMN IF NOT EXISTS purchase_id TEXT REFERENCES public.stock_receipts(id) ON DELETE SET NULL;
+ALTER TABLE public.inventory_transactions ADD COLUMN IF NOT EXISTS reference_code TEXT;
+ALTER TABLE public.inventory_transactions ADD COLUMN IF NOT EXISTS order_status_at_tx TEXT;
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_inv_tx_order_idempotent
+    ON public.inventory_transactions (order_id, ingredient_id, type)
+    WHERE order_id IS NOT NULL AND type IN ('ORDER_CONSUMPTION', 'order_sale', 'REVERSAL', 'order_reversal');
+
+CREATE TABLE IF NOT EXISTS public.inventory_settings (
+    id TEXT PRIMARY KEY DEFAULT 'default',
+    allow_negative_stock BOOLEAN NOT NULL DEFAULT false,
+    insufficient_stock_policy TEXT NOT NULL DEFAULT 'warn_and_allow' CHECK (insufficient_stock_policy IN ('warn_and_allow', 'block_order', 'silent')),
+    auto_sync_menu_availability BOOLEAN NOT NULL DEFAULT false,
+    expiring_soon_days INTEGER NOT NULL DEFAULT 5 CHECK (expiring_soon_days >= 0),
+    updated_by TEXT,
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+);
+
+ALTER TABLE public.recipe_ingredients ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.stock_receipts ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.inventory_settings ENABLE ROW LEVEL SECURITY;
+
+CREATE POLICY "Public read/write recipe_ingredients" ON public.recipe_ingredients FOR ALL USING (true) WITH CHECK (true);
+CREATE POLICY "Public read/write stock_receipts" ON public.stock_receipts FOR ALL USING (true) WITH CHECK (true);
+CREATE POLICY "Public read/write inventory_settings" ON public.inventory_settings FOR ALL USING (true) WITH CHECK (true);

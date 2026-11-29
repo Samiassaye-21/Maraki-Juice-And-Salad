@@ -162,7 +162,7 @@ export default function OwnerDashboard({
 
   const activeIngredientAlerts = useMemo(() => {
     const hasStarted = ingredientSummary.ingredientStatuses.some(
-      i => i.initialStock > 0 || i.purchasedQty > 0 || i.usedQty > 0
+      i => i.currentStock > 0 || i.initialStock > 0 || i.purchasedQty > 0 || i.usedQty > 0
     );
     if (!hasStarted) return [];
     return ingredientSummary.alerts.slice(0, 4);
@@ -227,7 +227,7 @@ export default function OwnerDashboard({
               key={ing.id}
               onClick={() => onNavigateSection('ingredients')}
               className={`cursor-pointer border-2 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3 shadow-sm transition-all ${
-                ing.status === 'purchase_required'
+                ing.status === 'purchase_required' || ing.status === 'out_of_stock' || ing.expiryStatus === 'expired'
                   ? 'bg-rose-50 border-rose-500 text-rose-950'
                   : 'bg-amber-50 border-amber-400 text-amber-950'
               }`}

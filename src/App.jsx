@@ -12,7 +12,11 @@ import {
   loadIngredients,
   loadRecipes,
   loadIngredientTxns,
-  recordOrderStockAudit,
+  loadInventorySettings,
+  hydrateInventoryFromSupabase,
+  validateOrderStockAvailability,
+  deductInventoryForOrder,
+  reverseInventoryForOrder,
   isOrderCancelledOrRefunded
 } from './utils/ingredientInventoryEngine';
 import {
@@ -917,6 +921,8 @@ export default function App() {
         });
       }
 
+      await hydrateInventoryFromSupabase(remoteState);
+      setStockVersion(v => v + 1);
       window.dispatchEvent(new CustomEvent('maraki-supabase-synced'));
       return remoteOrders || null;
     } finally {
@@ -962,13 +968,19 @@ export default function App() {
 
   const handleDeleteChefOrderFromSheet = useCallback(async (orderId) => {
     if (!orderId) return;
+    let targetOrder = null;
     setSentOrders(prev => {
-      const target = prev.find(o => o.id === orderId);
-      if (target && !isOrderCancelledOrRefunded(target)) {
-        recordOrderStockAudit({ order: target, action: 'reversed' });
-      }
+      targetOrder = prev.find(o => o.id === orderId) || null;
       return prev.filter(o => o.id !== orderId);
     });
+    if (targetOrder && !isOrderCancelledOrRefunded(targetOrder)) {
+      await reverseInventoryForOrder({
+        order: targetOrder,
+        restoreStock: true,
+        reason: 'Deleted from Shift Sheet',
+        staffName: 'Cashier / Admin'
+      });
+    }
     setStockVersion(v => v + 1);
     await dbService.deleteOrder(orderId);
   }, []);
@@ -1133,6 +1145,16 @@ export default function App() {
       ? frozenItems.reduce((sum, i) => sum + i.qty, 0)
       : 0;
 
+    // Validate recipe ingredient stock policy before locking order
+    const stockValidation = validateOrderStockAvailability(frozenItems);
+    if (!stockValidation.ok) {
+      const shortList = stockValidation.shortages
+        .map(s => `${s.ingredientName} (need ${s.required} ${s.unit}, left ${s.available})`)
+        .join(', ');
+      showToast(`⚠️ Insufficient ingredient stock: ${shortList}`);
+      return;
+    }
+
     const orderId = `food-${Date.now()}`;
     const orderData = {
       id: orderId,
@@ -1166,8 +1188,6 @@ export default function App() {
     // 1. OPTIMISTIC UI: Save Owner BEU order & show Chef her clean normal receipt confirmation
     recentSubmittedOrderTimesRef.current.set(orderData.id, Date.now());
     setSentOrders(prev => [orderData, ...prev]);
-    recordOrderStockAudit({ order: orderData, action: 'completed' });
-    setStockVersion(v => v + 1);
     setOrderSuccessModal({
       ...orderData,
       items: chefDisplayItems,
@@ -1176,15 +1196,29 @@ export default function App() {
     });
     clearCurrentOrder();
 
-    // 2. BACKGROUND RECONCILIATION: Sync with cloud asynchronously without blocking the chef
-    dbService.saveOrder({
-      ...orderData,
-      staffName: 'Chef Almaz',
-      cupsCount: 0,
-      boxesUsed: frozenBoxesCount
-    }).catch(err => {
-      console.warn('Background sync warning (order preserved locally):', err);
-    });
+    if (stockValidation.hasShortages && stockValidation.policy === 'warn_and_allow') {
+      const warnNames = stockValidation.shortages.map(s => s.ingredientName).join(', ');
+      showToast(`⚠️ Low/insufficient stock warning: ${warnNames}`);
+    }
+
+    // 2. BACKGROUND RECONCILIATION: Persist order + atomic ingredient deduction to Supabase
+    (async () => {
+      try {
+        await dbService.saveOrder({
+          ...orderData,
+          staffName: 'Chef Almaz',
+          cupsCount: 0,
+          boxesUsed: frozenBoxesCount
+        });
+        await deductInventoryForOrder({
+          order: orderData,
+          staffName: effectiveWaiter || 'Chef Almaz'
+        });
+        setStockVersion(v => v + 1);
+      } catch (err) {
+        console.warn('Background sync warning (order preserved locally):', err);
+      }
+    })();
 
     // If new custom waiter was typed, save to permanent list
     if (customWaiterName.trim()) {
@@ -1425,6 +1459,20 @@ export default function App() {
   };
 
   // Filtered dishes for Step 1 (Normal Menu shown to Chef; BEU 15% pricing calculated automatically on submit)
+  const invAvailabilitySummary = useMemo(() => {
+    const invSettings = loadInventorySettings();
+    if (!invSettings.autoSyncMenuAvailability) return { active: false, map: {} };
+    const s = computeIngredientInventorySummary({
+      ingredients: loadIngredients(),
+      recipes: loadRecipes(),
+      orders: sentOrders,
+      transactions: loadIngredientTxns(),
+      menuItems: foodMenu,
+      settings: invSettings
+    });
+    return { active: true, map: s.menuAvailabilityMap };
+  }, [foodMenu, sentOrders, stockVersion]);
+
   const filteredDishes = foodMenu.filter(item => {
     if (item.isAvailable === false) return false;
     const q = deferredSearchQuery.toLowerCase().trim();
@@ -1561,35 +1609,61 @@ export default function App() {
   });
 
   // Delete Order (Owner correction + reverse ingredient consumption)
-  const handleDeleteOrder = (orderId) => {
+  const handleDeleteOrder = async (orderId) => {
     if (window.confirm('ይህን ትዕዛዝ በእርግጥ መሰረዝ ይፈልጋሉ? (Are you sure you want to delete this order?)')) {
-      setSentOrders(prev => {
-        const target = prev.find(o => o.id === orderId);
-        if (target && !isOrderCancelledOrRefunded(target)) {
-          recordOrderStockAudit({ order: target, action: 'reversed' });
-        }
-        return prev.filter(o => o.id !== orderId);
-      });
+      const target = sentOrders.find(o => o.id === orderId);
+      setSentOrders(prev => prev.filter(o => o.id !== orderId));
+      if (target && !isOrderCancelledOrRefunded(target)) {
+        await reverseInventoryForOrder({
+          order: target,
+          restoreStock: true,
+          reason: 'Order Deleted by Owner',
+          staffName: 'Owner'
+        });
+      }
       setStockVersion(v => v + 1);
-      dbService.deleteOrder(orderId);
+      await dbService.deleteOrder(orderId);
       showToast('ትዕዛዙ ተሰርዟል (Order deleted & stock reversed)');
     }
   };
 
   // Toggle Cancel/Refund on an order (reverses or restores ingredient inventory consumption)
-  const handleToggleCancelRefundOrder = (orderId) => {
+  const handleToggleCancelRefundOrder = async (orderId) => {
+    const target = sentOrders.find(o => o.id === orderId);
+    if (!target) return;
+    const wasCancelled = isOrderCancelledOrRefunded(target);
+    const nextStatus = wasCancelled
+      ? 'ተዘጋጅቶ ተወስዷል (Cooked & Taken)'
+      : '❌ Cancelled / Refunded (ተሰርዟል)';
+
+    let restoreStock = true;
+    if (!wasCancelled) {
+      const hasDeducted = loadIngredientTxns().some(
+        t => t.orderId === orderId && (t.type === 'ORDER_CONSUMPTION' || t.type === 'order_sale')
+      );
+      if (hasDeducted) {
+        restoreStock = window.confirm(
+          'Restore deducted ingredients back to stock?\n\nOK = Unprepared order (Restore ingredients to stock)\nCancel = Food was already prepared/wasted (Do not restore stock)'
+        );
+      }
+    }
+
     setSentOrders(prev =>
-      prev.map(o => {
-        if (o.id !== orderId) return o;
-        const wasCancelled = isOrderCancelledOrRefunded(o);
-        const nextStatus = wasCancelled
-          ? 'ተዘጋጅቶ ተወስዷል (Cooked & Taken)'
-          : '❌ Cancelled / Refunded (ተሰርዟል)';
-        recordOrderStockAudit({ order: o, action: wasCancelled ? 'completed' : 'reversed' });
-        dbService.updateOrder(orderId, { status: nextStatus });
-        return { ...o, status: nextStatus, isCancelled: !wasCancelled };
-      })
+      prev.map(o => (o.id === orderId ? { ...o, status: nextStatus, isCancelled: !wasCancelled } : o))
     );
+    await dbService.updateOrder(orderId, { status: nextStatus });
+
+    if (wasCancelled) {
+      await deductInventoryForOrder({ order: { ...target, status: nextStatus, isCancelled: false }, staffName: 'Owner Re-Activate' });
+    } else {
+      await reverseInventoryForOrder({
+        order: target,
+        restoreStock,
+        reason: restoreStock ? 'Cancelled Unprepared (Restored)' : 'Cancelled Prepared (Kept as Wastage)',
+        staffName: 'Owner'
+      });
+    }
+
     setStockVersion(v => v + 1);
     showToast('የትዕዛዝ ሁኔታ እና የግብአት ክምችት ተስተካክሏል (Order & inventory updated)');
   };
@@ -2577,6 +2651,13 @@ export default function App() {
                                   {inCart.qty}
                                 </div>
                               )}
+
+                              {/* Opt-in Ingredient Availability Badge (enabled via Policy Settings) */}
+                              {invAvailabilitySummary.active && invAvailabilitySummary.map[dish.id]?.hasRecipe && !invAvailabilitySummary.map[dish.id]?.isAvailableByStock && (
+                                <div className="absolute bottom-2.5 right-2.5 bg-rose-600/95 text-white text-[10px] font-black px-2 py-0.5 rounded-lg shadow-sm">
+                                  Out of Stock ({invAvailabilitySummary.map[dish.id].limitingIngredientName})
+                                </div>
+                              )}
                             </div>
 
                             {/* Card Body */}
@@ -3313,7 +3394,7 @@ export default function App() {
           menuItems: foodMenu
         });
         const ingHasActivity = ingSummary.ingredientStatuses.some(
-          i => i.initialStock > 0 || i.purchasedQty > 0 || i.usedQty > 0
+          i => i.currentStock > 0 || i.initialStock > 0 || i.purchasedQty > 0 || i.usedQty > 0
         );
         const mismatchCount = settlementsHistory.filter(s => s.chefAudit?.hasMismatch).length;
         const stdStatus = pkgAudit.standardBoxes?.status;
@@ -4212,6 +4293,7 @@ export default function App() {
                 <IngredientInventoryManager
                   foodMenu={foodMenu}
                   orders={sentOrders}
+                  onStockChanged={() => setStockVersion(v => v + 1)}
                 />
               )}
 

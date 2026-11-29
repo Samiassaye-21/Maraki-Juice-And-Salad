@@ -137,7 +137,9 @@ export const dbService = {
         supabase.from('orders').delete().neq('id', ''),
         supabase.from('adari_ledger').delete().neq('id', ''),
         supabase.from('expenses').delete().neq('id', ''),
-        supabase.from('packaging_audits').delete().neq('id', '')
+        supabase.from('packaging_audits').delete().neq('id', ''),
+        supabase.from('inventory_transactions').delete().neq('id', ''),
+        supabase.from('stock_receipts').delete().neq('id', '')
       ]);
       const dataKeys = [
         'maraki_shift_settlements',
@@ -163,6 +165,11 @@ export const dbService = {
         'maraki_ingredient_txns_v1'
       ];
       if (includeSettings) {
+        await Promise.all([
+          supabase.from('recipe_ingredients').delete().neq('id', ''),
+          supabase.from('product_recipes').delete().neq('product_id', ''),
+          supabase.from('ingredients').delete().neq('id', '')
+        ]);
         dataKeys.push(
           'maraki_standard_juice_price',
           'maraki_shift_default_waiters_v1',
@@ -171,7 +178,8 @@ export const dbService = {
           'maraki_menu_edit_pin_lock',
           'maraki_ingredients_v1',
           'maraki_recipes_v1',
-          'maraki_ingredient_engine_initialized_v1'
+          'maraki_ingredient_engine_initialized_v1',
+          'maraki_inventory_settings_v1'
         );
       }
       await supabase.from('app_state').delete().in('key', dataKeys);
@@ -628,5 +636,456 @@ export const dbService = {
       console.warn('Supabase offline fallback for upsertPackagingAudit:', err);
     }
     return null;
+  },
+
+  // --- INGREDIENT INVENTORY, RECIPES, RECEIPTS & ATOMIC TRANSACTIONS ---
+  async fetchInventoryBundle() {
+    if (!isSupabaseConfigured || !supabase) return null;
+    try {
+      const [
+        { data: ingRows, error: ingErr },
+        { data: riRows, error: riErr },
+        { data: prRows, error: prErr },
+        { data: recRows, error: recErr },
+        { data: txRows, error: txErr },
+        { data: settingsRow, error: setErr }
+      ] = await Promise.all([
+        supabase.from('ingredients').select('*').order('created_at', { ascending: true }),
+        supabase.from('recipe_ingredients').select('*').order('created_at', { ascending: true }),
+        supabase.from('product_recipes').select('*'),
+        supabase.from('stock_receipts').select('*').order('created_at', { ascending: false }).limit(500),
+        supabase.from('inventory_transactions').select('*').order('created_at', { ascending: false }).limit(1000),
+        supabase.from('inventory_settings').select('*').eq('id', 'default').maybeSingle()
+      ]);
+
+      if (ingErr || riErr || prErr || recErr || txErr || setErr) {
+        console.warn('Supabase inventory bundle warning:', ingErr || riErr || prErr || recErr || txErr || setErr);
+      }
+
+      const ingredients = (ingRows || []).map(r => ({
+        id: r.id,
+        sku: r.sku || '',
+        name: r.name,
+        englishName: r.english_name || r.name,
+        emoji: r.emoji || '📦',
+        category: r.category || 'Other supplies',
+        purchaseUnit: r.purchase_unit || 'kg',
+        recipeUnit: r.recipe_unit || 'g',
+        recipeUnitsPerPurchaseUnit: Number(r.recipe_units_per_purchase_unit) || 1,
+        yieldCupsPerUnit: r.yield_cups_per_unit !== null && r.yield_cups_per_unit !== undefined ? Number(r.yield_cups_per_unit) : null,
+        initialStock: Number(r.initial_stock) || 0,
+        currentStock: Number(r.current_stock) || 0,
+        minStockLevel: Number(r.min_stock_level) || 0,
+        reorderLevel: Number(r.reorder_level) || 0,
+        maxStockLevel: r.max_stock_level !== null && r.max_stock_level !== undefined ? Number(r.max_stock_level) : null,
+        targetStockLevel: Number(r.target_stock_level) || 0,
+        averageCost: Number(r.average_cost) || 0,
+        supplier: r.supplier || '',
+        storageLocation: r.storage_location || '',
+        expirationDate: r.expiration_date || '',
+        status: r.status === 'INACTIVE' ? 'INACTIVE' : 'ACTIVE',
+        description: r.description || '',
+        conversionNote: r.conversion_note || '',
+        createdAt: r.created_at,
+        updatedAt: r.updated_at
+      }));
+
+      // Build recipes preferring normalized recipe_ingredients, supplemented by product_recipes metadata
+      const riByProduct = new Map();
+      (riRows || []).forEach(line => {
+        if (!riByProduct.has(line.product_id)) riByProduct.set(line.product_id, []);
+        riByProduct.get(line.product_id).push({
+          id: line.id,
+          ingredientId: line.ingredient_id,
+          qtyPerUnit: Number(line.qty_per_serving) || 0,
+          unit: line.unit,
+          wastagePct: Number(line.wastage_pct) || 0,
+          isMandatory: line.is_mandatory !== false,
+          notes: line.notes || ''
+        });
+      });
+
+      const prById = new Map((prRows || []).map(pr => [pr.product_id, pr]));
+      const allRecipeProductIds = new Set([...riByProduct.keys(), ...prById.keys()]);
+      const recipes = Array.from(allRecipeProductIds).map(productId => {
+        const pr = prById.get(productId);
+        const normLines = riByProduct.get(productId);
+        const fallbackLines = Array.isArray(pr?.ingredients) ? pr.ingredients : [];
+        return {
+          productId,
+          productName: pr?.product_name || productId,
+          yieldUnit: pr?.yield_unit || 'order',
+          notes: pr?.notes || '',
+          isActive: pr?.is_active !== false,
+          ingredients: normLines && normLines.length > 0 ? normLines : fallbackLines,
+          updatedAt: pr?.updated_at
+        };
+      });
+
+      const receipts = (recRows || []).map(r => ({
+        id: r.id,
+        ingredientId: r.ingredient_id,
+        ingredientName: r.ingredient_name,
+        quantity: Number(r.quantity) || 0,
+        unit: r.unit,
+        purchasePrice: Number(r.purchase_price) || 0,
+        totalCost: Number(r.total_cost) || 0,
+        supplier: r.supplier || '',
+        purchaseDate: r.purchase_date,
+        expirationDate: r.expiration_date || '',
+        invoiceRef: r.invoice_ref || '',
+        notes: r.notes || '',
+        receivedBy: r.received_by || 'Admin',
+        createdAt: r.created_at
+      }));
+
+      const transactions = (txRows || []).map(t => ({
+        id: t.id,
+        type: t.type,
+        ingredientId: t.ingredient_id,
+        ingredientName: t.ingredient_name || t.ingredient_id,
+        qty: Number(t.qty) || 0,
+        signedQty: Number(t.signed_qty) || 0,
+        unit: t.unit,
+        cost: Number(t.cost) || 0,
+        unitCost: Number(t.unit_cost) || 0,
+        stockBefore: t.stock_before !== null && t.stock_before !== undefined ? Number(t.stock_before) : null,
+        stockAfter: t.stock_after !== null && t.stock_after !== undefined ? Number(t.stock_after) : null,
+        supplier: t.supplier || '',
+        staffName: t.staff_name || 'Staff',
+        orderId: t.order_id || null,
+        purchaseId: t.purchase_id || null,
+        referenceCode: t.reference_code || '',
+        orderStatusAtTx: t.order_status_at_tx || '',
+        reason: t.reason || t.type,
+        note: t.note || '',
+        date: t.tx_date || (t.created_at ? t.created_at.slice(0, 10) : ''),
+        createdAt: t.created_at
+      }));
+
+      const settings = settingsRow
+        ? {
+            id: settingsRow.id,
+            allowNegativeStock: Boolean(settingsRow.allow_negative_stock),
+            insufficientStockPolicy: settingsRow.insufficient_stock_policy || 'warn_and_allow',
+            autoSyncMenuAvailability: Boolean(settingsRow.auto_sync_menu_availability),
+            expiringSoonDays: Number(settingsRow.expiring_soon_days ?? 5),
+            updatedBy: settingsRow.updated_by || 'Admin',
+            updatedAt: settingsRow.updated_at
+          }
+        : null;
+
+      return { ingredients, recipes, receipts, transactions, settings };
+    } catch (err) {
+      console.warn('Supabase offline fallback for fetchInventoryBundle:', err);
+      return null;
+    }
+  },
+
+  async saveIngredientRemote(ing) {
+    if (!isSupabaseConfigured || !supabase || !ing?.id) return null;
+    try {
+      const row = {
+        id: ing.id,
+        sku: ing.sku ? String(ing.sku).trim() : null,
+        name: ing.name || ing.englishName,
+        english_name: ing.englishName || ing.name,
+        emoji: ing.emoji || '📦',
+        category: ing.category || 'Other supplies',
+        purchase_unit: ing.purchaseUnit || 'kg',
+        recipe_unit: ing.recipeUnit || 'g',
+        recipe_units_per_purchase_unit: Math.max(0.0001, Number(ing.recipeUnitsPerPurchaseUnit) || 1),
+        yield_cups_per_unit: ing.yieldCupsPerUnit ? Number(ing.yieldCupsPerUnit) : null,
+        initial_stock: Number(ing.initialStock) || 0,
+        current_stock: ing.currentStock !== undefined ? Number(ing.currentStock) : Number(ing.initialStock) || 0,
+        min_stock_level: Number(ing.minStockLevel) || 0,
+        reorder_level: Number(ing.reorderLevel) || 0,
+        max_stock_level: ing.maxStockLevel !== null && ing.maxStockLevel !== undefined && ing.maxStockLevel !== '' ? Number(ing.maxStockLevel) : null,
+        target_stock_level: Number(ing.targetStockLevel) || 0,
+        average_cost: Number(ing.averageCost) || 0,
+        supplier: ing.supplier || null,
+        storage_location: ing.storageLocation || null,
+        expiration_date: ing.expirationDate || null,
+        status: ing.status === 'INACTIVE' ? 'INACTIVE' : 'ACTIVE',
+        description: ing.description || null,
+        conversion_note: ing.conversionNote || null,
+        updated_at: new Date().toISOString()
+      };
+      const { data, error } = await supabase.from('ingredients').upsert([row], { onConflict: 'id' }).select();
+      if (error) {
+        console.warn('Supabase saveIngredientRemote warning:', error);
+        return { error };
+      }
+      return { data };
+    } catch (err) {
+      console.warn('Supabase offline fallback for saveIngredientRemote:', err);
+      return null;
+    }
+  },
+
+  async syncIngredientsRemote(list = []) {
+    if (!isSupabaseConfigured || !supabase || !Array.isArray(list) || list.length === 0) return null;
+    try {
+      const rows = list.map(ing => ({
+        id: ing.id,
+        sku: ing.sku ? String(ing.sku).trim() : null,
+        name: ing.name || ing.englishName,
+        english_name: ing.englishName || ing.name,
+        emoji: ing.emoji || '📦',
+        category: ing.category || 'Other supplies',
+        purchase_unit: ing.purchaseUnit || 'kg',
+        recipe_unit: ing.recipeUnit || 'g',
+        recipe_units_per_purchase_unit: Math.max(0.0001, Number(ing.recipeUnitsPerPurchaseUnit) || 1),
+        yield_cups_per_unit: ing.yieldCupsPerUnit ? Number(ing.yieldCupsPerUnit) : null,
+        initial_stock: Number(ing.initialStock) || 0,
+        current_stock: ing.currentStock !== undefined ? Number(ing.currentStock) : Number(ing.initialStock) || 0,
+        min_stock_level: Number(ing.minStockLevel) || 0,
+        reorder_level: Number(ing.reorderLevel) || 0,
+        max_stock_level: ing.maxStockLevel !== null && ing.maxStockLevel !== undefined && ing.maxStockLevel !== '' ? Number(ing.maxStockLevel) : null,
+        target_stock_level: Number(ing.targetStockLevel) || 0,
+        average_cost: Number(ing.averageCost) || 0,
+        supplier: ing.supplier || null,
+        storage_location: ing.storageLocation || null,
+        expiration_date: ing.expirationDate || null,
+        status: ing.status === 'INACTIVE' ? 'INACTIVE' : 'ACTIVE',
+        description: ing.description || null,
+        conversion_note: ing.conversionNote || null,
+        updated_at: new Date().toISOString()
+      }));
+      const { error } = await supabase.from('ingredients').upsert(rows, { onConflict: 'id' });
+      if (error) console.warn('Supabase syncIngredientsRemote warning:', error);
+      return !error;
+    } catch (err) {
+      console.warn('Supabase offline fallback for syncIngredientsRemote:', err);
+      return null;
+    }
+  },
+
+  async deleteIngredientRemote(id) {
+    if (!isSupabaseConfigured || !supabase || !id) return null;
+    try {
+      const { error } = await supabase.from('ingredients').delete().eq('id', id);
+      if (error) console.warn('Supabase deleteIngredientRemote warning:', error);
+      return !error;
+    } catch (err) {
+      console.warn('Supabase offline fallback for deleteIngredientRemote:', err);
+      return null;
+    }
+  },
+
+  async saveProductRecipeRemote(recipe) {
+    if (!isSupabaseConfigured || !supabase || !recipe?.productId) return null;
+    try {
+      const now = new Date().toISOString();
+      const lines = Array.isArray(recipe.ingredients) ? recipe.ingredients : [];
+      const { error: prErr } = await supabase.from('product_recipes').upsert([{
+        product_id: recipe.productId,
+        product_name: recipe.productName || recipe.productId,
+        yield_unit: recipe.yieldUnit || 'order',
+        notes: recipe.notes || null,
+        is_active: recipe.isActive !== false,
+        updated_by: recipe.updatedBy || 'Admin',
+        ingredients: lines,
+        updated_at: now
+      }], { onConflict: 'product_id' });
+      if (prErr) console.warn('Supabase product_recipes upsert warning:', prErr);
+
+      const { error: delErr } = await supabase
+        .from('recipe_ingredients')
+        .delete()
+        .eq('product_id', recipe.productId);
+      if (delErr) console.warn('Supabase recipe_ingredients clear warning:', delErr);
+
+      if (lines.length > 0) {
+        const riRows = lines.map(l => ({
+          id: l.id || `ri-${recipe.productId}-${l.ingredientId}`,
+          product_id: recipe.productId,
+          ingredient_id: l.ingredientId,
+          qty_per_serving: Math.max(0, Number(l.qtyPerUnit) || 0),
+          unit: l.unit || 'g',
+          wastage_pct: Math.max(0, Math.min(100, Number(l.wastagePct) || 0)),
+          is_mandatory: l.isMandatory !== false,
+          notes: l.notes || null,
+          updated_at: now
+        }));
+        const { error: insErr } = await supabase
+          .from('recipe_ingredients')
+          .upsert(riRows, { onConflict: 'product_id,ingredient_id' });
+        if (insErr) console.warn('Supabase recipe_ingredients upsert warning:', insErr);
+      }
+      return true;
+    } catch (err) {
+      console.warn('Supabase offline fallback for saveProductRecipeRemote:', err);
+      return null;
+    }
+  },
+
+  async syncRecipesRemote(recipes = []) {
+    if (!isSupabaseConfigured || !supabase || !Array.isArray(recipes)) return null;
+    try {
+      for (const r of recipes) {
+        await this.saveProductRecipeRemote(r);
+      }
+      return true;
+    } catch (err) {
+      console.warn('Supabase offline fallback for syncRecipesRemote:', err);
+      return null;
+    }
+  },
+
+  async recordStockReceiptRpc({
+    receiptId,
+    txId,
+    ingredientId,
+    quantity,
+    unit,
+    purchasePrice = 0,
+    totalCost = 0,
+    supplier = '',
+    purchaseDate,
+    expirationDate = null,
+    invoiceRef = '',
+    notes = '',
+    receivedBy = 'Admin'
+  }) {
+    if (!isSupabaseConfigured || !supabase) return null;
+    try {
+      const { data, error } = await supabase.rpc('record_stock_receipt', {
+        p_receipt_id: receiptId,
+        p_tx_id: txId,
+        p_ingredient_id: ingredientId,
+        p_quantity: Number(quantity) || 0,
+        p_unit: unit || null,
+        p_purchase_price: Number(purchasePrice) || 0,
+        p_total_cost: Number(totalCost) || 0,
+        p_supplier: supplier || null,
+        p_purchase_date: purchaseDate || null,
+        p_expiration_date: expirationDate || null,
+        p_invoice_ref: invoiceRef || null,
+        p_notes: notes || null,
+        p_received_by: receivedBy || 'Admin'
+      });
+      if (error) {
+        console.warn('Supabase record_stock_receipt RPC warning:', error);
+        return { ok: false, error: error.message };
+      }
+      return data;
+    } catch (err) {
+      console.warn('Supabase offline fallback for recordStockReceiptRpc:', err);
+      return null;
+    }
+  },
+
+  async recordStockAdjustmentRpc({
+    txId,
+    ingredientId,
+    type,
+    qty,
+    sign,
+    reason,
+    note = '',
+    staffName = 'Admin',
+    txDate,
+    allowNegative = true
+  }) {
+    if (!isSupabaseConfigured || !supabase) return null;
+    try {
+      const { data, error } = await supabase.rpc('record_stock_adjustment', {
+        p_tx_id: txId,
+        p_ingredient_id: ingredientId,
+        p_type: type,
+        p_qty: Number(qty) || 0,
+        p_sign: sign >= 0 ? 1 : -1,
+        p_reason: reason || type,
+        p_note: note || null,
+        p_staff_name: staffName || 'Admin',
+        p_tx_date: txDate || null,
+        p_allow_negative: allowNegative
+      });
+      if (error) {
+        console.warn('Supabase record_stock_adjustment RPC warning:', error);
+        return { ok: false, error: error.message };
+      }
+      return data;
+    } catch (err) {
+      console.warn('Supabase offline fallback for recordStockAdjustmentRpc:', err);
+      return null;
+    }
+  },
+
+  async applyOrderDeductionRpc({
+    orderId,
+    items,
+    staffName = 'Chef POS',
+    allowNegative = null,
+    txDate = null,
+    orderStatus = 'CONFIRMED'
+  }) {
+    if (!isSupabaseConfigured || !supabase || !orderId) return null;
+    try {
+      const { data, error } = await supabase.rpc('apply_order_inventory_deduction', {
+        p_order_id: orderId,
+        p_items: (items || []).map(i => ({ id: i.id, qty: Number(i.qty) || 0 })),
+        p_staff: staffName || 'Chef POS',
+        p_allow_negative: allowNegative,
+        p_tx_date: txDate || null,
+        p_order_status: orderStatus || 'CONFIRMED'
+      });
+      if (error) {
+        console.warn('Supabase apply_order_inventory_deduction RPC warning:', error);
+        return { ok: false, error: error.message };
+      }
+      return data;
+    } catch (err) {
+      console.warn('Supabase offline fallback for applyOrderDeductionRpc:', err);
+      return null;
+    }
+  },
+
+  async reverseOrderDeductionRpc({
+    orderId,
+    staffName = 'Admin',
+    restoreStock = true,
+    reason = 'Order Cancelled / Reversed',
+    txDate = null
+  }) {
+    if (!isSupabaseConfigured || !supabase || !orderId) return null;
+    try {
+      const { data, error } = await supabase.rpc('reverse_order_inventory_deduction', {
+        p_order_id: orderId,
+        p_staff: staffName || 'Admin',
+        p_restore_stock: Boolean(restoreStock),
+        p_reason: reason || 'Order Cancelled / Reversed',
+        p_tx_date: txDate || null
+      });
+      if (error) {
+        console.warn('Supabase reverse_order_inventory_deduction RPC warning:', error);
+        return { ok: false, error: error.message };
+      }
+      return data;
+    } catch (err) {
+      console.warn('Supabase offline fallback for reverseOrderDeductionRpc:', err);
+      return null;
+    }
+  },
+
+  async saveInventorySettingsRemote(settings) {
+    if (!isSupabaseConfigured || !supabase || !settings) return null;
+    try {
+      const { error } = await supabase.from('inventory_settings').upsert([{
+        id: 'default',
+        allow_negative_stock: Boolean(settings.allowNegativeStock),
+        insufficient_stock_policy: settings.insufficientStockPolicy || 'warn_and_allow',
+        auto_sync_menu_availability: Boolean(settings.autoSyncMenuAvailability),
+        expiring_soon_days: Math.max(0, Number(settings.expiringSoonDays ?? 5)),
+        updated_by: settings.updatedBy || 'Admin',
+        updated_at: new Date().toISOString()
+      }], { onConflict: 'id' });
+      if (error) console.warn('Supabase saveInventorySettingsRemote warning:', error);
+      return !error;
+    } catch (err) {
+      console.warn('Supabase offline fallback for saveInventorySettingsRemote:', err);
+      return null;
+    }
   }
 };
