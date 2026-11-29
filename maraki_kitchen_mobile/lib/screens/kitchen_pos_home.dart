@@ -916,6 +916,8 @@ class _KitchenPosHomeState extends State<KitchenPosHome> {
     final textSub = widget.isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
 
     final todayOrders = _todayOrders;
+    final screenWidth = MediaQuery.of(context).size.width;
+    final isWideHeader = screenWidth >= 860;
 
     return Scaffold(
       backgroundColor: bg,
@@ -923,226 +925,334 @@ class _KitchenPosHomeState extends State<KitchenPosHome> {
         child: Column(
           children: [
             // ==============================================================
-            // HEADER (Exact match of Web Chef Header)
+            // HEADER (Exact 1:1 match of Web Chef Header)
             // ==============================================================
             Container(
-              color: cardBg,
-              child: Column(
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                    child: Row(
-                      children: [
-                        Container(
-                          width: 38,
-                          height: 38,
-                          decoration: BoxDecoration(
-                            color: const Color(0xFF059669),
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: const Icon(Icons.soup_kitchen_rounded, color: Colors.white, size: 20),
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Row(
+              decoration: BoxDecoration(
+                color: cardBg,
+                border: Border(bottom: BorderSide(color: border)),
+              ),
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 1280),
+                  child: Column(
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                        child: Row(
+                          children: [
+                            // Left: Brand Lockup
+                            Container(
+                              width: 40,
+                              height: 40,
+                              decoration: BoxDecoration(
+                                color: const Color(0xFF059669),
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              child: const Icon(Icons.soup_kitchen_rounded, color: Colors.white, size: 22),
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  Text(
-                                    'MARAKI',
-                                    style: TextStyle(fontWeight: FontWeight.w900, fontSize: 15, color: textPrimary),
+                                  Row(
+                                    children: [
+                                      Text(
+                                        'MARAKI',
+                                        style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16, color: textPrimary),
+                                      ),
+                                      const SizedBox(width: 6),
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                                        decoration: BoxDecoration(
+                                          color: const Color(0xFF059669).withValues(alpha: 0.14),
+                                          borderRadius: BorderRadius.circular(12),
+                                        ),
+                                        child: Text(
+                                          tr('kitchenStation'),
+                                          style: const TextStyle(fontSize: 9, fontWeight: FontWeight.w900, color: Color(0xFF059669)),
+                                        ),
+                                      ),
+                                    ],
                                   ),
-                                  const SizedBox(width: 6),
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                                    decoration: BoxDecoration(
-                                      color: const Color(0xFF059669).withValues(alpha: 0.14),
-                                      borderRadius: BorderRadius.circular(10),
-                                    ),
-                                    child: Text(
-                                      tr('kitchenStation'),
-                                      style: const TextStyle(fontSize: 9, fontWeight: FontWeight.w900, color: Color(0xFF059669)),
-                                    ),
+                                  Text(
+                                    tr('kitchenSubtitle'),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: textSub),
                                   ),
                                 ],
                               ),
-                              InkWell(
-                                onTap: _pickDate,
+                            ),
+
+                            // Center (Wide): Inline Tabs + Date Pill
+                            if (isWideHeader) ...[
+                              Container(
+                                padding: const EdgeInsets.all(4),
+                                decoration: BoxDecoration(
+                                  color: surface,
+                                  borderRadius: BorderRadius.circular(12),
+                                  border: Border.all(color: border),
+                                ),
                                 child: Row(
-                                  mainAxisSize: MainAxisSize.min,
                                   children: [
-                                    const Icon(Icons.calendar_today, size: 11, color: Color(0xFF059669)),
-                                    const SizedBox(width: 4),
-                                    Text(
-                                      _ethiopianDateFormatted,
-                                      style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: textSub),
+                                    InkWell(
+                                      borderRadius: BorderRadius.circular(9),
+                                      onTap: () => setState(() => _activeTab = 'menu'),
+                                      child: Container(
+                                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                                        decoration: BoxDecoration(
+                                          color: _activeTab == 'menu' ? cardBg : Colors.transparent,
+                                          borderRadius: BorderRadius.circular(9),
+                                        ),
+                                        child: Row(
+                                          children: [
+                                            Icon(Icons.restaurant_menu, size: 14, color: _activeTab == 'menu' ? const Color(0xFF059669) : textSub),
+                                            const SizedBox(width: 6),
+                                            Text(
+                                              tr('menuAndOrder'),
+                                              style: TextStyle(
+                                                fontSize: 12,
+                                                fontWeight: FontWeight.w900,
+                                                color: _activeTab == 'menu' ? const Color(0xFF059669) : textSub,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
                                     ),
                                     const SizedBox(width: 4),
-                                    Text(
-                                      tr('changeDate'),
-                                      style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w900, color: Color(0xFF059669)),
+                                    InkWell(
+                                      borderRadius: BorderRadius.circular(9),
+                                      onTap: () => setState(() => _activeTab = 'today'),
+                                      child: Container(
+                                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                                        decoration: BoxDecoration(
+                                          color: _activeTab == 'today' ? cardBg : Colors.transparent,
+                                          borderRadius: BorderRadius.circular(9),
+                                        ),
+                                        child: Row(
+                                          children: [
+                                            Icon(Icons.receipt_long, size: 14, color: _activeTab == 'today' ? const Color(0xFF059669) : textSub),
+                                            const SizedBox(width: 6),
+                                            Text(
+                                              tr('todaysOrders'),
+                                              style: TextStyle(
+                                                fontSize: 12,
+                                                fontWeight: FontWeight.w900,
+                                                color: _activeTab == 'today' ? const Color(0xFF059669) : textSub,
+                                              ),
+                                            ),
+                                            const SizedBox(width: 6),
+                                            Container(
+                                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                                              decoration: const BoxDecoration(
+                                                color: Color(0xFF059669),
+                                                shape: BoxShape.circle,
+                                              ),
+                                              child: Text(
+                                                '${todayOrders.length}',
+                                                style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w900, color: Colors.white),
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
                                     ),
                                   ],
+                                ),
+                              ),
+                              const SizedBox(width: 10),
+                            ],
+
+                            // Date Pill
+                            InkWell(
+                              onTap: _pickDate,
+                              borderRadius: BorderRadius.circular(12),
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                                decoration: BoxDecoration(
+                                  color: surface,
+                                  borderRadius: BorderRadius.circular(12),
+                                  border: Border.all(color: border),
+                                ),
+                                child: Row(
+                                  children: [
+                                    const Icon(Icons.calendar_today, size: 13, color: Color(0xFF059669)),
+                                    const SizedBox(width: 6),
+                                    if (isWideHeader)
+                                      Text(
+                                        _ethiopianDateFormatted,
+                                        style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: textPrimary),
+                                      ),
+                                    if (isWideHeader) const SizedBox(width: 6),
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                      decoration: BoxDecoration(
+                                        color: const Color(0xFF059669).withValues(alpha: 0.14),
+                                        borderRadius: BorderRadius.circular(6),
+                                      ),
+                                      child: Text(
+                                        tr('changeDate'),
+                                        style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w900, color: Color(0xFF059669)),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+
+                            // Language Toggle
+                            InkWell(
+                              onTap: widget.onToggleLanguage,
+                              borderRadius: BorderRadius.circular(10),
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 7),
+                                decoration: BoxDecoration(
+                                  color: surface,
+                                  borderRadius: BorderRadius.circular(10),
+                                  border: Border.all(color: border),
+                                ),
+                                child: Row(
+                                  children: [
+                                    const Icon(Icons.language, size: 14, color: Color(0xFF059669)),
+                                    const SizedBox(width: 4),
+                                    Text(
+                                      widget.language == 'en' ? 'EN' : 'አማ',
+                                      style: TextStyle(fontSize: 11, fontWeight: FontWeight.w900, color: textPrimary),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+                            // Theme Toggle
+                            InkWell(
+                              onTap: widget.onToggleTheme,
+                              borderRadius: BorderRadius.circular(10),
+                              child: Container(
+                                padding: const EdgeInsets.all(7),
+                                decoration: BoxDecoration(
+                                  color: surface,
+                                  borderRadius: BorderRadius.circular(10),
+                                  border: Border.all(color: border),
+                                ),
+                                child: Icon(
+                                  widget.isDark ? Icons.wb_sunny_rounded : Icons.nightlight_round,
+                                  size: 16,
+                                  color: widget.isDark ? Colors.amber : textSub,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+                            // Logout
+                            InkWell(
+                              onTap: widget.onLogout,
+                              borderRadius: BorderRadius.circular(10),
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFF059669),
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
+                                child: Row(
+                                  children: [
+                                    const Icon(Icons.logout, size: 14, color: Colors.white),
+                                    const SizedBox(width: 4),
+                                    Text(
+                                      tr('logout'),
+                                      style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w900, color: Colors.white),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+
+                      // Mobile Sub-Nav Tabs (< 860px)
+                      if (!isWideHeader)
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(12, 2, 12, 10),
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: InkWell(
+                                  borderRadius: BorderRadius.circular(12),
+                                  onTap: () => setState(() => _activeTab = 'menu'),
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(vertical: 9),
+                                    decoration: BoxDecoration(
+                                      color: _activeTab == 'menu' ? const Color(0xFF059669) : surface,
+                                      borderRadius: BorderRadius.circular(12),
+                                      border: Border.all(color: _activeTab == 'menu' ? const Color(0xFF059669) : border),
+                                    ),
+                                    child: Row(
+                                      mainAxisAlignment: MainAxisAlignment.center,
+                                      children: [
+                                        Icon(Icons.restaurant_menu, size: 14, color: _activeTab == 'menu' ? Colors.white : textSub),
+                                        const SizedBox(width: 6),
+                                        Text(
+                                          tr('menuAndOrder'),
+                                          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w900, color: _activeTab == 'menu' ? Colors.white : textPrimary),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: InkWell(
+                                  borderRadius: BorderRadius.circular(12),
+                                  onTap: () => setState(() => _activeTab = 'today'),
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(vertical: 9),
+                                    decoration: BoxDecoration(
+                                      color: _activeTab == 'today' ? const Color(0xFF059669) : surface,
+                                      borderRadius: BorderRadius.circular(12),
+                                      border: Border.all(color: _activeTab == 'today' ? const Color(0xFF059669) : border),
+                                    ),
+                                    child: Row(
+                                      mainAxisAlignment: MainAxisAlignment.center,
+                                      children: [
+                                        Icon(Icons.receipt_long, size: 14, color: _activeTab == 'today' ? Colors.white : textSub),
+                                        const SizedBox(width: 6),
+                                        Text(
+                                          '${tr('todaysOrders')} (${todayOrders.length})',
+                                          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w900, color: _activeTab == 'today' ? Colors.white : textPrimary),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
                                 ),
                               ),
                             ],
                           ),
                         ),
-                        // Language Toggle
-                        InkWell(
-                          onTap: widget.onToggleLanguage,
-                          borderRadius: BorderRadius.circular(10),
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
-                            decoration: BoxDecoration(
-                              color: surface,
-                              borderRadius: BorderRadius.circular(10),
-                              border: Border.all(color: border),
-                            ),
-                            child: Text(
-                              widget.language == 'en' ? 'EN' : 'አማ',
-                              style: TextStyle(fontSize: 11, fontWeight: FontWeight.w900, color: textPrimary),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 6),
-                        // Theme Toggle
-                        InkWell(
-                          onTap: widget.onToggleTheme,
-                          borderRadius: BorderRadius.circular(10),
-                          child: Container(
-                            padding: const EdgeInsets.all(7),
-                            decoration: BoxDecoration(
-                              color: surface,
-                              borderRadius: BorderRadius.circular(10),
-                              border: Border.all(color: border),
-                            ),
-                            child: Icon(
-                              widget.isDark ? Icons.wb_sunny_rounded : Icons.nightlight_round,
-                              size: 16,
-                              color: widget.isDark ? Colors.amber : textSub,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 6),
-                        // Logout
-                        InkWell(
-                          onTap: widget.onLogout,
-                          borderRadius: BorderRadius.circular(10),
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 7),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFF059669),
-                              borderRadius: BorderRadius.circular(10),
-                            ),
-                            child: Row(
-                              children: [
-                                const Icon(Icons.logout, size: 14, color: Colors.white),
-                                const SizedBox(width: 4),
-                                Text(
-                                  tr('logout'),
-                                  style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w900, color: Colors.white),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
+                    ],
                   ),
-
-                  // Mobile Sub-Nav Tabs (Menu & Order | Today's Orders)
-                  Container(
-                    padding: const EdgeInsets.fromLTRB(12, 4, 12, 10),
-                    decoration: BoxDecoration(
-                      border: Border(bottom: BorderSide(color: border)),
-                    ),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: InkWell(
-                            borderRadius: BorderRadius.circular(12),
-                            onTap: () => setState(() => _activeTab = 'menu'),
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(vertical: 9),
-                              decoration: BoxDecoration(
-                                color: _activeTab == 'menu' ? const Color(0xFF059669) : surface,
-                                borderRadius: BorderRadius.circular(12),
-                                border: Border.all(color: _activeTab == 'menu' ? const Color(0xFF059669) : border),
-                              ),
-                              child: Row(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  Icon(
-                                    Icons.restaurant_menu,
-                                    size: 14,
-                                    color: _activeTab == 'menu' ? Colors.white : textSub,
-                                  ),
-                                  const SizedBox(width: 6),
-                                  Text(
-                                    tr('menuAndOrder'),
-                                    style: TextStyle(
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w900,
-                                      color: _activeTab == 'menu' ? Colors.white : textPrimary,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: InkWell(
-                            borderRadius: BorderRadius.circular(12),
-                            onTap: () => setState(() => _activeTab = 'today'),
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(vertical: 9),
-                              decoration: BoxDecoration(
-                                color: _activeTab == 'today' ? const Color(0xFF059669) : surface,
-                                borderRadius: BorderRadius.circular(12),
-                                border: Border.all(color: _activeTab == 'today' ? const Color(0xFF059669) : border),
-                              ),
-                              child: Row(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  Icon(
-                                    Icons.receipt_long,
-                                    size: 14,
-                                    color: _activeTab == 'today' ? Colors.white : textSub,
-                                  ),
-                                  const SizedBox(width: 6),
-                                  Text(
-                                    '${tr('todaysOrders')} (${todayOrders.length})',
-                                    style: TextStyle(
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w900,
-                                      color: _activeTab == 'today' ? Colors.white : textPrimary,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
+                ),
               ),
             ),
 
             // ==============================================================
-            // MAIN BODY
+            // MAIN BODY (Centered 1280px max width matching web!)
             // ==============================================================
             Expanded(
-              child: _isLoading
-                  ? const Center(child: CircularProgressIndicator(color: Color(0xFF059669)))
-                  : _activeTab == 'menu'
-                      ? _buildMenuTab(cardBg, surface, border, textPrimary, textSub, todayOrders)
-                      : _buildTodayTab(cardBg, surface, border, textPrimary, textSub, todayOrders),
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 1280),
+                  child: _isLoading
+                      ? const Center(child: CircularProgressIndicator(color: Color(0xFF059669)))
+                      : _activeTab == 'menu'
+                          ? _buildMenuTab(cardBg, surface, border, textPrimary, textSub, todayOrders)
+                          : _buildTodayTab(cardBg, surface, border, textPrimary, textSub, todayOrders),
+                ),
+              ),
             ),
           ],
         ),
@@ -1852,15 +1962,32 @@ class _KitchenPosHomeState extends State<KitchenPosHome> {
                     children: breakdown.values.map((item) {
                       final label = widget.language == 'en' ? item['englishName'] : item['name'];
                       return Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
                         decoration: BoxDecoration(
                           color: surface,
-                          borderRadius: BorderRadius.circular(10),
+                          borderRadius: BorderRadius.circular(12),
                           border: Border.all(color: border),
                         ),
-                        child: Text(
-                          '${item['qty']}× $label',
-                          style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: textPrimary),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              '$label',
+                              style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: textPrimary),
+                            ),
+                            const SizedBox(width: 8),
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFF059669),
+                                borderRadius: BorderRadius.circular(7),
+                              ),
+                              child: Text(
+                                '${item['qty']}×',
+                                style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w900, color: Colors.white),
+                              ),
+                            ),
+                          ],
                         ),
                       );
                     }).toList(),
