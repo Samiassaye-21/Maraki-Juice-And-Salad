@@ -871,17 +871,25 @@ function loadActiveShiftSelector() {
     const qty = Math.max(1, Number(selectedPendingDishQty) || 1);
     const itemType = getDishBoxType(dish) === 'cup' ? 'juice' : 'food';
     const itemPrice = Number(dish.price || (itemType === 'juice' ? effectiveJuicePrice : 0));
+    const targetWaiter = pendingWaiterName || 'ሀብታሙ (Habtamu)';
 
     setPendingFoodItems(prev => {
-      const existing = prev.find(item => item.dishId === dish.id);
+      const existing = prev.find(
+        item => item.dishId === dish.id && (item.waiterName || targetWaiter) === targetWaiter
+      );
       if (existing) {
-        return prev.map(item => item.dishId === dish.id ? { ...item, qty: item.qty + qty } : item);
+        return prev.map(item =>
+          item.dishId === dish.id && (item.waiterName || targetWaiter) === targetWaiter
+            ? { ...item, qty: item.qty + qty, waiterName: targetWaiter }
+            : item
+        );
       }
       return [
         ...prev,
         {
           id: `pitem-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
           dishId: dish.id,
+          waiterName: targetWaiter,
           itemType,
           name: dish.englishName && dish.englishName !== dish.name
             ? `${dish.name} (${dish.englishName})`
@@ -895,11 +903,12 @@ function loadActiveShiftSelector() {
     setSelectedPendingDishQty(1);
   };
 
-  const handleUpdatePendingFoodQty = (dishId, delta) => {
+  const handleUpdatePendingFoodQty = (itemKey, delta) => {
     setPendingFoodItems(prev => {
       return prev
         .map(item => {
-          if (item.dishId === dishId) {
+          const matchKey = item.id || item.dishId;
+          if (matchKey === itemKey) {
             const nextQty = item.qty + delta;
             return nextQty > 0 ? { ...item, qty: nextQty } : null;
           }
@@ -909,8 +918,39 @@ function loadActiveShiftSelector() {
     });
   };
 
-  const handleRemovePendingFoodItem = (dishId) => {
-    setPendingFoodItems(prev => prev.filter(item => item.dishId !== dishId));
+  const handleRemovePendingFoodItem = (itemKey) => {
+    setPendingFoodItems(prev => prev.filter(item => (item.id || item.dishId) !== itemKey));
+  };
+
+  const handleAddQuickCupsToPendingList = () => {
+    const cups = Math.max(0, Number(pendingJuiceCupsInput) || 0);
+    if (cups <= 0) return;
+    const targetWaiter = pendingWaiterName || 'ሀብታሙ (Habtamu)';
+    setPendingFoodItems(prev => {
+      const existing = prev.find(
+        item => item.dishId === 'juice-cup' && (item.waiterName || targetWaiter) === targetWaiter
+      );
+      if (existing) {
+        return prev.map(item =>
+          item.dishId === 'juice-cup' && (item.waiterName || targetWaiter) === targetWaiter
+            ? { ...item, qty: item.qty + cups, waiterName: targetWaiter }
+            : item
+        );
+      }
+      return [
+        ...prev,
+        {
+          id: `pitem-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+          dishId: 'juice-cup',
+          waiterName: targetWaiter,
+          itemType: 'juice',
+          name: 'Juice Cups (የጁስ ኩባያዎች)',
+          qty: cups,
+          price: effectiveJuicePrice
+        }
+      ];
+    });
+    setPendingJuiceCupsInput('');
   };
 
   const totalPendingFoodBoxes = useMemo(() => {
@@ -1004,6 +1044,24 @@ function loadActiveShiftSelector() {
   const existingWaiterDebitSummary = useMemo(() => {
     return getWaiterPendingSummary(pendingDebts, pendingWaiterName, selectedShift);
   }, [pendingDebts, pendingWaiterName, selectedShift]);
+
+  const selectedWaiterNewSummary = useMemo(() => {
+    let foodUnits = 0;
+    let juiceUnits = 0;
+    let amount = 0;
+    pendingFoodItems.forEach(item => {
+      if ((item.waiterName || pendingWaiterName) !== pendingWaiterName) return;
+      const qty = Number(item.qty || 0);
+      const val = qty * Number(item.price || 0);
+      if (item.itemType === 'juice') juiceUnits += qty;
+      else foodUnits += qty;
+      amount += val;
+    });
+    const quickCups = Number(pendingJuiceCupsInput) || 0;
+    juiceUnits += quickCups;
+    amount += quickCups * effectiveJuicePrice;
+    return { foodUnits, juiceUnits, amount };
+  }, [pendingFoodItems, pendingWaiterName, pendingJuiceCupsInput, effectiveJuicePrice]);
 
   const toggleDebtSelection = (debtId) => {
     const debt = pendingDebts.find(d => d.id === debtId);
@@ -1434,7 +1492,7 @@ function loadActiveShiftSelector() {
             const itemKind = item.itemType === 'juice' ? 'juice' : 'food';
             updatedList = consolidateWaiterDebt(updatedList, {
               id: `deb-${Date.now()}-${itemKind}-${idx}`,
-              waiterName: pendingWaiterName,
+              waiterName: item.waiterName || pendingWaiterName,
               itemType: itemKind,
               dishId: item.dishId,
               dishName: item.name,
@@ -1567,7 +1625,7 @@ function loadActiveShiftSelector() {
               <Clock className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
               <span className="hidden sm:inline">Waiter Debts</span>
               <span className="text-[10px] bg-emerald-600 px-1.5 py-0.2 rounded-full text-white">
-                {activeDebtsForShift.length}
+                {recoveryShiftStats.allCount}
               </span>
             </button>
 
@@ -2553,12 +2611,12 @@ function loadActiveShiftSelector() {
                 </select>
               </div>
               <span className="text-[10px] text-slate-500 font-bold block">
-                Pick the waiter who owes this shift&apos;s unpaid Food or Juice (defaults to {selectedShift === 'Day' ? 'Day → Habtamu' : 'Night → Wende'}). Added items save to this waiter when you click Save Shift.
+                1. Pick a Waiter above &rarr; add their unpaid Food/Juice below. 2. To add for another waiter on the same shift, switch the Waiter dropdown and click &quot;Add Item&quot; again!
               </span>
-              {(existingWaiterDebitSummary.totalExistingAmount > 0 || deductedPendingDebt > 0) && (
+              {(existingWaiterDebitSummary.totalExistingAmount > 0 || selectedWaiterNewSummary.amount > 0) && (
                 <div className="mt-2 p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-[11px] space-y-1.5">
                   <div className="flex flex-wrap items-center justify-between gap-1 font-bold text-amber-900">
-                    <span>Existing Saved Ledger Debit ({selectedShift}):</span>
+                    <span>Existing Saved Ledger Debit ({pendingWaiterName}):</span>
                     <span className="font-black">{existingWaiterDebitSummary.totalExistingAmount.toLocaleString()} ETB</span>
                   </div>
                   <div className="flex flex-wrap items-center gap-1.5 text-[10px]">
@@ -2574,18 +2632,18 @@ function loadActiveShiftSelector() {
                       </span>
                     )}
                   </div>
-                  {deductedPendingDebt > 0 && (
+                  {selectedWaiterNewSummary.amount > 0 && (
                     <div className="flex items-center justify-between font-bold text-rose-700">
-                      <span>+ New Shift Debit Below (Food {totalPendingFoodBoxes} • Juice {totalPendingJuiceCupsCombined}):</span>
-                      <span>+{deductedPendingDebt.toLocaleString()} ETB</span>
+                      <span>+ Added Now for {pendingWaiterName} (Food {selectedWaiterNewSummary.foodUnits} • Juice {selectedWaiterNewSummary.juiceUnits}):</span>
+                      <span>+{selectedWaiterNewSummary.amount.toLocaleString()} ETB</span>
                     </div>
                   )}
                   <div className="flex flex-wrap items-center justify-between gap-1 font-black text-slate-900 pt-1 border-t border-amber-200/80">
                     <span>
-                      Total Waiter Debit ({existingWaiterDebitSummary.existingFoodUnits + totalPendingFoodBoxes} Food • {existingWaiterDebitSummary.existingJuiceUnits + totalPendingJuiceCupsCombined} Juice):
+                      Waiter Total ({existingWaiterDebitSummary.existingFoodUnits + selectedWaiterNewSummary.foodUnits} Food • {existingWaiterDebitSummary.existingJuiceUnits + selectedWaiterNewSummary.juiceUnits} Juice):
                     </span>
                     <span className="text-emerald-800">
-                      {(existingWaiterDebitSummary.totalExistingAmount + deductedPendingDebt).toLocaleString()} ETB
+                      {(existingWaiterDebitSummary.totalExistingAmount + selectedWaiterNewSummary.amount).toLocaleString()} ETB
                     </span>
                   </div>
                 </div>
@@ -2609,9 +2667,19 @@ function loadActiveShiftSelector() {
                 <span className="text-xs font-black text-slate-700 whitespace-nowrap bg-white px-3 py-2 rounded-xl border border-slate-200">
                   {((Number(pendingJuiceCupsInput) || 0) * effectiveJuicePrice).toLocaleString()} ETB
                 </span>
+                {Number(pendingJuiceCupsInput) > 0 && (
+                  <button
+                    type="button"
+                    onClick={handleAddQuickCupsToPendingList}
+                    className="px-2.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-black whitespace-nowrap shadow-xs active:scale-95"
+                    title="Assign these cups to selected waiter so you can switch to another waiter"
+                  >
+                    + Assign
+                  </button>
+                )}
               </div>
               <span className="text-[10px] text-slate-400 block">
-                Optional quick standard cup count — or pick any specific Food or Juice item from your menu below
+                Applies to {pendingWaiterName} — or click &quot;+ Assign&quot; before switching to another waiter
               </span>
             </div>
           </div>
@@ -2691,7 +2759,7 @@ function loadActiveShiftSelector() {
                   className="w-full py-1.5 bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-300 text-white font-black text-xs rounded-lg flex items-center justify-center gap-1 shadow-sm transition-all active:scale-95"
                 >
                   <Plus className="w-3.5 h-3.5 stroke-[3]" />
-                  <span>Add Item</span>
+                  <span>Add for {String(pendingWaiterName).split(' ')[0]}</span>
                 </button>
               </div>
             </form>
@@ -2700,14 +2768,16 @@ function loadActiveShiftSelector() {
             <div className="space-y-2">
               {pendingFoodItems.length === 0 ? (
                 <div className="p-3 bg-white rounded-xl border border-dashed border-slate-200 text-center text-[11px] text-slate-500 font-bold">
-                  No new unpaid food or juice added for this shift yet. Pick an item from the menu above and click &quot;Add Item&quot;.
+                  No new unpaid food or juice added for this shift yet. Pick a Waiter above, choose an item from the menu, and click &quot;Add&quot;.
                 </div>
               ) : (
                 pendingFoodItems.map((item) => {
                   const isJuiceItem = item.itemType === 'juice';
+                  const itemKey = item.id || item.dishId;
+                  const itemWaiter = item.waiterName || pendingWaiterName;
                   return (
                   <div
-                    key={item.dishId}
+                    key={itemKey}
                     className="p-2.5 rounded-xl bg-white border border-slate-200 flex items-center justify-between gap-3 text-xs hover:border-emerald-300 transition-all shadow-xs"
                   >
                     {/* Item Info */}
@@ -2718,7 +2788,12 @@ function loadActiveShiftSelector() {
                         {isJuiceItem ? '🥤' : '🍱'}
                       </span>
                       <div className="truncate">
-                        <span className="font-black text-slate-900 block truncate">{item.name}</span>
+                        <div className="flex items-center gap-1.5">
+                          <span className="font-black text-slate-900 truncate">{item.name}</span>
+                          <span className="text-[10px] px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 font-black shrink-0">
+                            👤 {itemWaiter}
+                          </span>
+                        </div>
                         <span className="text-[10px] text-slate-500 font-bold block">
                           {item.price} ETB / {isJuiceItem ? 'cup' : 'dish'}
                         </span>
@@ -2730,7 +2805,7 @@ function loadActiveShiftSelector() {
                       <div className="flex items-center gap-1 bg-slate-50 px-2 py-0.5 rounded-lg border border-slate-200">
                         <button
                           type="button"
-                          onClick={() => handleUpdatePendingFoodQty(item.dishId, -1)}
+                          onClick={() => handleUpdatePendingFoodQty(itemKey, -1)}
                           className="w-5 h-5 rounded bg-slate-200 hover:bg-slate-300 text-slate-800 flex items-center justify-center font-black"
                           title="ቀንስ"
                         >
@@ -2741,7 +2816,7 @@ function loadActiveShiftSelector() {
                         </span>
                         <button
                           type="button"
-                          onClick={() => handleUpdatePendingFoodQty(item.dishId, 1)}
+                          onClick={() => handleUpdatePendingFoodQty(itemKey, 1)}
                           className="w-5 h-5 rounded bg-emerald-600 hover:bg-emerald-500 text-white flex items-center justify-center font-black"
                           title="ጨምር"
                         >
@@ -2755,7 +2830,7 @@ function loadActiveShiftSelector() {
 
                       <button
                         type="button"
-                        onClick={() => handleRemovePendingFoodItem(item.dishId)}
+                        onClick={() => handleRemovePendingFoodItem(itemKey)}
                         className="p-1 text-slate-400 hover:text-rose-500 transition-colors"
                         title="ይህን ምግብ አስወግድ"
                       >
@@ -2778,7 +2853,9 @@ function loadActiveShiftSelector() {
                   የሚቀነስ ጠቅላላ ዕዳ ({totalPendingJuiceCupsCombined} ኩባያ ጁስ + {totalPendingFoodBoxes} ምግብ):
                 </span>
                 <p className="text-[10px] text-rose-700 font-normal mt-0.5">
-                  ባለዕዳ፡ {pendingWaiterName} {pendingFoodItems.length > 0 && `(${pendingFoodItems.map(i => `${i.qty}x ${i.name.split(' ')[0]}`).join(', ')})`}
+                  {pendingFoodItems.length > 0
+                    ? pendingFoodItems.map(i => `${i.waiterName || pendingWaiterName}: ${i.qty}× ${i.name.split(' ')[0]}`).join(' • ')
+                    : `ባለዕዳ፡ ${pendingWaiterName}`}
                 </p>
               </div>
             </div>
