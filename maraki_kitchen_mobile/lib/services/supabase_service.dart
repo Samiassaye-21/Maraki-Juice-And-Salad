@@ -156,6 +156,50 @@ class SupabaseService {
     }
   }
 
+  static String _toDbShift(String shift) {
+    return shift.toLowerCase().contains('night') ? 'Night Shift' : 'Day Shift';
+  }
+
+  /// Sync any offline queued orders to Supabase
+  static Future<void> syncPendingOutbox() async {
+    final prefs = await SharedPreferences.getInstance();
+    final outboxStr = prefs.getString('pending_order_outbox');
+    if (outboxStr == null || outboxStr == '[]') return;
+    try {
+      final List outbox = jsonDecode(outboxStr);
+      final remaining = [];
+      for (final raw in outbox) {
+        try {
+          final order = KitchenOrder.fromJson(Map<String, dynamic>.from(raw as Map));
+          await client.from('orders').upsert(_toSupabasePayload(order));
+        } catch (_) {
+          remaining.add(raw);
+        }
+      }
+      await prefs.setString('pending_order_outbox', jsonEncode(remaining));
+    } catch (_) {}
+  }
+
+  static Map<String, dynamic> _toSupabasePayload(KitchenOrder order) {
+    return {
+      'id': order.id,
+      'shift': _toDbShift(order.shift),
+      'staff_name': order.staffName,
+      'waiter_name': order.waiterName.isEmpty ? null : order.waiterName,
+      'ethiopian_date': order.ethiopianDate.isEmpty ? null : order.ethiopianDate,
+      'channel': order.channel == 'BEU Delivery' ? 'BEU Delivery' : 'In-Store',
+      'order_type': order.orderType == 'Home' ? 'Home' : 'Takeaway',
+      'beu_order_id': order.beuOrderId,
+      'payment_method': order.paymentMethod,
+      'total_amount': order.totalAmount,
+      'cups_used': order.cupsUsed,
+      'boxes_used': order.boxesUsed,
+      'items': order.items.map((i) => i.toJson()).toList(),
+      'status': order.status,
+      'created_at': order.createdAt.toUtc().toIso8601String(),
+    };
+  }
+
   /// Save new kitchen order to Supabase (exact schema as web dbService.saveOrder)
   static Future<bool> saveOrder(KitchenOrder order) async {
     final prefs = await SharedPreferences.getInstance();
@@ -167,6 +211,7 @@ class SupabaseService {
         final List list = jsonDecode(cachedStr);
         current = list.map((e) => KitchenOrder.fromJson(Map<String, dynamic>.from(e))).toList();
       }
+      current.removeWhere((o) => o.id == order.id);
       current.insert(0, order);
       await prefs.setString(
         'cached_orders',
@@ -175,25 +220,9 @@ class SupabaseService {
     } catch (_) {}
 
     try {
-      await client.from('orders').upsert({
-        'id': order.id,
-        'shift': order.shift,
-        'staff_name': order.staffName,
-        'waiter_name': order.waiterName.isEmpty ? null : order.waiterName,
-        'ethiopian_date': order.ethiopianDate.isEmpty ? null : order.ethiopianDate,
-        'channel': order.channel == 'BEU Delivery' ? 'BEU Delivery' : 'In-Store',
-        'order_type': order.orderType,
-        'beu_order_id': order.beuOrderId,
-        'payment_method': order.paymentMethod,
-        'total_amount': order.totalAmount,
-        'cups_used': order.cupsUsed,
-        'boxes_used': order.boxesUsed,
-        'items': order.items.map((i) => i.toJson()).toList(),
-        'status': order.status,
-        'created_at': order.createdAt.toIso8601String(),
-      });
+      await client.from('orders').upsert(_toSupabasePayload(order));
       return true;
-    } catch (_) {
+    } catch (e) {
       try {
         final outboxStr = prefs.getString('pending_order_outbox') ?? '[]';
         final List outbox = jsonDecode(outboxStr);

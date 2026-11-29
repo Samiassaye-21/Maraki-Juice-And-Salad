@@ -63,6 +63,7 @@ class _KitchenPosHomeState extends State<KitchenPosHome> {
 
   Future<void> _loadData() async {
     setState(() => _isLoading = true);
+    await SupabaseService.syncPendingOutbox();
     final results = await Future.wait([
       SupabaseService.fetchMenu(),
       SupabaseService.fetchWaiters(),
@@ -283,7 +284,7 @@ class _KitchenPosHomeState extends State<KitchenPosHome> {
       createdAt: DateTime.now(),
     );
 
-    await SupabaseService.saveOrder(order);
+    final synced = await SupabaseService.saveOrder(order);
 
     if (!mounted) return;
     setState(() {
@@ -295,7 +296,11 @@ class _KitchenPosHomeState extends State<KitchenPosHome> {
       _shiftType = EthiopianDateHelper.getShiftNow();
     });
 
-    _showToast('${tr('orderSubmittedTitle')} • ${totalAmt.toStringAsFixed(0)} ETB');
+    _showToast(
+      synced
+          ? '${tr('orderSubmittedTitle')} • ${totalAmt.toStringAsFixed(0)} ETB'
+          : 'Saved locally (offline) — ${totalAmt.toStringAsFixed(0)} ETB',
+    );
   }
 
   void _openCheckoutModal() {
