@@ -55,7 +55,8 @@ let lastSupabaseSyncError = '';
 export const getLastSupabaseSyncError = () => lastSupabaseSyncError;
 const recordSyncError = (context, err) => {
   const msg = err?.message || err?.error_description || (typeof err === 'string' ? err : JSON.stringify(err));
-  lastSupabaseSyncError = `${context}: ${msg}`;
+  const host = supabaseUrl ? supabaseUrl.replace(/^https?:\/\//, '').split('/')[0] : 'not-configured';
+  lastSupabaseSyncError = `[${host}] ${context}: ${msg}`;
   console.warn(lastSupabaseSyncError);
 };
 
@@ -242,7 +243,7 @@ export const dbService = {
           .select('*')
           .order('created_at', { ascending: true });
         if (error) {
-          console.warn('Supabase menu_items fetch warning:', error);
+          recordSyncError('fetchMenuItems', error);
           return null;
         }
         return (data || []).map(row => ({
