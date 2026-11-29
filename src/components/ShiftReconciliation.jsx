@@ -2512,13 +2512,13 @@ function loadActiveShiftSelector() {
 
           {/* Top Row: Waiter Selection & Quick Juice Cups Input */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-            {/* Waiter Name (Auto by Shift: Day=Habtamu, Night=Wende; Owner Authority to Change) */}
+            {/* Waiter Name (Defaults to Shift Waiter; freely selectable for any waiter on shift) */}
             <div className="bg-slate-50 p-3.5 rounded-2xl border border-slate-200/80 space-y-1.5">
               <div className="flex items-center justify-between gap-2">
                 <label className="text-xs font-black text-slate-700 flex items-center gap-1.5">
-                  <span>Waiter Name (ባለዕዳ አስተናጋጅ) *</span>
+                  <span>Select Waiter (ባለዕዳ አስተናጋጅ) *</span>
                   <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-black">
-                    {selectedShift === 'Day' ? '☀️ Day Auto' : '🌙 Night Auto'}
+                    {selectedShift === 'Day' ? '☀️ Day Default' : '🌙 Night Default'}
                   </span>
                 </label>
                 {!isShiftClosed && (
@@ -2526,31 +2526,34 @@ function loadActiveShiftSelector() {
                     type="button"
                     onClick={handleOpenWaiterOwnerModal}
                     className="text-[10px] font-black px-2 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-white flex items-center gap-1 shadow-2xs transition-all"
-                    title="Owner permission required to change shift waiter"
+                    title="Type custom waiter or change permanent shift default (Owner)"
                   >
                     <Lock className="w-3 h-3 text-emerald-400" />
-                    <span>Change (Owner)</span>
+                    <span>Default / Custom</span>
                   </button>
                 )}
               </div>
               <div className="relative">
-                <input
-                  type="text"
-                  readOnly={!waiterOverrideUnlocked}
+                <select
                   disabled={isShiftClosed}
                   value={pendingWaiterName}
-                  onChange={(e) => waiterOverrideUnlocked && setPendingWaiterName(e.target.value)}
-                  className={`w-full border rounded-xl px-3 py-2 text-xs font-black outline-none ${
-                    waiterOverrideUnlocked && !isShiftClosed
-                      ? 'bg-white border-emerald-400 text-slate-900 focus:ring-2 focus:ring-emerald-500/15'
-                      : 'bg-slate-100 border-slate-200 text-slate-800 cursor-not-allowed'
-                  }`}
-                />
+                  onChange={(e) => {
+                    setPendingWaiterName(e.target.value);
+                    setWaiterOverrideUnlocked(true);
+                  }}
+                  className="w-full bg-white border border-slate-200 focus:border-emerald-500 rounded-xl px-3 py-2 text-xs font-black text-slate-900 outline-none focus:ring-2 focus:ring-emerald-500/15 disabled:bg-slate-100 disabled:text-slate-600 cursor-pointer"
+                >
+                  {Array.from(new Set([
+                    pendingWaiterName,
+                    ...availableEditWaiters,
+                    ...pendingDebts.map(d => d?.waiterName).filter(Boolean)
+                  ])).filter(Boolean).map(w => (
+                    <option key={w} value={w}>{w}</option>
+                  ))}
+                </select>
               </div>
               <span className="text-[10px] text-slate-500 font-bold block">
-                {waiterOverrideUnlocked
-                  ? '🔓 Unlocked by Owner for this shift'
-                  : `🔒 Locked to shift default (${selectedShift === 'Day' ? 'Day → Habtamu' : 'Night → Wende'}). Only Owner can change.`}
+                Pick the waiter who owes this shift&apos;s unpaid Food or Juice (defaults to {selectedShift === 'Day' ? 'Day → Habtamu' : 'Night → Wende'}). Added items save to this waiter when you click Save Shift.
               </span>
               {(existingWaiterDebitSummary.totalExistingAmount > 0 || deductedPendingDebt > 0) && (
                 <div className="mt-2 p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-[11px] space-y-1.5">
