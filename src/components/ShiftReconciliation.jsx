@@ -395,6 +395,31 @@ function loadActiveShiftSelector() {
     fetchOrdersDirectlyFromDb();
   }, [selectedDate, selectedShift]);
 
+  // Silent auto-refresh on focus & every 12s so mobile Kitchen POS orders appear live
+  useEffect(() => {
+    const refreshSilently = async () => {
+      if (!isSupabaseConfigured) return;
+      try {
+        const fresh = await dbService.fetchOrders();
+        if (Array.isArray(fresh)) {
+          setDbFetchedOrders(fresh);
+          try {
+            localStorage.setItem('maraki_chef_sent_orders', JSON.stringify(fresh));
+          } catch (e) {}
+        }
+      } catch (e) {}
+    };
+    const onFocus = () => {
+      refreshSilently();
+    };
+    window.addEventListener('focus', onFocus);
+    const intervalId = setInterval(refreshSilently, 12000);
+    return () => {
+      window.removeEventListener('focus', onFocus);
+      clearInterval(intervalId);
+    };
+  }, []);
+
   // Resolve Chef Sent Orders (fresh DB orders > prop > localStorage)
   const resolvedOrders = useMemo(() => {
     if (Array.isArray(dbFetchedOrders)) {
@@ -471,6 +496,23 @@ function loadActiveShiftSelector() {
   const chefComparison = useMemo(() => {
     return compareChefVsIncomeSheet(chefSummary, foodAssignments, dishesList);
   }, [chefSummary, foodAssignments, dishesList]);
+
+  const latestAvailableOrderHint = useMemo(() => {
+    if (chefSummary.totalOrders > 0 || !Array.isArray(resolvedOrders) || resolvedOrders.length === 0) {
+      return null;
+    }
+    const active = resolvedOrders.filter(o => o && !(o.status || '').toLowerCase().includes('cancel'));
+    if (active.length === 0) return null;
+    const latest = active[0];
+    const dStr = toLocalIsoDate(latest.createdAt || latest.gregorianDate) || selectedDate;
+    const shStr = (latest.shiftType || latest.shift || '').toLowerCase().includes('night') ? 'Night' : 'Day';
+    const matchingCount = active.filter(o => {
+      const od = toLocalIsoDate(o.createdAt || o.gregorianDate);
+      const osh = (o.shiftType || o.shift || '').toLowerCase().includes('night') ? 'Night' : 'Day';
+      return od === dStr && osh === shStr;
+    }).length;
+    return { date: dStr, shift: shStr, count: matchingCount };
+  }, [chefSummary.totalOrders, resolvedOrders, selectedDate]);
 
   const handleLoadFromChefOrders = () => {
     setHasManualFoodOverride(false);
@@ -2113,6 +2155,23 @@ function loadActiveShiftSelector() {
                       </>
                     ) : (
                       'Orders submitted by the Chef appear here automatically from the database.'
+                    )}
+                    {!chefComparison.hasChefOrders && latestAvailableOrderHint && (
+                      <div className="mt-1.5 flex flex-wrap items-center gap-2">
+                        <span className="text-[11px] font-black text-amber-800 bg-amber-100/90 border border-amber-300 px-2.5 py-1 rounded-lg">
+                          ⚠️ {latestAvailableOrderHint.count} DB order(s) found on {latestAvailableOrderHint.date} ({latestAvailableOrderHint.shift} Shift)
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSelectedDate(latestAvailableOrderHint.date);
+                            setSelectedShift(latestAvailableOrderHint.shift);
+                          }}
+                          className="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-black shadow-2xs transition-all"
+                        >
+                          Jump to {latestAvailableOrderHint.date} ({latestAvailableOrderHint.shift})
+                        </button>
+                      </div>
                     )}
                   </p>
                 </div>

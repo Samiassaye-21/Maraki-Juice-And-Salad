@@ -10,7 +10,13 @@ class MenuItem {
   final String itemType; // 'food' or 'juice'
   final String emoji;
   final String description;
+  final String? imageUrl;
   final bool isAvailable;
+
+  static const Set<String> bundledImageIds = {
+    'j1', 'j2', 'j4', 'j5', 'j6', 'j7', 'j8',
+    'm1', 'm2', 'm3', 'm4', 'm5', 'm6', 'm7', 'm8', 'm9', 'm10', 'm11', 'm12', 'm13', 'm14', 'm16',
+  };
 
   const MenuItem({
     required this.id,
@@ -24,8 +30,23 @@ class MenuItem {
     this.itemType = 'food',
     this.emoji = '🍱',
     this.description = '',
+    this.imageUrl,
     this.isAvailable = true,
   });
+
+  String? get localAssetImage {
+    if (bundledImageIds.contains(id)) {
+      return 'assets/menu-images/$id.jpg';
+    }
+    return null;
+  }
+
+  String? get networkImageUrl {
+    if (imageUrl != null && imageUrl!.startsWith('http') && !imageUrl!.contains('images.unsplash.com')) {
+      return imageUrl;
+    }
+    return null;
+  }
 
   bool get isJuice =>
       containerType == 'cup' ||
@@ -49,6 +70,7 @@ class MenuItem {
       itemType: itemT,
       emoji: json['emoji']?.toString() ?? (container == 'cup' ? '🥤' : '🍱'),
       description: json['description']?.toString() ?? '',
+      imageUrl: json['imageUrl']?.toString() ?? json['image_url']?.toString(),
       isAvailable: json['isAvailable'] != false,
     );
   }
@@ -65,6 +87,7 @@ class MenuItem {
     'itemType': itemType,
     'emoji': emoji,
     'description': description,
+    'imageUrl': imageUrl,
     'isAvailable': isAvailable,
   };
 }
