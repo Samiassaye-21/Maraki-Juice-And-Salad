@@ -117,6 +117,41 @@ export const dbService = {
     appStateTimers.set(key, timer);
   },
 
+  async fetchAppStateKey(key) {
+    if (!isSupabaseConfigured || !supabase || !key) return null;
+    try {
+      const { data, error } = await supabase
+        .from('app_state')
+        .select('value')
+        .eq('key', key)
+        .maybeSingle();
+      if (error) return null;
+      return data ? data.value : null;
+    } catch (err) {
+      return null;
+    }
+  },
+
+  async saveAppStateImmediate(key, value) {
+    if (!isSupabaseConfigured || !supabase || !key) return null;
+    if (appStateTimers.has(key)) {
+      clearTimeout(appStateTimers.get(key));
+      appStateTimers.delete(key);
+    }
+    try {
+      const { error } = await supabase
+        .from('app_state')
+        .upsert(
+          [{ key, value, updated_at: new Date().toISOString() }],
+          { onConflict: 'key' }
+        );
+      if (error) console.warn(`Supabase immediate app_state save warning (${key}):`, error);
+      return !error;
+    } catch (err) {
+      return null;
+    }
+  },
+
   async deleteAppState(key) {
     if (!isSupabaseConfigured || !supabase || !key) return null;
     try {

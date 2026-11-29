@@ -106,8 +106,33 @@ export const DEFAULT_INGREDIENTS = [
     storageLocation: 'Fruit Crates / Cooler',
     expirationDate: '',
     status: 'ACTIVE',
-    description: 'Fresh ripe papaya for juices & fruit bowls',
-    conversionNote: 'Avg 3 cups per 1 kg (~0.333 kg = 333.33 g per cup)'
+    description: 'Fresh ripe papaya for juices & 1220cc fruit punch boxes',
+    conversionNote: 'Avg 3 cups per 1 kg (~333.33 g/cup) • 1220cc single-fruit box ≈ 600 g'
+  },
+  {
+    id: 'ing-watermelon',
+    sku: 'ING-WML',
+    name: 'ሐባብ (Watermelon)',
+    englishName: 'Watermelon',
+    emoji: '🍉',
+    category: 'Fruits',
+    purchaseUnit: 'kg',
+    recipeUnit: 'g',
+    recipeUnitsPerPurchaseUnit: 1000,
+    yieldCupsPerUnit: 2.2,
+    initialStock: 0,
+    currentStock: 0,
+    minStockLevel: 5,
+    reorderLevel: 3,
+    maxStockLevel: 120,
+    targetStockLevel: 25,
+    averageCost: 0,
+    supplier: '',
+    storageLocation: 'Fruit Crates / Cooler',
+    expirationDate: '',
+    status: 'ACTIVE',
+    description: 'Fresh watermelon for juice & 1220cc fruit punch boxes',
+    conversionNote: 'Avg ~450 g/cup • 1220cc single-fruit box ≈ 650 g raw'
   },
   {
     id: 'ing-mango',
@@ -491,15 +516,54 @@ export const DEFAULT_RECIPES = [
     ]
   },
   {
+    productId: 'j7',
+    productName: 'Watermelon Juice',
+    yieldUnit: 'cup',
+    notes: 'Average yield: ~450 g watermelon per cup (editable by admin).',
+    isActive: true,
+    ingredients: [
+      { ingredientId: 'ing-watermelon', qtyPerUnit: 450, unit: 'g', wastagePct: 0, isMandatory: true, notes: '~0.45 kg per cup' }
+    ]
+  },
+  {
     productId: 'm13',
     productName: 'Fruit Punch',
     yieldUnit: 'portion',
-    notes: '',
+    notes: '1220cc takeaway box default mix (~550g total fruit: Papaya 200g + Watermelon 200g + Avocado 150g). Or switch with 1 click to Papaya-Only / Watermelon-Only preset.',
     isActive: true,
     ingredients: [
-      { ingredientId: 'ing-avocado', qtyPerUnit: 100, unit: 'g', wastagePct: 0, isMandatory: true, notes: '' },
-      { ingredientId: 'ing-papaya', qtyPerUnit: 150, unit: 'g', wastagePct: 0, isMandatory: true, notes: '' },
-      { ingredientId: 'ing-mango', qtyPerUnit: 150, unit: 'g', wastagePct: 0, isMandatory: true, notes: '' }
+      { ingredientId: 'ing-papaya', qtyPerUnit: 200, unit: 'g', wastagePct: 0, isMandatory: true, notes: '1220cc mixed punch share (~0.20 kg)' },
+      { ingredientId: 'ing-watermelon', qtyPerUnit: 200, unit: 'g', wastagePct: 0, isMandatory: true, notes: '1220cc mixed punch share (~0.20 kg)' },
+      { ingredientId: 'ing-avocado', qtyPerUnit: 150, unit: 'g', wastagePct: 0, isMandatory: true, notes: '1220cc mixed punch share (~0.15 kg)' }
+    ]
+  }
+];
+
+export const FRUIT_PUNCH_1220CC_PRESETS = [
+  {
+    id: 'mixed_3fruit',
+    label: 'Mixed 1220cc Box (Papaya + Watermelon + Avocado)',
+    notes: '1220cc takeaway box (~550g net fruit mix): Papaya 200g + Watermelon 200g + Avocado 150g',
+    lines: [
+      { ingredientId: 'ing-papaya', qtyPerUnit: 200, unit: 'g', wastagePct: 0, isMandatory: true, notes: 'Mixed 1220cc punch' },
+      { ingredientId: 'ing-watermelon', qtyPerUnit: 200, unit: 'g', wastagePct: 0, isMandatory: true, notes: 'Mixed 1220cc punch' },
+      { ingredientId: 'ing-avocado', qtyPerUnit: 150, unit: 'g', wastagePct: 0, isMandatory: true, notes: 'Mixed 1220cc punch' }
+    ]
+  },
+  {
+    id: 'papaya_only',
+    label: 'Papaya-Only 1220cc Box (~0.60 kg raw)',
+    notes: '1220cc takeaway box filled with Papaya only (~600g average incl. prep trim ≈ 1.67 boxes/kg)',
+    lines: [
+      { ingredientId: 'ing-papaya', qtyPerUnit: 600, unit: 'g', wastagePct: 0, isMandatory: true, notes: 'Single-fruit 1220cc Papaya box' }
+    ]
+  },
+  {
+    id: 'watermelon_only',
+    label: 'Watermelon-Only 1220cc Box (~0.65 kg raw)',
+    notes: '1220cc takeaway box filled with Watermelon only (~650g average incl. rind trim ≈ 1.54 boxes/kg)',
+    lines: [
+      { ingredientId: 'ing-watermelon', qtyPerUnit: 650, unit: 'g', wastagePct: 0, isMandatory: true, notes: 'Single-fruit 1220cc Watermelon box' }
     ]
   }
 ];
@@ -722,6 +786,92 @@ export function saveStockReceipts(list) {
   return clean;
 }
 
+const PENDING_DELETED_ING_MAP = new Map(); // id -> expiry timestamp (ms)
+const DELETED_ING_IDS_STORAGE_KEY = 'maraki_deleted_ing_ids_v1';
+
+function loadDeletedIdsSet() {
+  try {
+    const raw = localStorage.getItem(DELETED_ING_IDS_STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) return new Set(parsed);
+    }
+  } catch (e) {}
+  return new Set();
+}
+
+export function markIngredientDeleted(ingId) {
+  if (!ingId) return;
+  PENDING_DELETED_ING_MAP.set(ingId, Date.now() + 30000);
+  const set = loadDeletedIdsSet();
+  set.add(ingId);
+  try {
+    localStorage.setItem(DELETED_ING_IDS_STORAGE_KEY, JSON.stringify(Array.from(set)));
+  } catch (e) {}
+}
+
+export function unmarkIngredientDeleted(ingId) {
+  if (!ingId) return;
+  PENDING_DELETED_ING_MAP.delete(ingId);
+  const set = loadDeletedIdsSet();
+  if (set.delete(ingId)) {
+    try {
+      localStorage.setItem(DELETED_ING_IDS_STORAGE_KEY, JSON.stringify(Array.from(set)));
+    } catch (e) {}
+  }
+}
+
+export function isIngredientPendingDelete(ingId) {
+  const exp = PENDING_DELETED_ING_MAP.get(ingId);
+  if (!exp) return false;
+  if (Date.now() > exp) {
+    PENDING_DELETED_ING_MAP.delete(ingId);
+    return false;
+  }
+  return true;
+}
+
+/**
+ * Permanently delete an ingredient and remove its BOM links across local state & Supabase
+ * without allowing background sync races to resurrect it.
+ */
+export async function deleteIngredientPermanently(ing, currentIngredients = [], currentRecipes = []) {
+  if (!ing?.id) return { ingredients: currentIngredients, recipes: currentRecipes };
+
+  markIngredientDeleted(ing.id);
+
+  const nextIngredients = (currentIngredients || []).filter(i => i.id !== ing.id);
+  const affectedRecipes = [];
+  const nextRecipes = (currentRecipes || []).map(r => {
+    const hadLine = (r.ingredients || []).some(line => line.ingredientId === ing.id);
+    if (!hadLine) return r;
+    const cleaned = {
+      ...r,
+      ingredients: (r.ingredients || []).filter(line => line.ingredientId !== ing.id)
+    };
+    affectedRecipes.push(cleaned);
+    return cleaned;
+  });
+
+  // Update local storage immediately so UI updates cleanly
+  localStorage.setItem(INVENTORY_SEEDED_V2_KEY, 'true');
+  localStorage.setItem(INGREDIENTS_STORAGE_KEY, JSON.stringify(nextIngredients));
+  localStorage.setItem(RECIPES_STORAGE_KEY, JSON.stringify(nextRecipes));
+  window.dispatchEvent(new Event('maraki-ingredients-updated'));
+
+  if (isSupabaseConfigured) {
+    await Promise.all([
+      dbService.deleteIngredientRemote(ing.id),
+      dbService.saveAppStateImmediate(INVENTORY_SEEDED_V2_KEY, true),
+      dbService.saveAppStateImmediate(INGREDIENTS_STORAGE_KEY, nextIngredients),
+      dbService.saveAppStateImmediate(RECIPES_STORAGE_KEY, nextRecipes),
+      ...affectedRecipes.map(r => dbService.saveProductRecipeRemote(r))
+    ]);
+  }
+
+  return { ingredients: nextIngredients, recipes: nextRecipes };
+}
+
 /**
  * Hydrate local state directly from normalized Supabase tables (and seed starter defaults once if remote DB is fresh).
  */
@@ -730,15 +880,18 @@ export async function hydrateInventoryFromSupabase(remoteAppState = null) {
   const bundle = await dbService.fetchInventoryBundle();
   if (!bundle) return null;
 
-  const alreadySeededRemote = Boolean(remoteAppState?.[INVENTORY_SEEDED_V2_KEY]);
+  let alreadySeededRemote = Boolean(remoteAppState?.[INVENTORY_SEEDED_V2_KEY]);
+  if (!alreadySeededRemote && bundle.ingredients.length === 0) {
+    const remoteFlag = await dbService.fetchAppStateKey(INVENTORY_SEEDED_V2_KEY);
+    alreadySeededRemote = Boolean(remoteFlag) || Boolean(localStorage.getItem(INVENTORY_SEEDED_V2_KEY));
+  }
 
   if (bundle.ingredients.length === 0 && !alreadySeededRemote) {
-    // First-time Supabase initialization (no pasta defaults)
     const starterIngs = DEFAULT_INGREDIENTS.map(i => ({ ...i }));
     const starterRecs = DEFAULT_RECIPES.map(r => ({ ...r }));
     await dbService.syncIngredientsRemote(starterIngs);
     await dbService.syncRecipesRemote(starterRecs);
-    dbService.saveAppState(INVENTORY_SEEDED_V2_KEY, true);
+    await dbService.saveAppStateImmediate(INVENTORY_SEEDED_V2_KEY, true);
     dbService.saveAppState(INGREDIENTS_STORAGE_KEY, starterIngs);
     dbService.saveAppState(RECIPES_STORAGE_KEY, starterRecs);
     localStorage.setItem(INVENTORY_SEEDED_V2_KEY, 'true');
@@ -759,16 +912,28 @@ export async function hydrateInventoryFromSupabase(remoteAppState = null) {
     };
   }
 
+  // Filter out any ingredient deleted locally within the last 30s to prevent concurrent sync races
+  const filteredIngredients = (bundle.ingredients || []).filter(i => !isIngredientPendingDelete(i.id));
+  const filteredIngIds = new Set(filteredIngredients.map(i => i.id));
+  const filteredRecipes = (bundle.recipes || []).map(r => ({
+    ...r,
+    ingredients: (r.ingredients || []).filter(line => !isIngredientPendingDelete(line.ingredientId) && (filteredIngIds.has(line.ingredientId) || !isIngredientPendingDelete(line.ingredientId)))
+  }));
+
   localStorage.setItem(INVENTORY_SEEDED_V2_KEY, 'true');
-  localStorage.setItem(INGREDIENTS_STORAGE_KEY, JSON.stringify(bundle.ingredients));
-  localStorage.setItem(RECIPES_STORAGE_KEY, JSON.stringify(bundle.recipes));
+  localStorage.setItem(INGREDIENTS_STORAGE_KEY, JSON.stringify(filteredIngredients));
+  localStorage.setItem(RECIPES_STORAGE_KEY, JSON.stringify(filteredRecipes));
   localStorage.setItem(INGREDIENT_TXNS_STORAGE_KEY, JSON.stringify(bundle.transactions));
   localStorage.setItem(STOCK_RECEIPTS_STORAGE_KEY, JSON.stringify(bundle.receipts));
   if (bundle.settings) {
     localStorage.setItem(INVENTORY_SETTINGS_STORAGE_KEY, JSON.stringify(bundle.settings));
   }
   window.dispatchEvent(new Event('maraki-ingredients-updated'));
-  return bundle;
+  return {
+    ...bundle,
+    ingredients: filteredIngredients,
+    recipes: filteredRecipes
+  };
 }
 
 /**

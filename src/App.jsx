@@ -955,9 +955,11 @@ export default function App() {
     };
   }, [syncFromSupabase, systemMode]);
 
-  const handleUpdateMenu = (updatedMenu) => {
-    dbService.syncMenuItems(updatedMenu, foodMenu);
+  const handleUpdateMenu = async (updatedMenu) => {
     setFoodMenu(updatedMenu);
+    localStorage.setItem('maraki_chef_food_menu_v2', JSON.stringify(updatedMenu));
+    await dbService.syncMenuItems(updatedMenu, foodMenu);
+    window.dispatchEvent(new CustomEvent('maraki-supabase-synced'));
   };
 
   const handleUpdateChefOrder = useCallback(async (updatedOrder) => {

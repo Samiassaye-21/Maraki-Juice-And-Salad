@@ -31,6 +31,7 @@ import {
   ADJUSTMENT_TRANSACTION_TYPES,
   DEFAULT_INGREDIENTS,
   DEFAULT_RECIPES,
+  FRUIT_PUNCH_1220CC_PRESETS,
   DEFAULT_INVENTORY_SETTINGS,
   areUnitsCompatible,
   convertRecipeToPurchaseQty,
@@ -43,6 +44,7 @@ import {
   loadInventorySettings,
   saveInventorySettings,
   hydrateInventoryFromSupabase,
+  deleteIngredientPermanently,
   recordIngredientPurchase,
   recordIngredientAdjustment,
   computeIngredientInventorySummary,
@@ -63,6 +65,7 @@ export default function IngredientInventoryManager({
   const [receipts, setReceipts] = useState(() => loadStockReceipts());
   const [settings, setSettings] = useState(() => loadInventorySettings());
   const [expandedIngId, setExpandedIngId] = useState(null);
+  const [confirmDeleteIngId, setConfirmDeleteIngId] = useState(null);
   const [notice, setNotice] = useState('');
   const [errorBanner, setErrorBanner] = useState('');
   const [isBusy, setIsBusy] = useState(false);
@@ -76,6 +79,9 @@ export default function IngredientInventoryManager({
   };
 
   useEffect(() => {
+    if (isSupabaseConfigured) {
+      hydrateInventoryFromSupabase().then(reloadLocalCache);
+    }
     window.addEventListener('maraki-supabase-synced', reloadLocalCache);
     window.addEventListener('maraki-ingredients-updated', reloadLocalCache);
     window.addEventListener('storage', reloadLocalCache);
@@ -419,19 +425,35 @@ export default function IngredientInventoryManager({
   };
 
   const handleDeleteIngredient = async (ing) => {
-    if (!window.confirm(`Delete "${ing.englishName || ing.name}" and remove it from linked recipes?`)) return;
-    if (isSupabaseConfigured) {
-      await dbService.deleteIngredientRemote(ing.id);
+    setIsBusy(true);
+    setConfirmDeleteIngId(null);
+    try {
+      const { ingredients: nextIngs, recipes: nextRecs } = await deleteIngredientPermanently(ing, ingredients, recipes);
+      setIngredients(nextIngs);
+      setRecipes(nextRecs);
+      if (onStockChanged) onStockChanged();
+      showNotice(`Permanently removed "${ing.englishName || ing.name}" from Supabase & linked recipes`);
+    } finally {
+      setIsBusy(false);
     }
-    const nextIngs = ingredients.filter(i => i.id !== ing.id);
-    const nextRecs = recipes.map(r => ({
-      ...r,
-      ingredients: (r.ingredients || []).filter(line => line.ingredientId !== ing.id)
-    }));
-    setIngredients(saveIngredients(nextIngs, { syncRemote: false }));
-    setRecipes(saveRecipes(nextRecs, { syncRemote: isSupabaseConfigured }));
-    if (onStockChanged) onStockChanged();
-    showNotice(`Deleted ingredient "${ing.englishName || ing.name}"`);
+  };
+
+  const handleToggleIngredientStatus = async (ing) => {
+    const nextStatus = ing.status === 'INACTIVE' ? 'ACTIVE' : 'INACTIVE';
+    const cleanUpdated = { ...ing, status: nextStatus, updatedAt: new Date().toISOString() };
+    const nextList = ingredients.map(i => (i.id === ing.id ? cleanUpdated : i));
+    setIsBusy(true);
+    try {
+      if (isSupabaseConfigured) {
+        await dbService.saveIngredientRemote(cleanUpdated);
+        await dbService.saveAppStateImmediate('maraki_ingredients_v1', nextList);
+      }
+      setIngredients(saveIngredients(nextList, { syncRemote: false }));
+      if (onStockChanged) onStockChanged();
+      showNotice(`${cleanUpdated.englishName || cleanUpdated.name} marked ${nextStatus}`);
+    } finally {
+      setIsBusy(false);
+    }
   };
 
   // --- RECIPE / BOM HELPERS ---
@@ -1696,9 +1718,46 @@ export default function IngredientInventoryManager({
                 <option value="order">Per Order</option>
                 <option value="cup">Per Cup</option>
                 <option value="plate">Per Plate</option>
-                <option value="portion">Per Portion</option>
+                <option value="portion">Per Portion (1220cc Box)</option>
               </select>
             </div>
+
+            {/* 1220cc FRUIT PUNCH QUICK PRESETS (when Fruit Punch is selected) */}
+            {(selectedProductId === 'm13' || /punch|ፓንች/i.test(activeMenuProduct?.englishName || activeMenuProduct?.name || '')) && (
+              <div className="bg-amber-50/80 border border-amber-200 rounded-2xl p-3 space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[11px] font-black text-amber-950">
+                    1220cc Takeaway Box Fruit Punch Presets (Click to apply average weights, or customize lines below)
+                  </span>
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {FRUIT_PUNCH_1220CC_PRESETS.map(preset => (
+                    <button
+                      key={preset.id}
+                      type="button"
+                      onClick={async () => {
+                        const validIds = new Set(ingredients.map(i => i.id));
+                        const lines = preset.lines.filter(l => validIds.has(l.ingredientId));
+                        if (lines.length === 0) {
+                          showError('Required fruit ingredients are not in stock catalog yet.');
+                          return;
+                        }
+                        await upsertProductRecipe({
+                          ...activeRecipe,
+                          yieldUnit: 'portion',
+                          notes: preset.notes,
+                          ingredients: lines
+                        });
+                        showNotice(`Applied "${preset.label}" to ${activeRecipe.productName}`);
+                      }}
+                      className="px-2.5 py-1.5 rounded-xl bg-white hover:bg-amber-100 border border-amber-300 text-amber-950 text-[11px] font-black transition-all"
+                    >
+                      {preset.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
 
             {/* Existing Recipe Lines */}
             {(activeRecipe.ingredients || []).length === 0 ? (
@@ -1992,29 +2051,60 @@ export default function IngredientInventoryManager({
                       <span className="text-amber-700">{ing.minStockLevel}</span> / <span className="text-rose-700">{ing.reorderLevel}</span> {ing.purchaseUnit}
                     </td>
                     <td className="py-2.5 px-3">
-                      {statusBadge(ing)}
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        {statusBadge(ing)}
+                        <button
+                          type="button"
+                          onClick={() => handleToggleIngredientStatus(ing)}
+                          title="Pause (INACTIVE) or resume (ACTIVE) stock deduction without deleting"
+                          className="px-2 py-0.5 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-700 text-[10px] font-black border border-slate-200"
+                        >
+                          {ing.status === 'INACTIVE' ? 'Activate' : 'Pause'}
+                        </button>
+                      </div>
                       {ing.expirationDate && (
                         <span className="block text-[10px] font-bold text-slate-500 mt-0.5">Exp: {ing.expirationDate}</span>
                       )}
                     </td>
                     <td className="py-2.5 px-3 text-right">
-                      <div className="inline-flex items-center gap-1">
-                        <button
-                          type="button"
-                          onClick={() => setIngModal({ ...ing, isNew: false })}
-                          className="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 text-[11px] font-black inline-flex items-center gap-1"
-                        >
-                          <Pencil className="w-3 h-3" />
-                          <span>Edit</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleDeleteIngredient(ing)}
-                          className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
+                      {confirmDeleteIngId === ing.id ? (
+                        <div className="inline-flex items-center gap-1">
+                          <button
+                            type="button"
+                            disabled={isBusy}
+                            onClick={() => handleDeleteIngredient(ing)}
+                            className="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-black disabled:opacity-50"
+                          >
+                            Confirm Delete
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setConfirmDeleteIngId(null)}
+                            className="px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-black"
+                          >
+                            Cancel
+                          </button>
+                        </div>
+                      ) : (
+                        <div className="inline-flex items-center gap-1">
+                          <button
+                            type="button"
+                            onClick={() => setIngModal({ ...ing, isNew: false })}
+                            className="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 text-[11px] font-black inline-flex items-center gap-1"
+                          >
+                            <Pencil className="w-3 h-3" />
+                            <span>Edit</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setConfirmDeleteIngId(ing.id)}
+                            className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50"
+                            title="Permanently delete ingredient (stop tracking in stock)"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      )}
                     </td>
                   </tr>
                 ))}
