@@ -191,23 +191,23 @@ export const DEFAULT_INGREDIENTS = [
     englishName: 'Salad',
     emoji: '🥗',
     category: 'Prepared ingredients',
-    purchaseUnit: 'portion',
-    recipeUnit: 'portion',
-    recipeUnitsPerPurchaseUnit: 1,
-    yieldCupsPerUnit: 1,
+    purchaseUnit: 'kg',
+    recipeUnit: 'g',
+    recipeUnitsPerPurchaseUnit: 1000,
+    yieldCupsPerUnit: 4,
     initialStock: 0,
     currentStock: 0,
-    minStockLevel: 8,
-    reorderLevel: 4,
-    maxStockLevel: 60,
-    targetStockLevel: 25,
+    minStockLevel: 3,
+    reorderLevel: 1.5,
+    maxStockLevel: 40,
+    targetStockLevel: 12,
     averageCost: 0,
     supplier: '',
     storageLocation: 'Prep Chiller',
     expirationDate: '',
     status: 'ACTIVE',
-    description: 'Centralized salad stock shared across Salad, Combo Salad & Rice Salad',
-    conversionNote: '1 portion = 1 portion (shared across all salad dishes)'
+    description: 'Centralized salad stock (kg) shared across Salad, Combo Salad & Rice Salad',
+    conversionNote: '1 kg = 1,000 g (Avg ~4 servings per 1 kg: ~250 g Salad, ~180 g Rice Salad)'
   },
   {
     id: 'ing-vegetables',
@@ -427,20 +427,20 @@ export const DEFAULT_RECIPES = [
     productId: 'm2',
     productName: 'Salad',
     yieldUnit: 'portion',
-    notes: 'Uses centralized Salad stock (shared with Rice Salad & Combo Salad)',
+    notes: 'Uses centralized Salad stock in kg/g (shared with Rice Salad & Combo Salad)',
     isActive: true,
     ingredients: [
-      { ingredientId: 'ing-salad', qtyPerUnit: 1, unit: 'portion', wastagePct: 0, isMandatory: true, notes: '1 portion' }
+      { ingredientId: 'ing-salad', qtyPerUnit: 250, unit: 'g', wastagePct: 0, isMandatory: true, notes: '0.25 kg (avg 4 plates per 1 kg)' }
     ]
   },
   {
     productId: 'm1',
     productName: 'Maraki Combo Salad',
     yieldUnit: 'portion',
-    notes: 'Uses shared Salad + Avocado + Egg',
+    notes: 'Uses shared Salad (kg/g) + Avocado + Egg',
     isActive: true,
     ingredients: [
-      { ingredientId: 'ing-salad', qtyPerUnit: 1, unit: 'portion', wastagePct: 0, isMandatory: true, notes: 'Shared salad stock' },
+      { ingredientId: 'ing-salad', qtyPerUnit: 250, unit: 'g', wastagePct: 0, isMandatory: true, notes: '0.25 kg shared salad stock' },
       { ingredientId: 'ing-avocado', qtyPerUnit: 150, unit: 'g', wastagePct: 0, isMandatory: true, notes: '' },
       { ingredientId: 'ing-eggs', qtyPerUnit: 1, unit: 'piece', wastagePct: 0, isMandatory: false, notes: '' }
     ]
@@ -449,11 +449,11 @@ export const DEFAULT_RECIPES = [
     productId: 'm4',
     productName: 'Rice with Salad',
     yieldUnit: 'order',
-    notes: 'Shares Rice & Salad stock across menu items',
+    notes: 'Shares Rice (kg) & Salad (kg/g) across menu items',
     isActive: true,
     ingredients: [
       { ingredientId: 'ing-rice', qtyPerUnit: 0.15, unit: 'kg', wastagePct: 0, isMandatory: true, notes: '' },
-      { ingredientId: 'ing-salad', qtyPerUnit: 1, unit: 'portion', wastagePct: 0, isMandatory: true, notes: '' }
+      { ingredientId: 'ing-salad', qtyPerUnit: 180, unit: 'g', wastagePct: 0, isMandatory: true, notes: '0.18 kg side salad' }
     ]
   },
   {
