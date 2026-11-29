@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../services/app_translations.dart';
 import '../services/supabase_service.dart';
 
@@ -23,7 +24,8 @@ class PinLockScreen extends StatefulWidget {
 }
 
 class _PinLockScreenState extends State<PinLockScreen> {
-  String _enteredPin = '';
+  final TextEditingController _pinCtrl = TextEditingController();
+  final FocusNode _pinFocus = FocusNode();
   String _expectedPin = '0000';
   String? _errorMsg;
   bool _obscure = true;
@@ -32,6 +34,16 @@ class _PinLockScreenState extends State<PinLockScreen> {
   void initState() {
     super.initState();
     _loadPin();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _pinFocus.requestFocus();
+    });
+  }
+
+  @override
+  void dispose() {
+    _pinCtrl.dispose();
+    _pinFocus.dispose();
+    super.dispose();
   }
 
   Future<void> _loadPin() async {
@@ -43,40 +55,43 @@ class _PinLockScreenState extends State<PinLockScreen> {
 
   String tr(String key) => AppTranslations.tr(widget.language, key);
 
-  void _onDigit(String d) {
-    if (_enteredPin.length >= 6) return;
-    setState(() {
-      _enteredPin += d;
-      _errorMsg = null;
-    });
-    if (_enteredPin == _expectedPin) {
+  void _onPinChanged(String val) {
+    setState(() => _errorMsg = null);
+    if (val == _expectedPin) {
       widget.onUnlocked();
     }
   }
 
+  void _onDigit(String d) {
+    if (_pinCtrl.text.length >= 6) return;
+    final next = _pinCtrl.text + d;
+    _pinCtrl.text = next;
+    _pinCtrl.selection = TextSelection.collapsed(offset: next.length);
+    _onPinChanged(next);
+  }
+
   void _onBackspace() {
-    if (_enteredPin.isEmpty) return;
-    setState(() {
-      _enteredPin = _enteredPin.substring(0, _enteredPin.length - 1);
-      _errorMsg = null;
-    });
+    if (_pinCtrl.text.isEmpty) return;
+    final next = _pinCtrl.text.substring(0, _pinCtrl.text.length - 1);
+    _pinCtrl.text = next;
+    _pinCtrl.selection = TextSelection.collapsed(offset: next.length);
+    setState(() => _errorMsg = null);
   }
 
   void _onClear() {
-    setState(() {
-      _enteredPin = '';
-      _errorMsg = null;
-    });
+    _pinCtrl.clear();
+    setState(() => _errorMsg = null);
   }
 
   void _submit() {
-    if (_enteredPin == _expectedPin) {
+    if (_pinCtrl.text.trim() == _expectedPin) {
       widget.onUnlocked();
     } else {
       setState(() {
         _errorMsg = tr('invalidPin');
-        _enteredPin = '';
       });
+      _pinCtrl.clear();
+      _pinFocus.requestFocus();
     }
   }
 
@@ -243,45 +258,58 @@ class _PinLockScreenState extends State<PinLockScreen> {
                         ),
                         const SizedBox(height: 18),
 
-                        // PIN Display Box
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                          decoration: BoxDecoration(
-                            color: widget.isDark ? const Color(0xFF1E293B) : const Color(0xFFF8FAFC),
-                            borderRadius: BorderRadius.circular(16),
-                            border: Border.all(
-                              color: _errorMsg != null ? Colors.red.shade400 : border,
-                              width: 1.5,
-                            ),
+                        // Keyboard-ready PIN Input Field
+                        TextField(
+                          controller: _pinCtrl,
+                          focusNode: _pinFocus,
+                          autofocus: true,
+                          obscureText: _obscure,
+                          keyboardType: TextInputType.number,
+                          textAlign: TextAlign.center,
+                          maxLength: 6,
+                          inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                          onChanged: _onPinChanged,
+                          onSubmitted: (_) => _submit(),
+                          style: TextStyle(
+                            fontSize: 22,
+                            letterSpacing: 8,
+                            fontWeight: FontWeight.w900,
+                            color: textPrimary,
                           ),
-                          child: Row(
-                            children: [
-                              const Icon(Icons.lock_outline, size: 18, color: Color(0xFF059669)),
-                              const SizedBox(width: 10),
-                              Expanded(
-                                child: Text(
-                                  _enteredPin.isEmpty
-                                      ? '••••'
-                                      : (_obscure ? '•' * _enteredPin.length : _enteredPin),
-                                  textAlign: TextAlign.center,
-                                  style: TextStyle(
-                                    fontSize: 22,
-                                    letterSpacing: 8,
-                                    fontWeight: FontWeight.w900,
-                                    color: _enteredPin.isEmpty ? textSub : textPrimary,
-                                  ),
-                                ),
+                          decoration: InputDecoration(
+                            counterText: '',
+                            hintText: 'PIN...',
+                            hintStyle: TextStyle(
+                              fontSize: 14,
+                              letterSpacing: 2,
+                              color: textSub,
+                              fontWeight: FontWeight.w700,
+                            ),
+                            prefixIcon: const Icon(Icons.lock_outline, size: 18, color: Color(0xFF059669)),
+                            suffixIcon: IconButton(
+                              onPressed: () => setState(() => _obscure = !_obscure),
+                              icon: Icon(
+                                _obscure ? Icons.visibility_off : Icons.visibility,
+                                size: 18,
+                                color: textSub,
                               ),
-                              IconButton(
-                                visualDensity: VisualDensity.compact,
-                                onPressed: () => setState(() => _obscure = !_obscure),
-                                icon: Icon(
-                                  _obscure ? Icons.visibility_off : Icons.visibility,
-                                  size: 18,
-                                  color: textSub,
-                                ),
+                            ),
+                            filled: true,
+                            fillColor: widget.isDark ? const Color(0xFF1E293B) : const Color(0xFFF8FAFC),
+                            enabledBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(16),
+                              borderSide: BorderSide(
+                                color: _errorMsg != null ? Colors.red.shade400 : border,
+                                width: 1.5,
                               ),
-                            ],
+                            ),
+                            focusedBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(16),
+                              borderSide: const BorderSide(
+                                color: Color(0xFF059669),
+                                width: 2,
+                              ),
+                            ),
                           ),
                         ),
 
@@ -321,7 +349,7 @@ class _PinLockScreenState extends State<PinLockScreen> {
                         SizedBox(
                           width: double.infinity,
                           child: ElevatedButton(
-                            onPressed: _enteredPin.isEmpty ? null : _submit,
+                            onPressed: _pinCtrl.text.isEmpty ? null : _submit,
                             style: ElevatedButton.styleFrom(
                               backgroundColor: const Color(0xFF059669),
                               foregroundColor: Colors.white,

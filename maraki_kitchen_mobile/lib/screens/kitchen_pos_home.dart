@@ -76,7 +76,7 @@ class _KitchenPosHomeState extends State<KitchenPosHome> {
     final orders = results[2] as List<KitchenOrder>;
 
     setState(() {
-      _menu = menu;
+      _menu = menu.where((m) => !m.isJuice).toList();
       _waiters = waiters;
       _orders = orders;
       if (waiters.isNotEmpty && _selectedWaiter.isEmpty) {
@@ -1148,8 +1148,10 @@ class _KitchenPosHomeState extends State<KitchenPosHome> {
         ),
       ),
 
-      // Mobile Floating Bottom Cart Bar (Matches Web Mobile Bar!)
-      bottomNavigationBar: _activeTab == 'menu' && _cart.isNotEmpty
+      // Mobile Floating Bottom Cart Bar (only on narrow screens when cart is non-empty)
+      bottomNavigationBar: _activeTab == 'menu' &&
+              _cart.isNotEmpty &&
+              MediaQuery.of(context).size.width < 920
           ? Container(
               padding: const EdgeInsets.fromLTRB(14, 8, 14, 14),
               color: bg,
@@ -1206,7 +1208,6 @@ class _KitchenPosHomeState extends State<KitchenPosHome> {
   ) {
     final cats = [
       {'id': 'All', 'label': tr('catAll'), 'icon': Icons.grid_view_rounded},
-      {'id': 'Juices', 'label': tr('catJuices'), 'icon': Icons.local_drink_outlined},
       {'id': 'Salad', 'label': tr('catSalad'), 'icon': Icons.eco_outlined},
       {'id': 'Pasta & Rice', 'label': tr('catPasta'), 'icon': Icons.restaurant_outlined},
       {'id': 'Eggs & Firfir', 'label': tr('catEggs'), 'icon': Icons.egg_outlined},
@@ -1214,16 +1215,110 @@ class _KitchenPosHomeState extends State<KitchenPosHome> {
     ];
 
     final dishes = _filteredDishes;
+    final isWide = MediaQuery.of(context).size.width >= 920;
 
-    return RefreshIndicator(
-      onRefresh: _loadData,
-      color: const Color(0xFF059669),
-      child: ListView(
-        padding: const EdgeInsets.all(12),
-        children: [
-          // Search & Category Card
+    final menuColumn = ListView(
+      padding: const EdgeInsets.all(12),
+      children: [
+        // Search & Category Card
+        Container(
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: cardBg,
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: border),
+          ),
+          child: Column(
+            children: [
+              TextField(
+                onChanged: (v) => setState(() => _searchQuery = v),
+                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: textPrimary),
+                decoration: InputDecoration(
+                  isDense: true,
+                  hintText: tr('searchFood'),
+                  hintStyle: TextStyle(color: textSub, fontSize: 12),
+                  prefixIcon: Icon(Icons.search, size: 18, color: textSub),
+                  filled: true,
+                  fillColor: surface,
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: BorderSide(color: border),
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: BorderSide(color: border),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 10),
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: cats.map((c) {
+                    final id = c['id'] as String;
+                    final count = _menu.where((d) => _matchesCategory(d, id)).length;
+                    final active = _activeCategory == id;
+                    return Padding(
+                      padding: const EdgeInsets.only(right: 6),
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(12),
+                        onTap: () => setState(() => _activeCategory = id),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                          decoration: BoxDecoration(
+                            color: active ? const Color(0xFF059669) : surface,
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(color: active ? const Color(0xFF059669) : border),
+                          ),
+                          child: Row(
+                            children: [
+                              Icon(
+                                c['icon'] as IconData,
+                                size: 14,
+                                color: active ? Colors.white : const Color(0xFF059669),
+                              ),
+                              const SizedBox(width: 5),
+                              Text(
+                                c['label'] as String,
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w800,
+                                  color: active ? Colors.white : textPrimary,
+                                ),
+                              ),
+                              const SizedBox(width: 5),
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                                decoration: BoxDecoration(
+                                  color: active ? Colors.white24 : border,
+                                  borderRadius: BorderRadius.circular(6),
+                                ),
+                                child: Text(
+                                  '$count',
+                                  style: TextStyle(
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.w900,
+                                    color: active ? Colors.white : textSub,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    );
+                  }).toList(),
+                ),
+              ),
+            ],
+          ),
+        ),
+
+        const SizedBox(height: 12),
+
+        if (dishes.isEmpty)
           Container(
-            padding: const EdgeInsets.all(12),
+            padding: const EdgeInsets.all(32),
             decoration: BoxDecoration(
               color: cardBg,
               borderRadius: BorderRadius.circular(18),
@@ -1231,261 +1326,178 @@ class _KitchenPosHomeState extends State<KitchenPosHome> {
             ),
             child: Column(
               children: [
-                TextField(
-                  onChanged: (v) => setState(() => _searchQuery = v),
-                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: textPrimary),
-                  decoration: InputDecoration(
-                    isDense: true,
-                    hintText: tr('searchFood'),
-                    hintStyle: TextStyle(color: textSub, fontSize: 12),
-                    prefixIcon: Icon(Icons.search, size: 18, color: textSub),
-                    filled: true,
-                    fillColor: surface,
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                      borderSide: BorderSide(color: border),
-                    ),
-                    enabledBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                      borderSide: BorderSide(color: border),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 10),
-                SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: Row(
-                    children: cats.map((c) {
-                      final id = c['id'] as String;
-                      final count = _menu.where((d) => _matchesCategory(d, id)).length;
-                      final active = _activeCategory == id;
-                      return Padding(
-                        padding: const EdgeInsets.only(right: 6),
-                        child: InkWell(
-                          borderRadius: BorderRadius.circular(12),
-                          onTap: () => setState(() => _activeCategory = id),
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-                            decoration: BoxDecoration(
-                              color: active ? const Color(0xFF059669) : surface,
-                              borderRadius: BorderRadius.circular(12),
-                              border: Border.all(color: active ? const Color(0xFF059669) : border),
-                            ),
-                            child: Row(
-                              children: [
-                                Icon(
-                                  c['icon'] as IconData,
-                                  size: 14,
-                                  color: active ? Colors.white : const Color(0xFF059669),
-                                ),
-                                const SizedBox(width: 5),
-                                Text(
-                                  c['label'] as String,
-                                  style: TextStyle(
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w800,
-                                    color: active ? Colors.white : textPrimary,
-                                  ),
-                                ),
-                                const SizedBox(width: 5),
-                                Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
-                                  decoration: BoxDecoration(
-                                    color: active ? Colors.white24 : border,
-                                    borderRadius: BorderRadius.circular(6),
-                                  ),
-                                  child: Text(
-                                    '$count',
-                                    style: TextStyle(
-                                      fontSize: 10,
-                                      fontWeight: FontWeight.w900,
-                                      color: active ? Colors.white : textSub,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      );
-                    }).toList(),
-                  ),
+                Icon(Icons.restaurant, size: 32, color: textSub),
+                const SizedBox(height: 8),
+                Text(
+                  tr('noMatchingDishes'),
+                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: textSub),
                 ),
               ],
             ),
-          ),
+          )
+        else
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final w = constraints.maxWidth;
+              final cols = w >= 720 ? 3 : 2;
+              return GridView.builder(
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: cols,
+                  mainAxisExtent: 268,
+                  crossAxisSpacing: 12,
+                  mainAxisSpacing: 12,
+                ),
+                itemCount: dishes.length,
+                itemBuilder: (_, idx) {
+                  final dish = dishes[idx];
+                  final qty = _cart[dish.id] ?? 0;
+                  final effPrice = _getEffectivePrice(dish);
+                  final primaryTitle = widget.language == 'en' ? dish.englishName : dish.name;
+                  final secondaryTitle = widget.language == 'en' ? dish.name : dish.englishName;
+                  final assetPath = dish.localAssetImage;
+                  final netUrl = dish.networkImageUrl;
 
-          const SizedBox(height: 12),
-
-          if (dishes.isEmpty)
-            Container(
-              padding: const EdgeInsets.all(32),
-              decoration: BoxDecoration(
-                color: cardBg,
-                borderRadius: BorderRadius.circular(18),
-                border: Border.all(color: border),
-              ),
-              child: Column(
-                children: [
-                  Icon(Icons.restaurant, size: 32, color: textSub),
-                  const SizedBox(height: 8),
-                  Text(
-                    tr('noMatchingDishes'),
-                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: textSub),
-                  ),
-                ],
-              ),
-            )
-          else
-            LayoutBuilder(
-              builder: (context, constraints) {
-                final w = constraints.maxWidth;
-                final cols = w >= 1000 ? 4 : (w >= 660 ? 3 : 2);
-                return GridView.builder(
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                    crossAxisCount: cols,
-                    mainAxisExtent: 238,
-                    crossAxisSpacing: 10,
-                    mainAxisSpacing: 10,
-                  ),
-                  itemCount: dishes.length,
-                  itemBuilder: (_, idx) {
-                    final dish = dishes[idx];
-                    final qty = _cart[dish.id] ?? 0;
-                    final effPrice = _getEffectivePrice(dish);
-                    final primaryTitle = widget.language == 'en' ? dish.englishName : dish.name;
-                    final secondaryTitle = widget.language == 'en' ? dish.name : dish.englishName;
-                    final assetPath = dish.localAssetImage;
-                    final netUrl = dish.networkImageUrl;
-
-                    return InkWell(
-                      borderRadius: BorderRadius.circular(18),
-                      onTap: () {
-                        if (qty == 0) _updateQty(dish.id, 1);
-                      },
-                      child: Container(
-                        decoration: BoxDecoration(
-                          color: cardBg,
-                          borderRadius: BorderRadius.circular(18),
-                          border: Border.all(
-                            color: qty > 0 ? const Color(0xFF059669) : border,
-                            width: qty > 0 ? 2 : 1,
-                          ),
+                  return InkWell(
+                    borderRadius: BorderRadius.circular(18),
+                    onTap: () {
+                      if (qty == 0) _updateQty(dish.id, 1);
+                    },
+                    child: Container(
+                      decoration: BoxDecoration(
+                        color: cardBg,
+                        borderRadius: BorderRadius.circular(18),
+                        border: Border.all(
+                          color: qty > 0 ? const Color(0xFF059669) : border,
+                          width: qty > 0 ? 2 : 1,
                         ),
-                        clipBehavior: Clip.antiAlias,
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            // Full-Width Dish Image Header (128px fixed height, BoxFit.cover)
-                            SizedBox(
-                              height: 128,
-                              width: double.infinity,
-                              child: Stack(
-                                fit: StackFit.expand,
-                                children: [
-                                  Container(
-                                    decoration: BoxDecoration(
-                                      gradient: LinearGradient(
-                                        begin: Alignment.topLeft,
-                                        end: Alignment.bottomRight,
-                                        colors: [
-                                          const Color(0xFF059669).withValues(alpha: 0.14),
-                                          const Color(0xFF0D9488).withValues(alpha: 0.08),
-                                        ],
-                                      ),
-                                    ),
-                                    alignment: Alignment.center,
-                                    child: Text(dish.emoji, style: const TextStyle(fontSize: 40)),
-                                  ),
-                                  if (assetPath != null)
-                                    Image.asset(
-                                      assetPath,
-                                      fit: BoxFit.cover,
-                                      width: double.infinity,
-                                      height: double.infinity,
-                                      errorBuilder: (_, _, _) => const SizedBox.shrink(),
-                                    )
-                                  else if (netUrl != null)
-                                    Image.network(
-                                      netUrl,
-                                      fit: BoxFit.cover,
-                                      width: double.infinity,
-                                      height: double.infinity,
-                                      errorBuilder: (_, _, _) => const SizedBox.shrink(),
-                                    ),
-                                  // Packaging Badge (Top-Left)
-                                  Positioned(
-                                    top: 8,
-                                    left: 8,
-                                    child: Container(
-                                      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-                                      decoration: BoxDecoration(
-                                        color: const Color(0xFF0F172A).withValues(alpha: 0.78),
-                                        borderRadius: BorderRadius.circular(8),
-                                        border: Border.all(color: Colors.white24),
-                                      ),
-                                      child: Text(
-                                        dish.isJuice
-                                            ? '🥤 Cup'
-                                            : (_orderType == 'Home' ? '🏠 ${tr('dineInHome')}' : '📦 ${tr('takeawayBox')}'),
-                                        style: const TextStyle(fontSize: 9, fontWeight: FontWeight.w800, color: Colors.white),
-                                      ),
-                                    ),
-                                  ),
-                                  // Active Quantity Pill (Top-Right)
-                                  if (qty > 0)
-                                    Positioned(
-                                      top: 8,
-                                      right: 8,
-                                      child: Container(
-                                        width: 26,
-                                        height: 26,
-                                        alignment: Alignment.center,
-                                        decoration: BoxDecoration(
-                                          color: const Color(0xFF059669),
-                                          shape: BoxShape.circle,
-                                          border: Border.all(color: Colors.white, width: 2),
-                                        ),
-                                        child: Text(
-                                          '$qty',
-                                          style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w900),
-                                        ),
-                                      ),
-                                    ),
-                                ],
-                              ),
-                            ),
-
-                            // Compact Card Body (110px)
-                            Expanded(
-                              child: Padding(
-                                padding: const EdgeInsets.fromLTRB(10, 8, 10, 10),
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                  children: [
-                                    Column(
-                                      crossAxisAlignment: CrossAxisAlignment.start,
-                                      children: [
-                                        Text(
-                                          primaryTitle,
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13, color: textPrimary),
-                                        ),
-                                        if (secondaryTitle != primaryTitle)
-                                          Text(
-                                            secondaryTitle,
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
-                                            style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: Color(0xFF059669)),
-                                          ),
+                      ),
+                      clipBehavior: Clip.antiAlias,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          // Full-Width Dish Image Header (136px matching Web h-36)
+                          SizedBox(
+                            height: 136,
+                            width: double.infinity,
+                            child: Stack(
+                              fit: StackFit.expand,
+                              children: [
+                                Container(
+                                  decoration: BoxDecoration(
+                                    gradient: LinearGradient(
+                                      begin: Alignment.topLeft,
+                                      end: Alignment.bottomRight,
+                                      colors: [
+                                        const Color(0xFF059669).withValues(alpha: 0.14),
+                                        const Color(0xFF0D9488).withValues(alpha: 0.08),
                                       ],
                                     ),
+                                  ),
+                                  alignment: Alignment.center,
+                                  child: Text(dish.emoji, style: const TextStyle(fontSize: 40)),
+                                ),
+                                if (assetPath != null)
+                                  Image.asset(
+                                    assetPath,
+                                    fit: BoxFit.cover,
+                                    width: double.infinity,
+                                    height: double.infinity,
+                                    errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                                  )
+                                else if (netUrl != null)
+                                  Image.network(
+                                    netUrl,
+                                    fit: BoxFit.cover,
+                                    width: double.infinity,
+                                    height: double.infinity,
+                                    errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                                  ),
+                                // Packaging Badge (Top-Left)
+                                Positioned(
+                                  top: 8,
+                                  left: 8,
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                                    decoration: BoxDecoration(
+                                      color: const Color(0xFF0F172A).withValues(alpha: 0.78),
+                                      borderRadius: BorderRadius.circular(8),
+                                      border: Border.all(color: Colors.white24),
+                                    ),
+                                    child: Text(
+                                      _orderType == 'Home' ? '🏠 ${tr('dineInHome')}' : '📦 ${tr('takeawayBox')}',
+                                      style: const TextStyle(fontSize: 9, fontWeight: FontWeight.w800, color: Colors.white),
+                                    ),
+                                  ),
+                                ),
+                                // Active Quantity Pill (Top-Right)
+                                if (qty > 0)
+                                  Positioned(
+                                    top: 8,
+                                    right: 8,
+                                    child: Container(
+                                      width: 26,
+                                      height: 26,
+                                      alignment: Alignment.center,
+                                      decoration: BoxDecoration(
+                                        color: const Color(0xFF059669),
+                                        shape: BoxShape.circle,
+                                        border: Border.all(color: Colors.white, width: 2),
+                                      ),
+                                      child: Text(
+                                        '$qty',
+                                        style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w900),
+                                      ),
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ),
 
-                                    Row(
+                          // Card Body (Title, English, Description, Divider, Price + Add)
+                          Expanded(
+                            child: Padding(
+                              padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                children: [
+                                  Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        primaryTitle,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13, color: textPrimary),
+                                      ),
+                                      if (secondaryTitle != primaryTitle)
+                                        Text(
+                                          secondaryTitle,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: Color(0xFF059669)),
+                                        ),
+                                      if (dish.description.isNotEmpty)
+                                        Padding(
+                                          padding: const EdgeInsets.only(top: 2),
+                                          child: Text(
+                                            dish.description,
+                                            maxLines: 2,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: TextStyle(fontSize: 10, color: textSub, height: 1.2),
+                                          ),
+                                        ),
+                                    ],
+                                  ),
+
+                                  Container(
+                                    padding: const EdgeInsets.only(top: 6),
+                                    decoration: BoxDecoration(
+                                      border: Border(top: BorderSide(color: border)),
+                                    ),
+                                    child: Row(
                                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                       children: [
                                         Text(
@@ -1527,6 +1539,7 @@ class _KitchenPosHomeState extends State<KitchenPosHome> {
                                               decoration: BoxDecoration(
                                                 color: const Color(0xFF059669).withValues(alpha: 0.12),
                                                 borderRadius: BorderRadius.circular(9),
+                                                border: Border.all(color: const Color(0xFF059669).withValues(alpha: 0.25)),
                                               ),
                                               child: Text(
                                                 '+ ${tr('add')}',
@@ -1536,18 +1549,225 @@ class _KitchenPosHomeState extends State<KitchenPosHome> {
                                           ),
                                       ],
                                     ),
-                                  ],
-                                ),
+                                  ),
+                                ],
                               ),
                             ),
-                          ],
-                        ),
+                          ),
+                        ],
                       ),
-                    );
-                  },
-                );
-              },
+                    ),
+                  );
+                },
+              );
+            },
+          ),
+      ],
+    );
+
+    if (!isWide) {
+      return RefreshIndicator(
+        onRefresh: _loadData,
+        color: const Color(0xFF059669),
+        child: menuColumn,
+      );
+    }
+
+    // Wide Desktop/Tablet Split-Screen (8 cols menu + 4 cols Order Ticket Panel)
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Expanded(
+          flex: 8,
+          child: RefreshIndicator(
+            onRefresh: _loadData,
+            color: const Color(0xFF059669),
+            child: menuColumn,
+          ),
+        ),
+        SizedBox(
+          width: 340,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(0, 12, 12, 12),
+            child: _buildOrderTicketPanel(cardBg, surface, border, textPrimary, textSub),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildOrderTicketPanel(
+    Color cardBg,
+    Color surface,
+    Color border,
+    Color textPrimary,
+    Color textSub,
+  ) {
+    return Container(
+      decoration: BoxDecoration(
+        color: cardBg,
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(color: border),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.05),
+            blurRadius: 14,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          // Header
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+            decoration: BoxDecoration(
+              color: surface,
+              border: Border(bottom: BorderSide(color: border)),
             ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Row(
+                  children: [
+                    Container(
+                      width: 34,
+                      height: 34,
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF059669).withValues(alpha: 0.14),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: const Icon(Icons.receipt_long, color: Color(0xFF059669), size: 18),
+                    ),
+                    const SizedBox(width: 10),
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(tr('currentOrder'), style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13, color: textPrimary)),
+                        Text('$_cartTotalQty ${tr('itemsCount')}', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: textSub)),
+                      ],
+                    ),
+                  ],
+                ),
+                if (_cart.isNotEmpty)
+                  TextButton(
+                    onPressed: () => setState(() => _cart.clear()),
+                    child: Text(tr('clearOrder'), style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: Colors.redAccent)),
+                  ),
+              ],
+            ),
+          ),
+
+          // Items List or Empty State
+          if (_cart.isEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 34, horizontal: 20),
+              child: Column(
+                children: [
+                  Container(
+                    width: 48,
+                    height: 48,
+                    decoration: BoxDecoration(color: surface, borderRadius: BorderRadius.circular(14)),
+                    child: Icon(Icons.shopping_bag_outlined, color: textSub, size: 22),
+                  ),
+                  const SizedBox(height: 10),
+                  Text(tr('emptyCartTitle'), style: TextStyle(fontWeight: FontWeight.w900, fontSize: 12, color: textPrimary)),
+                  const SizedBox(height: 4),
+                  Text(
+                    tr('emptyCartHint'),
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontSize: 11, color: textSub),
+                  ),
+                ],
+              ),
+            )
+          else
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxHeight: 280),
+              child: ListView(
+                shrinkWrap: true,
+                padding: const EdgeInsets.all(12),
+                children: _cart.entries.map((entry) {
+                  final dish = _menu.firstWhere((m) => m.id == entry.key);
+                  final unitP = _getEffectivePrice(dish);
+                  final title = widget.language == 'en' ? dish.englishName : dish.name;
+                  return Container(
+                    margin: const EdgeInsets.only(bottom: 8),
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: surface,
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: border),
+                    ),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w900, color: textPrimary)),
+                              Text('${(unitP * entry.value).toStringAsFixed(0)} ETB (${unitP.toStringAsFixed(0)})', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Color(0xFF059669))),
+                            ],
+                          ),
+                        ),
+                        IconButton(
+                          visualDensity: VisualDensity.compact,
+                          onPressed: () => _updateQty(dish.id, -1),
+                          icon: Icon(Icons.remove_circle_outline, size: 17, color: textSub),
+                        ),
+                        Text('${entry.value}', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 12, color: textPrimary)),
+                        IconButton(
+                          visualDensity: VisualDensity.compact,
+                          onPressed: () => _updateQty(dish.id, 1),
+                          icon: const Icon(Icons.add_circle_outline, size: 17, color: Color(0xFF059669)),
+                        ),
+                      ],
+                    ),
+                  );
+                }).toList(),
+              ),
+            ),
+
+          // Footer Total + Add Order Button
+          Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: surface,
+              border: Border(top: BorderSide(color: border)),
+            ),
+            child: Column(
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(tr('totalAmount'), style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13, color: textPrimary)),
+                    Text(
+                      '${_cartSubtotal.toStringAsFixed(0)} ETB',
+                      style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 20, color: Color(0xFF059669)),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                SizedBox(
+                  width: double.infinity,
+                  child: ElevatedButton.icon(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFF059669),
+                      foregroundColor: Colors.white,
+                      disabledBackgroundColor: border,
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                    ),
+                    onPressed: _cart.isEmpty ? null : _openCheckoutModal,
+                    icon: const Icon(Icons.arrow_forward, size: 16),
+                    label: Text(tr('completeOrder'), style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 13)),
+                  ),
+                ),
+              ],
+            ),
+          ),
         ],
       ),
     );
@@ -1581,20 +1801,22 @@ class _KitchenPosHomeState extends State<KitchenPosHome> {
       }
     }
 
+    final isWide = MediaQuery.of(context).size.width >= 900;
+
     return RefreshIndicator(
       onRefresh: _loadData,
       color: const Color(0xFF059669),
       child: ListView(
-        padding: const EdgeInsets.all(12),
+        padding: const EdgeInsets.all(14),
         children: [
-          // 4 KPI Cards (2x2)
+          // 4 KPI Cards (4-in-row on wide, 2x2 on phone)
           GridView.count(
-            crossAxisCount: 2,
+            crossAxisCount: isWide ? 4 : 2,
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
-            crossAxisSpacing: 10,
-            mainAxisSpacing: 10,
-            childAspectRatio: 1.9,
+            crossAxisSpacing: 12,
+            mainAxisSpacing: 12,
+            mainAxisExtent: 88,
             children: [
               _buildKpiCard(tr('ordersCountLabel'), '${todayOrders.length}', Icons.receipt_long, cardBg, border, textPrimary, textSub),
               _buildKpiCard(tr('dishesPreparedLabel'), '$totalDishes', Icons.restaurant, cardBg, border, textPrimary, textSub),

@@ -1495,8 +1495,15 @@ export default function App() {
     return { active: true, map: s.menuAvailabilityMap };
   }, [foodMenu, sentOrders, stockVersion]);
 
+  const isChefJuiceItem = (item) =>
+    item?.containerType === 'cup' ||
+    item?.itemType === 'juice' ||
+    item?.category === 'Juices' ||
+    item?.category === 'Milkshake' ||
+    item?.category === 'Drinks';
+
   const filteredDishes = foodMenu.filter(item => {
-    if (item.isAvailable === false) return false;
+    if (item.isAvailable === false || isChefJuiceItem(item)) return false;
     const q = deferredSearchQuery.toLowerCase().trim();
     const matchesSearch = !q ||
       item.name.toLowerCase().includes(q) ||
@@ -2512,12 +2519,11 @@ export default function App() {
         const todayDishesSummary = Object.values(todayDishesMap).sort((a, b) => b.qty - a.qty);
 
         const categories = [
-          { id: 'All', label: t.catAll, Icon: LayoutGrid, count: foodMenu.filter(d => d.isAvailable !== false).length },
-          { id: 'Juices', label: t.catJuices, Icon: CupSoda, count: foodMenu.filter(d => d.isAvailable !== false && (d.category === 'Juices' || d.category === 'Milkshake' || d.category === 'Drinks' || d.itemType === 'juice' || d.containerType === 'cup')).length },
-          { id: 'Salad', label: t.catSalad, Icon: Salad, count: foodMenu.filter(d => d.isAvailable !== false && d.category === 'Salad').length },
-          { id: 'Pasta & Rice', label: t.catPasta, Icon: Utensils, count: foodMenu.filter(d => d.isAvailable !== false && d.category === 'Pasta & Rice').length },
-          { id: 'Eggs & Firfir', label: t.catEggs, Icon: Egg, count: foodMenu.filter(d => d.isAvailable !== false && d.category === 'Eggs & Firfir').length },
-          { id: 'Sandwiches', label: t.catSandwiches, Icon: Sandwich, count: foodMenu.filter(d => d.isAvailable !== false && d.category === 'Sandwiches').length }
+          { id: 'All', label: t.catAll, Icon: LayoutGrid, count: foodMenu.filter(d => d.isAvailable !== false && !isChefJuiceItem(d)).length },
+          { id: 'Salad', label: t.catSalad, Icon: Salad, count: foodMenu.filter(d => d.isAvailable !== false && !isChefJuiceItem(d) && d.category === 'Salad').length },
+          { id: 'Pasta & Rice', label: t.catPasta, Icon: Utensils, count: foodMenu.filter(d => d.isAvailable !== false && !isChefJuiceItem(d) && d.category === 'Pasta & Rice').length },
+          { id: 'Eggs & Firfir', label: t.catEggs, Icon: Egg, count: foodMenu.filter(d => d.isAvailable !== false && !isChefJuiceItem(d) && d.category === 'Eggs & Firfir').length },
+          { id: 'Sandwiches', label: t.catSandwiches, Icon: Sandwich, count: foodMenu.filter(d => d.isAvailable !== false && !isChefJuiceItem(d) && d.category === 'Sandwiches').length }
         ];
 
         const cartItemsTotalQty = cart.reduce((s, i) => s + i.qty, 0);
