@@ -1,0 +1,8 @@
+{
+  "appId": "com.maraki.kitchen",
+  "appName": "Maraki Kitchen POS",
+  "webDir": "dist",
+  "server": {
+    "androidScheme": "https"
+  }
+}
