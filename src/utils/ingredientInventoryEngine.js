@@ -106,8 +106,8 @@ export const DEFAULT_INGREDIENTS = [
     storageLocation: 'Fruit Crates / Cooler',
     expirationDate: '',
     status: 'ACTIVE',
-    description: 'Fresh ripe papaya for juices & 1220cc fruit punch boxes',
-    conversionNote: 'Avg 3 cups per 1 kg (~333.33 g/cup) • 1220cc single-fruit box ≈ 600 g'
+    description: 'Fresh ripe papaya for juices & 1250cc fruit punch boxes',
+    conversionNote: 'Avg 3 cups per 1 kg (~333.33 g/cup) • 1250cc single-fruit box ≈ 600 g'
   },
   {
     id: 'ing-watermelon',
@@ -131,8 +131,8 @@ export const DEFAULT_INGREDIENTS = [
     storageLocation: 'Fruit Crates / Cooler',
     expirationDate: '',
     status: 'ACTIVE',
-    description: 'Fresh watermelon for juice & 1220cc fruit punch boxes',
-    conversionNote: 'Avg ~450 g/cup • 1220cc single-fruit box ≈ 650 g raw'
+    description: 'Fresh watermelon for juice & 1250cc fruit punch boxes',
+    conversionNote: 'Avg ~450 g/cup • 1250cc single-fruit box ≈ 650 g raw'
   },
   {
     id: 'ing-mango',
@@ -529,41 +529,41 @@ export const DEFAULT_RECIPES = [
     productId: 'm13',
     productName: 'Fruit Punch',
     yieldUnit: 'portion',
-    notes: '1220cc takeaway box default mix (~550g total fruit: Papaya 200g + Watermelon 200g + Avocado 150g). Or switch with 1 click to Papaya-Only / Watermelon-Only preset.',
+    notes: '1250cc takeaway box default mix (~550g total fruit: Papaya 200g + Watermelon 200g + Avocado 150g). Or switch with 1 click to Papaya-Only / Watermelon-Only preset.',
     isActive: true,
     ingredients: [
-      { ingredientId: 'ing-papaya', qtyPerUnit: 200, unit: 'g', wastagePct: 0, isMandatory: true, notes: '1220cc mixed punch share (~0.20 kg)' },
-      { ingredientId: 'ing-watermelon', qtyPerUnit: 200, unit: 'g', wastagePct: 0, isMandatory: true, notes: '1220cc mixed punch share (~0.20 kg)' },
-      { ingredientId: 'ing-avocado', qtyPerUnit: 150, unit: 'g', wastagePct: 0, isMandatory: true, notes: '1220cc mixed punch share (~0.15 kg)' }
+      { ingredientId: 'ing-papaya', qtyPerUnit: 200, unit: 'g', wastagePct: 0, isMandatory: true, notes: '1250cc mixed punch share (~0.20 kg)' },
+      { ingredientId: 'ing-watermelon', qtyPerUnit: 200, unit: 'g', wastagePct: 0, isMandatory: true, notes: '1250cc mixed punch share (~0.20 kg)' },
+      { ingredientId: 'ing-avocado', qtyPerUnit: 150, unit: 'g', wastagePct: 0, isMandatory: true, notes: '1250cc mixed punch share (~0.15 kg)' }
     ]
   }
 ];
 
-export const FRUIT_PUNCH_1220CC_PRESETS = [
+export const FRUIT_PUNCH_1250CC_PRESETS = [
   {
     id: 'mixed_3fruit',
-    label: 'Mixed 1220cc Box (Papaya + Watermelon + Avocado)',
-    notes: '1220cc takeaway box (~550g net fruit mix): Papaya 200g + Watermelon 200g + Avocado 150g',
+    label: 'Mixed 1250cc Box (Papaya + Watermelon + Avocado)',
+    notes: '1250cc takeaway box (~550g net fruit mix): Papaya 200g + Watermelon 200g + Avocado 150g',
     lines: [
-      { ingredientId: 'ing-papaya', qtyPerUnit: 200, unit: 'g', wastagePct: 0, isMandatory: true, notes: 'Mixed 1220cc punch' },
-      { ingredientId: 'ing-watermelon', qtyPerUnit: 200, unit: 'g', wastagePct: 0, isMandatory: true, notes: 'Mixed 1220cc punch' },
-      { ingredientId: 'ing-avocado', qtyPerUnit: 150, unit: 'g', wastagePct: 0, isMandatory: true, notes: 'Mixed 1220cc punch' }
+      { ingredientId: 'ing-papaya', qtyPerUnit: 200, unit: 'g', wastagePct: 0, isMandatory: true, notes: 'Mixed 1250cc punch' },
+      { ingredientId: 'ing-watermelon', qtyPerUnit: 200, unit: 'g', wastagePct: 0, isMandatory: true, notes: 'Mixed 1250cc punch' },
+      { ingredientId: 'ing-avocado', qtyPerUnit: 150, unit: 'g', wastagePct: 0, isMandatory: true, notes: 'Mixed 1250cc punch' }
     ]
   },
   {
     id: 'papaya_only',
-    label: 'Papaya-Only 1220cc Box (~0.60 kg raw)',
-    notes: '1220cc takeaway box filled with Papaya only (~600g average incl. prep trim ≈ 1.67 boxes/kg)',
+    label: 'Papaya-Only 1250cc Box (~0.60 kg raw)',
+    notes: '1250cc takeaway box filled with Papaya only (~600g average incl. prep trim ≈ 1.67 boxes/kg)',
     lines: [
-      { ingredientId: 'ing-papaya', qtyPerUnit: 600, unit: 'g', wastagePct: 0, isMandatory: true, notes: 'Single-fruit 1220cc Papaya box' }
+      { ingredientId: 'ing-papaya', qtyPerUnit: 600, unit: 'g', wastagePct: 0, isMandatory: true, notes: 'Single-fruit 1250cc Papaya box' }
     ]
   },
   {
     id: 'watermelon_only',
-    label: 'Watermelon-Only 1220cc Box (~0.65 kg raw)',
-    notes: '1220cc takeaway box filled with Watermelon only (~650g average incl. rind trim ≈ 1.54 boxes/kg)',
+    label: 'Watermelon-Only 1250cc Box (~0.65 kg raw)',
+    notes: '1250cc takeaway box filled with Watermelon only (~650g average incl. rind trim ≈ 1.54 boxes/kg)',
     lines: [
-      { ingredientId: 'ing-watermelon', qtyPerUnit: 650, unit: 'g', wastagePct: 0, isMandatory: true, notes: 'Single-fruit 1220cc Watermelon box' }
+      { ingredientId: 'ing-watermelon', qtyPerUnit: 650, unit: 'g', wastagePct: 0, isMandatory: true, notes: 'Single-fruit 1250cc Watermelon box' }
     ]
   }
 ];

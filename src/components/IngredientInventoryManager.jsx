@@ -31,7 +31,7 @@ import {
   ADJUSTMENT_TRANSACTION_TYPES,
   DEFAULT_INGREDIENTS,
   DEFAULT_RECIPES,
-  FRUIT_PUNCH_1220CC_PRESETS,
+  FRUIT_PUNCH_1250CC_PRESETS,
   DEFAULT_INVENTORY_SETTINGS,
   areUnitsCompatible,
   convertRecipeToPurchaseQty,
@@ -1358,7 +1358,16 @@ export default function IngredientInventoryManager({
                       min="0.001"
                       required
                       value={purQty}
-                      onChange={(e) => setPurQty(e.target.value)}
+                      onChange={(e) => {
+                        const qVal = e.target.value;
+                        setPurQty(qVal);
+                        const qNum = Number(qVal);
+                        if (qNum > 0 && Number(purUnitPrice) > 0) {
+                          setPurCost(String(roundQty(qNum * Number(purUnitPrice), 2)));
+                        } else if (qNum > 0 && Number(purCost) > 0) {
+                          setPurUnitPrice(String(roundQty(Number(purCost) / qNum, 2)));
+                        }
+                      }}
                       placeholder="e.g. 100"
                       className="flex-1 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-black"
                     />
@@ -1373,33 +1382,46 @@ export default function IngredientInventoryManager({
                 </div>
 
                 <div>
-                  <label className="text-[11px] font-black text-slate-700 block mb-1">Unit Price (ETB / {purUnit})</label>
+                  <label className="text-[11px] font-black text-slate-700 block mb-1">
+                    Unit Price (ETB per 1 {purUnit})
+                  </label>
                   <input
                     type="number"
                     step="any"
                     min="0"
                     value={purUnitPrice}
                     onChange={(e) => {
-                      setPurUnitPrice(e.target.value);
-                      if (purQty && e.target.value) {
-                        setPurCost(String(roundQty(Number(purQty) * Number(e.target.value), 2)));
+                      const upVal = e.target.value;
+                      setPurUnitPrice(upVal);
+                      if (Number(purQty) > 0 && upVal !== '') {
+                        setPurCost(String(roundQty(Number(purQty) * (Number(upVal) || 0), 2)));
                       }
                     }}
-                    placeholder="Optional"
+                    placeholder="Price for 1 unit (e.g. 80)"
                     className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-black"
                   />
+                  <span className="text-[10px] text-slate-400 font-bold">Cost of 1 {purUnit} (auto-calculates Total)</span>
                 </div>
                 <div>
-                  <label className="text-[11px] font-black text-slate-700 block mb-1">Total Cost (ETB)</label>
+                  <label className="text-[11px] font-black text-slate-700 block mb-1">
+                    Total Paid / Total Cost (ETB)
+                  </label>
                   <input
                     type="number"
                     step="any"
                     min="0"
                     value={purCost}
-                    onChange={(e) => setPurCost(e.target.value)}
-                    placeholder="e.g. 8500"
+                    onChange={(e) => {
+                      const tcVal = e.target.value;
+                      setPurCost(tcVal);
+                      if (Number(purQty) > 0 && tcVal !== '') {
+                        setPurUnitPrice(String(roundQty((Number(tcVal) || 0) / Number(purQty), 2)));
+                      }
+                    }}
+                    placeholder="Full receipt amount (e.g. 8000)"
                     className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-black"
                   />
+                  <span className="text-[10px] text-slate-400 font-bold">Full batch bill (auto-calculates Unit Price)</span>
                 </div>
 
                 <div>
@@ -1718,20 +1740,20 @@ export default function IngredientInventoryManager({
                 <option value="order">Per Order</option>
                 <option value="cup">Per Cup</option>
                 <option value="plate">Per Plate</option>
-                <option value="portion">Per Portion (1220cc Box)</option>
+                <option value="portion">Per Portion (1250cc Box)</option>
               </select>
             </div>
 
-            {/* 1220cc FRUIT PUNCH QUICK PRESETS (when Fruit Punch is selected) */}
+            {/* 1250cc FRUIT PUNCH QUICK PRESETS (when Fruit Punch is selected) */}
             {(selectedProductId === 'm13' || /punch|ፓንች/i.test(activeMenuProduct?.englishName || activeMenuProduct?.name || '')) && (
               <div className="bg-amber-50/80 border border-amber-200 rounded-2xl p-3 space-y-2">
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-[11px] font-black text-amber-950">
-                    1220cc Takeaway Box Fruit Punch Presets (Click to apply average weights, or customize lines below)
+                    1250cc Takeaway Box Fruit Punch Presets (Click to apply average weights, or customize lines below)
                   </span>
                 </div>
                 <div className="flex flex-wrap gap-1.5">
-                  {FRUIT_PUNCH_1220CC_PRESETS.map(preset => (
+                  {FRUIT_PUNCH_1250CC_PRESETS.map(preset => (
                     <button
                       key={preset.id}
                       type="button"
