@@ -1,27 +1,64 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'services/supabase_service.dart';
-import 'screens/pos_order_screen.dart';
-import 'screens/order_history_screen.dart';
+import 'screens/pin_lock_screen.dart';
+import 'screens/kitchen_pos_home.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  SystemChrome.setPreferredOrientations([
-    DeviceOrientation.portraitUp,
-    DeviceOrientation.portraitDown,
-  ]);
-
   try {
     await SupabaseService.initialize();
-  } catch (e) {
-    // offline fallback initialization
-  }
+  } catch (_) {}
 
-  runApp(const MarakiKitchenApp());
+  final prefs = await SharedPreferences.getInstance();
+  final savedLang = prefs.getString('maraki_language') ?? 'am';
+  final savedTheme = prefs.getString('maraki_theme') ?? 'light';
+
+  runApp(MarakiKitchenApp(
+    initialLanguage: savedLang,
+    initialDark: savedTheme == 'dark',
+  ));
 }
 
-class MarakiKitchenApp extends StatelessWidget {
-  const MarakiKitchenApp({super.key});
+class MarakiKitchenApp extends StatefulWidget {
+  final String initialLanguage;
+  final bool initialDark;
+
+  const MarakiKitchenApp({
+    super.key,
+    this.initialLanguage = 'am',
+    this.initialDark = false,
+  });
+
+  @override
+  State<MarakiKitchenApp> createState() => _MarakiKitchenAppState();
+}
+
+class _MarakiKitchenAppState extends State<MarakiKitchenApp> {
+  late String _language;
+  late bool _isDark;
+  bool _isUnlocked = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _language = widget.initialLanguage;
+    _isDark = widget.initialDark;
+  }
+
+  Future<void> _toggleLanguage() async {
+    final next = _language == 'en' ? 'am' : 'en';
+    setState(() => _language = next);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('maraki_language', next);
+  }
+
+  Future<void> _toggleTheme() async {
+    final next = !_isDark;
+    setState(() => _isDark = next);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('maraki_theme', next ? 'dark' : 'light');
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -31,60 +68,25 @@ class MarakiKitchenApp extends StatelessWidget {
       theme: ThemeData(
         colorScheme: ColorScheme.fromSeed(
           seedColor: const Color(0xFF059669),
-          primary: const Color(0xFF059669),
+          brightness: _isDark ? Brightness.dark : Brightness.light,
         ),
         useMaterial3: true,
-        scaffoldBackgroundColor: const Color(0xFFF8FAFC),
-        appBarTheme: const AppBarTheme(
-          backgroundColor: Color(0xFF059669),
-          foregroundColor: Colors.white,
-          elevation: 0,
-        ),
       ),
-      home: const MainNavigationScreen(),
-    );
-  }
-}
-
-class MainNavigationScreen extends StatefulWidget {
-  const MainNavigationScreen({super.key});
-
-  @override
-  State<MainNavigationScreen> createState() => _MainNavigationScreenState();
-}
-
-class _MainNavigationScreenState extends State<MainNavigationScreen> {
-  int _currentIndex = 0;
-
-  final List<Widget> _screens = const [
-    PosOrderScreen(),
-    OrderHistoryScreen(),
-  ];
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      body: IndexedStack(
-        index: _currentIndex,
-        children: _screens,
-      ),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _currentIndex,
-        onDestinationSelected: (idx) => setState(() => _currentIndex = idx),
-        indicatorColor: const Color(0xFF059669).withValues(alpha: 0.15),
-        destinations: const [
-          NavigationDestination(
-            icon: Icon(Icons.point_of_sale_outlined),
-            selectedIcon: Icon(Icons.point_of_sale, color: Color(0xFF059669)),
-            label: 'POS ትዕዛዝ',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.receipt_long_outlined),
-            selectedIcon: Icon(Icons.receipt_long, color: Color(0xFF059669)),
-            label: 'ታሪክ (History)',
-          ),
-        ],
-      ),
+      home: _isUnlocked
+          ? KitchenPosHome(
+              language: _language,
+              isDark: _isDark,
+              onToggleLanguage: _toggleLanguage,
+              onToggleTheme: _toggleTheme,
+              onLogout: () => setState(() => _isUnlocked = false),
+            )
+          : PinLockScreen(
+              language: _language,
+              isDark: _isDark,
+              onToggleLanguage: _toggleLanguage,
+              onToggleTheme: _toggleTheme,
+              onUnlocked: () => setState(() => _isUnlocked = true),
+            ),
     );
   }
 }

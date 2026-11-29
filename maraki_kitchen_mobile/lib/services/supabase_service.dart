@@ -18,6 +18,25 @@ class SupabaseService {
     );
   }
 
+  static Future<String> fetchChefPin() async {
+    final prefs = await SharedPreferences.getInstance();
+    try {
+      final res = await client
+          .from('app_state')
+          .select('state_value')
+          .eq('state_key', 'maraki_chef_pin')
+          .maybeSingle();
+      if (res != null && res['state_value'] != null) {
+        final pin = res['state_value'].toString().replaceAll('"', '').trim();
+        if (pin.isNotEmpty) {
+          await prefs.setString('maraki_chef_pin', pin);
+          return pin;
+        }
+      }
+    } catch (_) {}
+    return prefs.getString('maraki_chef_pin') ?? '0000';
+  }
+
   /// Fetch active menu items from Supabase app_state or fallback to local cache/defaults
   static Future<List<MenuItem>> fetchMenu() async {
     final prefs = await SharedPreferences.getInstance();
@@ -39,6 +58,7 @@ class SupabaseService {
         if (rawList.isNotEmpty) {
           final items = rawList
               .map((e) => MenuItem.fromJson(Map<String, dynamic>.from(e as Map)))
+              .where((m) => m.isAvailable)
               .toList();
           await prefs.setString('cached_menu', jsonEncode(items.map((i) => i.toJson()).toList()));
           return items;
@@ -46,7 +66,6 @@ class SupabaseService {
       }
     } catch (_) {}
 
-    // Try local cache
     final cached = prefs.getString('cached_menu');
     if (cached != null) {
       try {
@@ -58,8 +77,8 @@ class SupabaseService {
     return defaultMarakiMenu;
   }
 
-  /// Fetch waiters list
-  static Future<List<String>> fetchWaiters() async {
+  /// Fetch waiters list matching web app's maraki_waiters_list_v1
+  static Future<List<WaiterOption>> fetchWaiters() async {
     final prefs = await SharedPreferences.getInstance();
     try {
       final res = await client
@@ -77,10 +96,8 @@ class SupabaseService {
           rawList = jsonDecode(val);
         }
         if (rawList.isNotEmpty) {
-          final waiters = rawList
-              .map((w) => w is Map ? (w['fullName'] ?? w['amharic'] ?? w.toString()).toString() : w.toString())
-              .toList();
-          await prefs.setString('cached_waiters', jsonEncode(waiters));
+          final waiters = rawList.map((w) => WaiterOption.fromDynamic(w)).toList();
+          await prefs.setString('cached_waiters', jsonEncode(waiters.map((w) => w.toJson()).toList()));
           return waiters;
         }
       }
@@ -90,11 +107,23 @@ class SupabaseService {
     if (cached != null) {
       try {
         final List list = jsonDecode(cached);
-        return list.map((e) => e.toString()).toList();
+        return list.map((e) => WaiterOption.fromDynamic(e)).toList();
       } catch (_) {}
     }
 
-    return defaultWaitersList;
+    return defaultWaitersList.map((w) => WaiterOption.fromDynamic(w)).toList();
+  }
+
+  static Future<void> saveWaiters(List<WaiterOption> waiters) async {
+    final prefs = await SharedPreferences.getInstance();
+    final jsonList = waiters.map((w) => w.toJson()).toList();
+    await prefs.setString('cached_waiters', jsonEncode(jsonList));
+    try {
+      await client.from('app_state').upsert({
+        'state_key': 'maraki_waiters_list_v1',
+        'state_value': jsonList,
+      });
+    } catch (_) {}
   }
 
   /// Fetch recent orders
@@ -105,12 +134,11 @@ class SupabaseService {
           .from('orders')
           .select('*')
           .order('created_at', ascending: false)
-          .limit(100);
+          .limit(150);
 
       final List data = res as List;
       final orders = data.map((row) => KitchenOrder.fromJson(Map<String, dynamic>.from(row))).toList();
 
-      // Cache locally
       await prefs.setString(
         'cached_orders',
         jsonEncode(orders.map((o) => o.toJson()).toList()),
@@ -128,11 +156,10 @@ class SupabaseService {
     }
   }
 
-  /// Save new kitchen order to Supabase and cache locally
+  /// Save new kitchen order to Supabase (exact schema as web dbService.saveOrder)
   static Future<bool> saveOrder(KitchenOrder order) async {
     final prefs = await SharedPreferences.getInstance();
 
-    // 1. Update local cache immediately
     try {
       final cachedStr = prefs.getString('cached_orders');
       List<KitchenOrder> current = [];
@@ -143,11 +170,10 @@ class SupabaseService {
       current.insert(0, order);
       await prefs.setString(
         'cached_orders',
-        jsonEncode(current.take(100).map((o) => o.toJson()).toList()),
+        jsonEncode(current.take(150).map((o) => o.toJson()).toList()),
       );
     } catch (_) {}
 
-    // 2. Push to Supabase
     try {
       await client.from('orders').upsert({
         'id': order.id,
@@ -155,7 +181,7 @@ class SupabaseService {
         'staff_name': order.staffName,
         'waiter_name': order.waiterName.isEmpty ? null : order.waiterName,
         'ethiopian_date': order.ethiopianDate.isEmpty ? null : order.ethiopianDate,
-        'channel': order.channel,
+        'channel': order.channel == 'BEU Delivery' ? 'BEU Delivery' : 'In-Store',
         'order_type': order.orderType,
         'beu_order_id': order.beuOrderId,
         'payment_method': order.paymentMethod,
@@ -176,5 +202,12 @@ class SupabaseService {
       } catch (_) {}
       return false;
     }
+  }
+
+  /// Update order status ('Cooked by Chef' <-> 'Taken by Waiter')
+  static Future<void> updateOrderStatus(String orderId, String nextStatus) async {
+    try {
+      await client.from('orders').update({'status': nextStatus}).eq('id', orderId);
+    } catch (_) {}
   }
 }

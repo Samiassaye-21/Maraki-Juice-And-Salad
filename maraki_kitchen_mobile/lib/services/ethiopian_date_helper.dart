@@ -1,31 +1,57 @@
 class EthiopianDateHelper {
-  /// Simple mapping approximation for Ethiopian calendar display
-  /// Matches the web app's toEthiopianDateString / format
-  static String nowEthiopianDateString() {
-    final now = DateTime.now();
-    // In Nov 2026, Ethiopian year is 2019, Month is Hidar (ህዳር)
-    // Formula standard Ethiopian calendar conversion approximation
-    int ethYear = now.year - 8;
-    int ethMonth = (now.month + 3) % 12;
-    if (ethMonth == 0) ethMonth = 12;
-    
-    // Ethiopian Month Names in Amharic
-    const amharicMonths = [
-      'መስከረም', 'ጥቅምት', 'ኅዳር', 'ታኅሣሥ', 'ጥር', 'የካቲት',
-      'መጋቢት', 'ሚያዝያ', 'ግንቦት', 'ሰኔ', 'ሐምሌ', 'ነሐሴ', 'ጳጉሜ'
-    ];
+  static const List<String> ethMonthNames = [
+    'መስከረም',
+    'ጥቅምት',
+    'ኅዳር',
+    'ታኅሣሥ',
+    'ጥር',
+    'የካቲት',
+    'መጋቢት',
+    'ሚያዝያ',
+    'ግንቦት',
+    'ሰኔ',
+    'ሐምሌ',
+    'ነሐሴ',
+    'ጳጉሜ',
+  ];
 
-    final mName = (ethMonth >= 1 && ethMonth <= 13) ? amharicMonths[ethMonth - 1] : 'ኅዳር';
-    return '$mName ${now.day}, $ethYear ዓ.ም';
+  /// Exact JDN conversion matching the web app's toEthiopianDateString()
+  static String toEthiopianDateString(DateTime d) {
+    final year = d.year;
+    final month = d.month;
+    final day = d.day;
+    final a = ((14 - month) / 12).floor();
+    final y = year + 4800 - a;
+    final m = month + 12 * a - 3;
+    final jdn = day +
+        ((153 * m + 2) / 5).floor() +
+        365 * y +
+        (y / 4).floor() -
+        (y / 100).floor() +
+        (y / 400).floor() -
+        32045;
+    final r = (jdn - 1723856) % 1461;
+    final n = (r % 365) + 365 * (r / 1460).floor();
+    final ethYear = 4 * ((jdn - 1723856) / 1461).floor() +
+        (r / 365).floor() -
+        (r / 1460).floor();
+    final ethMonthIndex = (n / 30).floor();
+    final ethDay = (n % 30) + 1;
+    final mName = (ethMonthIndex >= 0 && ethMonthIndex < ethMonthNames.length)
+        ? ethMonthNames[ethMonthIndex]
+        : 'ኅዳር';
+    return '$mName $ethDay, $ethYear ዓ.ም';
+  }
+
+  static String toIsoDate(DateTime d) {
+    final y = d.year.toString().padLeft(4, '0');
+    final m = d.month.toString().padLeft(2, '0');
+    final day = d.day.toString().padLeft(2, '0');
+    return '$y-$m-$day';
   }
 
   static String getShiftNow() {
     final hour = DateTime.now().hour;
-    // Day shift is typically 8:00 AM (8) to 6:00 PM (18)
-    if (hour >= 8 && hour < 18) {
-      return 'Day';
-    } else {
-      return 'Night';
-    }
+    return (hour >= 8 && hour < 18) ? 'Day' : 'Night';
   }
 }

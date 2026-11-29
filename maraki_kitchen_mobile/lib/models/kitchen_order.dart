@@ -4,10 +4,12 @@ class MenuItem {
   final String englishName;
   final String category;
   final double price;
+  final double? originalPrice;
   final double? homePrice;
   final String containerType; // 'box' or 'cup'
   final String itemType; // 'food' or 'juice'
   final String emoji;
+  final String description;
   final bool isAvailable;
 
   const MenuItem({
@@ -16,14 +18,21 @@ class MenuItem {
     required this.englishName,
     required this.category,
     required this.price,
+    this.originalPrice,
     this.homePrice,
     this.containerType = 'box',
     this.itemType = 'food',
     this.emoji = '🍱',
+    this.description = '',
     this.isAvailable = true,
   });
 
-  bool get isJuice => containerType == 'cup' || itemType == 'juice';
+  bool get isJuice =>
+      containerType == 'cup' ||
+      itemType == 'juice' ||
+      category == 'Juices' ||
+      category == 'Milkshake' ||
+      category == 'Drinks';
 
   factory MenuItem.fromJson(Map<String, dynamic> json) {
     final container = (json['containerType'] ?? json['container_type'] ?? 'box').toString();
@@ -34,10 +43,12 @@ class MenuItem {
       englishName: json['englishName']?.toString() ?? json['name']?.toString() ?? '',
       category: json['category']?.toString() ?? 'Other',
       price: (json['price'] as num?)?.toDouble() ?? 0.0,
+      originalPrice: (json['originalPrice'] as num?)?.toDouble(),
       homePrice: (json['homePrice'] as num?)?.toDouble(),
       containerType: container,
       itemType: itemT,
       emoji: json['emoji']?.toString() ?? (container == 'cup' ? '🥤' : '🍱'),
+      description: json['description']?.toString() ?? '',
       isAvailable: json['isAvailable'] != false,
     );
   }
@@ -48,11 +59,42 @@ class MenuItem {
     'englishName': englishName,
     'category': category,
     'price': price,
+    'originalPrice': originalPrice,
     'homePrice': homePrice,
     'containerType': containerType,
     'itemType': itemType,
     'emoji': emoji,
+    'description': description,
     'isAvailable': isAvailable,
+  };
+}
+
+class WaiterOption {
+  final String fullName;
+  final String amharic;
+  final String english;
+
+  const WaiterOption({
+    required this.fullName,
+    required this.amharic,
+    required this.english,
+  });
+
+  factory WaiterOption.fromDynamic(dynamic raw) {
+    if (raw is Map) {
+      final full = (raw['fullName'] ?? raw['amharic'] ?? raw['english'] ?? '').toString();
+      final am = (raw['amharic'] ?? full).toString();
+      final en = (raw['english'] ?? full).toString();
+      return WaiterOption(fullName: full, amharic: am, english: en);
+    }
+    final str = raw.toString();
+    return WaiterOption(fullName: str, amharic: str, english: str);
+  }
+
+  Map<String, dynamic> toJson() => {
+    'fullName': fullName,
+    'amharic': amharic,
+    'english': english,
   };
 }
 
@@ -62,6 +104,11 @@ class OrderItem {
   final String englishName;
   final double price;
   final double normalPrice;
+  final double basePrice;
+  final double? homePrice;
+  final double beuDeductionPerUnit;
+  final int beuDeductionPct;
+  final bool isBeuItem;
   final int qty;
   final String containerType;
   final String itemType;
@@ -72,6 +119,11 @@ class OrderItem {
     required this.englishName,
     required this.price,
     required this.normalPrice,
+    required this.basePrice,
+    this.homePrice,
+    this.beuDeductionPerUnit = 0,
+    this.beuDeductionPct = 0,
+    this.isBeuItem = false,
     required this.qty,
     this.containerType = 'box',
     this.itemType = 'food',
@@ -81,12 +133,18 @@ class OrderItem {
   bool get isCup => containerType == 'cup' || itemType == 'juice';
 
   factory OrderItem.fromJson(Map<String, dynamic> json) {
+    final p = (json['price'] as num?)?.toDouble() ?? 0.0;
     return OrderItem(
       id: json['id'].toString(),
       name: json['name']?.toString() ?? '',
       englishName: json['englishName']?.toString() ?? json['name']?.toString() ?? '',
-      price: (json['price'] as num?)?.toDouble() ?? 0.0,
-      normalPrice: (json['normalPrice'] as num?)?.toDouble() ?? (json['price'] as num?)?.toDouble() ?? 0.0,
+      price: p,
+      normalPrice: (json['normalPrice'] as num?)?.toDouble() ?? p,
+      basePrice: (json['basePrice'] as num?)?.toDouble() ?? p,
+      homePrice: (json['homePrice'] as num?)?.toDouble(),
+      beuDeductionPerUnit: (json['beuDeductionPerUnit'] as num?)?.toDouble() ?? 0.0,
+      beuDeductionPct: (json['beuDeductionPct'] as num?)?.toInt() ?? 0,
+      isBeuItem: json['isBeuItem'] == true,
       qty: (json['qty'] as num?)?.toInt() ?? 1,
       containerType: json['containerType']?.toString() ?? 'box',
       itemType: json['itemType']?.toString() ?? 'food',
@@ -99,6 +157,11 @@ class OrderItem {
     'englishName': englishName,
     'price': price,
     'normalPrice': normalPrice,
+    'basePrice': basePrice,
+    'homePrice': homePrice,
+    'beuDeductionPerUnit': beuDeductionPerUnit,
+    'beuDeductionPct': beuDeductionPct,
+    'isBeuItem': isBeuItem,
     'qty': qty,
     'containerType': containerType,
     'itemType': itemType,
@@ -111,7 +174,7 @@ class KitchenOrder {
   final String staffName;
   final String waiterName;
   final String ethiopianDate;
-  final String channel; // 'In-Store Takeaway', 'In-Store Home', 'BEU Delivery'
+  final String channel; // 'In-Store' | 'BEU Delivery'
   final String orderType; // 'Takeaway' or 'Home'
   final String? beuOrderId;
   final String paymentMethod;
@@ -142,14 +205,35 @@ class KitchenOrder {
 
   bool get isBeu => channel == 'BEU Delivery' || orderType == 'BEU';
   bool get isHome => orderType == 'Home';
+  bool get isCooked => status.contains('ተዘጋጅቷል');
+
+  KitchenOrder copyWith({String? status}) {
+    return KitchenOrder(
+      id: id,
+      shift: shift,
+      staffName: staffName,
+      waiterName: waiterName,
+      ethiopianDate: ethiopianDate,
+      channel: channel,
+      orderType: orderType,
+      beuOrderId: beuOrderId,
+      paymentMethod: paymentMethod,
+      totalAmount: totalAmount,
+      cupsUsed: cupsUsed,
+      boxesUsed: boxesUsed,
+      items: items,
+      status: status ?? this.status,
+      createdAt: createdAt,
+    );
+  }
 
   factory KitchenOrder.fromJson(Map<String, dynamic> json) {
     final rawItems = json['items'];
     final itemsList = <OrderItem>[];
     if (rawItems is List) {
       for (final it in rawItems) {
-        if (it is Map<String, dynamic>) {
-          itemsList.add(OrderItem.fromJson(it));
+        if (it is Map) {
+          itemsList.add(OrderItem.fromJson(Map<String, dynamic>.from(it)));
         }
       }
     }
@@ -160,10 +244,10 @@ class KitchenOrder {
       staffName: json['staff_name']?.toString() ?? json['staffName']?.toString() ?? 'Kitchen Staff',
       waiterName: json['waiter_name']?.toString() ?? json['waiterName']?.toString() ?? '',
       ethiopianDate: json['ethiopian_date']?.toString() ?? json['ethiopianDate']?.toString() ?? '',
-      channel: json['channel']?.toString() ?? 'In-Store Takeaway',
+      channel: json['channel']?.toString() ?? 'In-Store',
       orderType: json['order_type']?.toString() ?? json['orderType']?.toString() ?? 'Takeaway',
       beuOrderId: json['beu_order_id']?.toString() ?? json['beuOrderId']?.toString(),
-      paymentMethod: json['payment_method']?.toString() ?? json['paymentMethod']?.toString() ?? 'Cash',
+      paymentMethod: json['payment_method']?.toString() ?? json['paymentMethod']?.toString() ?? 'Kitchen Dispatch',
       totalAmount: (json['total_amount'] as num?)?.toDouble() ?? (json['totalAmount'] as num?)?.toDouble() ?? 0.0,
       cupsUsed: (json['cups_used'] as num?)?.toInt() ?? (json['cupsUsed'] as num?)?.toInt() ?? 0,
       boxesUsed: (json['boxes_used'] as num?)?.toInt() ?? (json['boxesUsed'] as num?)?.toInt() ?? 0,
