@@ -45,6 +45,7 @@ import {
   getShiftDefaultWaiters,
   saveShiftDefaultWaiters,
   getWaiterPendingSummary,
+  summarizeDebtItemCounts,
   consolidateWaiterDebt
 } from '../utils/reconciliationHelpers';
 import { formatEtb, isFoodItemForBeu, computeBeuPrice, roundPricePrecision } from '../utils/beuHelpers';
@@ -781,7 +782,7 @@ function loadActiveShiftSelector() {
   const [saveAsShiftDefault, setSaveAsShiftDefault] = useState(false);
   const [pendingJuiceCupsInput, setPendingJuiceCupsInput] = useState('');
   const [pendingFoodItems, setPendingFoodItems] = useState([]);
-  const [selectedPendingDishId, setSelectedPendingDishId] = useState('m1');
+  const [selectedPendingDishId, setSelectedPendingDishId] = useState('');
   const [selectedPendingDishQty, setSelectedPendingDishQty] = useState(1);
   const [addPackModal, setAddPackModal] = useState(null); // null | { type: 'cups' | 'boxes', qty: '50' }
 
@@ -854,11 +855,22 @@ function loadActiveShiftSelector() {
     setShowWaiterAuthModal(false);
   };
 
+  const pendingMenuFoodOptions = useMemo(() => {
+    return fullEditableMenuDishes.filter(d => getDishBoxType(d) !== 'cup');
+  }, [fullEditableMenuDishes]);
+
+  const pendingMenuJuiceOptions = useMemo(() => {
+    return fullEditableMenuDishes.filter(d => getDishBoxType(d) === 'cup');
+  }, [fullEditableMenuDishes]);
+
   const handleAddPendingFoodItem = (e) => {
     if (e) e.preventDefault();
-    const dish = dishesList.find(d => d.id === selectedPendingDishId);
+    if (!selectedPendingDishId) return;
+    const dish = fullEditableMenuDishes.find(d => d.id === selectedPendingDishId);
     if (!dish) return;
     const qty = Math.max(1, Number(selectedPendingDishQty) || 1);
+    const itemType = getDishBoxType(dish) === 'cup' ? 'juice' : 'food';
+    const itemPrice = Number(dish.price || (itemType === 'juice' ? effectiveJuicePrice : 0));
 
     setPendingFoodItems(prev => {
       const existing = prev.find(item => item.dishId === dish.id);
@@ -870,12 +882,16 @@ function loadActiveShiftSelector() {
         {
           id: `pitem-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
           dishId: dish.id,
-          name: `${dish.name} (${dish.englishName})`,
+          itemType,
+          name: dish.englishName && dish.englishName !== dish.name
+            ? `${dish.name} (${dish.englishName})`
+            : dish.name,
           qty: qty,
-          price: dish.price
+          price: itemPrice
         }
       ];
     });
+    setSelectedPendingDishId('');
     setSelectedPendingDishQty(1);
   };
 
@@ -898,14 +914,31 @@ function loadActiveShiftSelector() {
   };
 
   const totalPendingFoodBoxes = useMemo(() => {
-    return pendingFoodItems.reduce((sum, item) => sum + (Number(item.qty) || 0), 0);
+    return pendingFoodItems
+      .filter(item => item.itemType !== 'juice')
+      .reduce((sum, item) => sum + (Number(item.qty) || 0), 0);
   }, [pendingFoodItems]);
 
   const totalPendingFoodAmount = useMemo(() => {
-    return pendingFoodItems.reduce((sum, item) => sum + ((Number(item.qty) || 0) * (Number(item.price) || 0)), 0);
+    return pendingFoodItems
+      .filter(item => item.itemType !== 'juice')
+      .reduce((sum, item) => sum + ((Number(item.qty) || 0) * (Number(item.price) || 0)), 0);
   }, [pendingFoodItems]);
 
-  const pendingJuiceAmount = (Number(pendingJuiceCupsInput) || 0) * effectiveJuicePrice;
+  const totalPendingMenuJuiceCups = useMemo(() => {
+    return pendingFoodItems
+      .filter(item => item.itemType === 'juice')
+      .reduce((sum, item) => sum + (Number(item.qty) || 0), 0);
+  }, [pendingFoodItems]);
+
+  const totalPendingMenuJuiceAmount = useMemo(() => {
+    return pendingFoodItems
+      .filter(item => item.itemType === 'juice')
+      .reduce((sum, item) => sum + ((Number(item.qty) || 0) * (Number(item.price) || 0)), 0);
+  }, [pendingFoodItems]);
+
+  const totalPendingJuiceCupsCombined = (Number(pendingJuiceCupsInput) || 0) + totalPendingMenuJuiceCups;
+  const pendingJuiceAmount = ((Number(pendingJuiceCupsInput) || 0) * effectiveJuicePrice) + totalPendingMenuJuiceAmount;
   const deductedPendingDebt = pendingJuiceAmount + totalPendingFoodAmount;
 
   // ==============================================================
@@ -924,13 +957,34 @@ function loadActiveShiftSelector() {
     const allPending = pendingDebts.filter(d => d && d.status === 'pending');
     const dayPending = allPending.filter(d => (d.shift || 'Day') === 'Day');
     const nightPending = allPending.filter(d => (d.shift || 'Day') === 'Night');
+    const summarizeBucket = (arr) => {
+      let foodUnits = 0;
+      let juiceUnits = 0;
+      let amount = 0;
+      arr.forEach(d => {
+        const c = summarizeDebtItemCounts(d);
+        foodUnits += c.foodUnits;
+        juiceUnits += c.juiceUnits;
+        amount += Number(d.remainingAmount || 0);
+      });
+      return { count: arr.length, amount, foodUnits, juiceUnits };
+    };
+    const dayStats = summarizeBucket(dayPending);
+    const nightStats = summarizeBucket(nightPending);
+    const allStats = summarizeBucket(allPending);
     return {
-      dayCount: dayPending.length,
-      dayAmount: dayPending.reduce((s, d) => s + Number(d.remainingAmount || 0), 0),
-      nightCount: nightPending.length,
-      nightAmount: nightPending.reduce((s, d) => s + Number(d.remainingAmount || 0), 0),
-      allCount: allPending.length,
-      allAmount: allPending.reduce((s, d) => s + Number(d.remainingAmount || 0), 0)
+      dayCount: dayStats.count,
+      dayAmount: dayStats.amount,
+      dayFoodUnits: dayStats.foodUnits,
+      dayJuiceUnits: dayStats.juiceUnits,
+      nightCount: nightStats.count,
+      nightAmount: nightStats.amount,
+      nightFoodUnits: nightStats.foodUnits,
+      nightJuiceUnits: nightStats.juiceUnits,
+      allCount: allStats.count,
+      allAmount: allStats.amount,
+      allFoodUnits: allStats.foodUnits,
+      allJuiceUnits: allStats.juiceUnits
     };
   }, [pendingDebts]);
 
@@ -1311,7 +1365,7 @@ function loadActiveShiftSelector() {
         discrepancyETB: chefComparison.discrepancyETB,
         dishDiffs: chefComparison.dishDiffs
       },
-      pendingJuiceCups: Number(pendingJuiceCupsInput) || 0,
+      pendingJuiceCups: totalPendingJuiceCupsCombined,
       pendingFoodBoxes: totalPendingFoodBoxes,
       pendingFoodItems: [...pendingFoodItems],
       pendingFoodAmount: totalPendingFoodAmount,
@@ -1377,10 +1431,11 @@ function loadActiveShiftSelector() {
         const nowIso = new Date().toISOString();
         pendingFoodItems.forEach((item, idx) => {
           if (item.qty > 0) {
+            const itemKind = item.itemType === 'juice' ? 'juice' : 'food';
             updatedList = consolidateWaiterDebt(updatedList, {
-              id: `deb-${Date.now()}-food-${idx}`,
+              id: `deb-${Date.now()}-${itemKind}-${idx}`,
               waiterName: pendingWaiterName,
-              itemType: 'food',
+              itemType: itemKind,
               dishId: item.dishId,
               dishName: item.name,
               unitPrice: item.price,
@@ -2445,17 +2500,17 @@ function loadActiveShiftSelector() {
             </div>
 
             {/* Quick Live Summary Pills */}
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <span className="px-3 py-1 rounded-xl bg-slate-50 border border-slate-200 text-[11px] font-bold text-slate-600">
-                🥤 Juice: <strong className="text-emerald-700">{pendingJuiceCupsInput || 0} cups</strong> ({pendingJuiceAmount.toLocaleString()} ETB)
+                🥤 New Shift Juice: <strong className="text-emerald-700">{totalPendingJuiceCupsCombined} cups</strong> ({pendingJuiceAmount.toLocaleString()} ETB)
               </span>
               <span className="px-3 py-1 rounded-xl bg-slate-50 border border-slate-200 text-[11px] font-bold text-slate-600">
-                🍱 Food: <strong className="text-emerald-700">{totalPendingFoodBoxes} boxes</strong> ({totalPendingFoodAmount.toLocaleString()} ETB)
+                🍱 New Shift Food: <strong className="text-emerald-700">{totalPendingFoodBoxes} boxes</strong> ({totalPendingFoodAmount.toLocaleString()} ETB)
               </span>
             </div>
           </div>
 
-          {/* Top Row: Waiter Selection & Juice Cups Input */}
+          {/* Top Row: Waiter Selection & Quick Juice Cups Input */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
             {/* Waiter Name (Auto by Shift: Day=Habtamu, Night=Wende; Owner Authority to Change) */}
             <div className="bg-slate-50 p-3.5 rounded-2xl border border-slate-200/80 space-y-1.5">
@@ -2498,19 +2553,34 @@ function loadActiveShiftSelector() {
                   : `🔒 Locked to shift default (${selectedShift === 'Day' ? 'Day → Habtamu' : 'Night → Wende'}). Only Owner can change.`}
               </span>
               {(existingWaiterDebitSummary.totalExistingAmount > 0 || deductedPendingDebt > 0) && (
-                <div className="mt-2 p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-[11px] space-y-1">
-                  <div className="flex items-center justify-between font-bold text-amber-900">
-                    <span>Previous Existing Debit ({selectedShift}):</span>
-                    <span>{existingWaiterDebitSummary.totalExistingAmount.toLocaleString()} ETB</span>
+                <div className="mt-2 p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-[11px] space-y-1.5">
+                  <div className="flex flex-wrap items-center justify-between gap-1 font-bold text-amber-900">
+                    <span>Existing Saved Ledger Debit ({selectedShift}):</span>
+                    <span className="font-black">{existingWaiterDebitSummary.totalExistingAmount.toLocaleString()} ETB</span>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-1.5 text-[10px]">
+                    <span className="px-2 py-0.5 rounded-md bg-white border border-amber-200 font-black text-emerald-800">
+                      🍱 {existingWaiterDebitSummary.existingFoodUnits} Food
+                    </span>
+                    <span className="px-2 py-0.5 rounded-md bg-white border border-amber-200 font-black text-sky-800">
+                      🥤 {existingWaiterDebitSummary.existingJuiceUnits} Juice
+                    </span>
+                    {existingWaiterDebitSummary.itemBreakdown.length > 0 && (
+                      <span className="text-amber-800 font-bold truncate">
+                        ({existingWaiterDebitSummary.itemBreakdown.map(b => `${b.units}× ${b.dishName}`).join(', ')})
+                      </span>
+                    )}
                   </div>
                   {deductedPendingDebt > 0 && (
                     <div className="flex items-center justify-between font-bold text-rose-700">
-                      <span>+ New Debit Added Now:</span>
+                      <span>+ New Shift Debit Below (Food {totalPendingFoodBoxes} • Juice {totalPendingJuiceCupsCombined}):</span>
                       <span>+{deductedPendingDebt.toLocaleString()} ETB</span>
                     </div>
                   )}
-                  <div className="flex items-center justify-between font-black text-slate-900 pt-1 border-t border-amber-200/80">
-                    <span>Total Consolidated Debit (Same Entry):</span>
+                  <div className="flex flex-wrap items-center justify-between gap-1 font-black text-slate-900 pt-1 border-t border-amber-200/80">
+                    <span>
+                      Total Waiter Debit ({existingWaiterDebitSummary.existingFoodUnits + totalPendingFoodBoxes} Food • {existingWaiterDebitSummary.existingJuiceUnits + totalPendingJuiceCupsCombined} Juice):
+                    </span>
                     <span className="text-emerald-800">
                       {(existingWaiterDebitSummary.totalExistingAmount + deductedPendingDebt).toLocaleString()} ETB
                     </span>
@@ -2519,10 +2589,10 @@ function loadActiveShiftSelector() {
               )}
             </div>
 
-            {/* Pending Juice (Cups) */}
+            {/* Quick Uncollected Standard Juice Cups */}
             <div className="bg-slate-50 p-3.5 rounded-2xl border border-slate-200/80 space-y-1">
               <label className="text-xs font-black text-slate-700 block">
-                Pending Juice (Uncollected Juice Cups)
+                Quick Standard Juice Cups (Uncollected @ {effectiveJuicePrice} ETB)
               </label>
               <div className="flex items-center gap-2">
                 <input
@@ -2534,53 +2604,72 @@ function loadActiveShiftSelector() {
                   placeholder="0"
                 />
                 <span className="text-xs font-black text-slate-700 whitespace-nowrap bg-white px-3 py-2 rounded-xl border border-slate-200">
-                  {pendingJuiceAmount.toLocaleString()} ETB
+                  {((Number(pendingJuiceCupsInput) || 0) * effectiveJuicePrice).toLocaleString()} ETB
                 </span>
               </div>
               <span className="text-[10px] text-slate-400 block">
-                {effectiveJuicePrice} ETB / cup deducted from physical drawer cash
+                Optional quick standard cup count — or pick any specific Food or Juice item from your menu below
               </span>
             </div>
           </div>
 
-          {/* ITEMIZE PENDING FOOD DISHES CONTAINER */}
+          {/* ITEMIZE NEW SHIFT PENDING FOOD & JUICE (FROM MENU) */}
           <div className="bg-slate-50/80 p-4 rounded-2xl border border-slate-200/80 space-y-3">
-            <div className="flex items-center justify-between border-b border-slate-200 pb-2">
-              <div className="flex items-center gap-2">
-                <span className="text-sm">🍱</span>
-                <span className="text-xs font-black text-slate-900 uppercase tracking-wider">
-                  Pending Food Dishes (Multi-Item Breakdown)
-                </span>
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-2">
+              <div className="space-y-0.5">
+                <div className="flex items-center gap-2">
+                  <span className="text-sm">➕</span>
+                  <span className="text-xs font-black text-slate-900 uppercase tracking-wider">
+                    Add New Shift Pending Food or Juice (From Menu)
+                  </span>
+                </div>
+                <p className="text-[10px] text-slate-500 font-bold">
+                  Only add unpaid items from THIS shift here — already-saved debts stay in the Existing Saved Ledger above and won&apos;t double-charge.
+                </p>
               </div>
               <span className="text-[11px] font-black text-emerald-800 bg-emerald-100/80 border border-emerald-200 px-2.5 py-0.5 rounded-lg">
-                Total: {totalPendingFoodBoxes} boxes • {totalPendingFoodAmount.toLocaleString()} ETB
+                Added Now: 🍱 {totalPendingFoodBoxes} Food • 🥤 {totalPendingMenuJuiceCups} Juice • {(totalPendingFoodAmount + totalPendingMenuJuiceAmount).toLocaleString()} ETB
               </span>
             </div>
 
-            {/* Add Dish Line Form */}
+            {/* Add Menu Item Line Form (Food OR Juice from Menu) */}
             <form onSubmit={handleAddPendingFoodItem} className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end bg-white p-3 rounded-xl border border-slate-200 shadow-xs">
-              {/* Select Dish (6 cols) */}
+              {/* Select Food or Juice from Menu (6 cols) */}
               <div className="sm:col-span-6">
                 <label className="text-[10px] font-black text-slate-500 block mb-1">
-                  Choose Food Dish
+                  Select Food or Juice from Menu
                 </label>
                 <select
                   value={selectedPendingDishId}
                   onChange={(e) => setSelectedPendingDishId(e.target.value)}
                   className="w-full bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs font-bold text-slate-900 outline-none focus:border-emerald-500"
                 >
-                  {dishesList.map(d => (
-                    <option key={d.id} value={d.id}>
-                      {d.name} ({d.englishName}) — {d.price} ETB
-                    </option>
-                  ))}
+                  <option value="">-- Choose Food or Juice from Menu --</option>
+                  {pendingMenuFoodOptions.length > 0 && (
+                    <optgroup label="🍱 Food Menu">
+                      {pendingMenuFoodOptions.map(d => (
+                        <option key={d.id} value={d.id}>
+                          🍱 {d.name}{d.englishName && d.englishName !== d.name ? ` (${d.englishName})` : ''} — {d.price} ETB
+                        </option>
+                      ))}
+                    </optgroup>
+                  )}
+                  {pendingMenuJuiceOptions.length > 0 && (
+                    <optgroup label="🥤 Juice Menu">
+                      {pendingMenuJuiceOptions.map(d => (
+                        <option key={d.id} value={d.id}>
+                          🥤 {d.name}{d.englishName && d.englishName !== d.name ? ` (${d.englishName})` : ''} — {d.price} ETB
+                        </option>
+                      ))}
+                    </optgroup>
+                  )}
                 </select>
               </div>
 
               {/* Quantity (3 cols) */}
               <div className="sm:col-span-3">
                 <label className="text-[10px] font-black text-slate-500 block mb-1">
-                  Box Quantity (Qty)
+                  Quantity (Qty)
                 </label>
                 <input
                   type="number"
@@ -2595,35 +2684,40 @@ function loadActiveShiftSelector() {
               <div className="sm:col-span-3">
                 <button
                   type="submit"
-                  className="w-full py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs rounded-lg flex items-center justify-center gap-1 shadow-sm transition-all active:scale-95"
+                  disabled={!selectedPendingDishId}
+                  className="w-full py-1.5 bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-300 text-white font-black text-xs rounded-lg flex items-center justify-center gap-1 shadow-sm transition-all active:scale-95"
                 >
                   <Plus className="w-3.5 h-3.5 stroke-[3]" />
-                  <span>+ Add Dish</span>
+                  <span>Add Item</span>
                 </button>
               </div>
             </form>
 
-            {/* Itemized Food List */}
+            {/* Itemized List */}
             <div className="space-y-2">
               {pendingFoodItems.length === 0 ? (
                 <div className="p-3 bg-white rounded-xl border border-dashed border-slate-200 text-center text-[11px] text-slate-500 font-bold">
-                  No pending food dishes added yet. Choose a dish and quantity above, then click "+ Add Dish".
+                  No new unpaid food or juice added for this shift yet. Pick an item from the menu above and click &quot;Add Item&quot;.
                 </div>
               ) : (
-                pendingFoodItems.map((item) => (
+                pendingFoodItems.map((item) => {
+                  const isJuiceItem = item.itemType === 'juice';
+                  return (
                   <div
                     key={item.dishId}
                     className="p-2.5 rounded-xl bg-white border border-slate-200 flex items-center justify-between gap-3 text-xs hover:border-emerald-300 transition-all shadow-xs"
                   >
                     {/* Item Info */}
                     <div className="flex items-center gap-2.5 truncate">
-                      <span className="w-6 h-6 rounded-lg bg-emerald-100 text-emerald-800 flex items-center justify-center text-xs font-black shrink-0">
-                        🍱
+                      <span className={`w-6 h-6 rounded-lg flex items-center justify-center text-xs font-black shrink-0 ${
+                        isJuiceItem ? 'bg-sky-100 text-sky-800' : 'bg-emerald-100 text-emerald-800'
+                      }`}>
+                        {isJuiceItem ? '🥤' : '🍱'}
                       </span>
                       <div className="truncate">
                         <span className="font-black text-slate-900 block truncate">{item.name}</span>
                         <span className="text-[10px] text-slate-500 font-bold block">
-                          {item.price} ETB / ቦክስ
+                          {item.price} ETB / {isJuiceItem ? 'cup' : 'dish'}
                         </span>
                       </div>
                     </div>
@@ -2666,7 +2760,8 @@ function loadActiveShiftSelector() {
                       </button>
                     </div>
                   </div>
-                ))
+                  );
+                })
               )}
             </div>
           </div>
@@ -2677,7 +2772,7 @@ function loadActiveShiftSelector() {
               <span className="text-base">⛔</span>
               <div>
                 <span>
-                  የሚቀነስ ጠቅላላ ዕዳ ({pendingJuiceCupsInput || 0} ኩባያ ጁስ + {totalPendingFoodBoxes} ቦክስ ምግብ):
+                  የሚቀነስ ጠቅላላ ዕዳ ({totalPendingJuiceCupsCombined} ኩባያ ጁስ + {totalPendingFoodBoxes} ምግብ):
                 </span>
                 <p className="text-[10px] text-rose-700 font-normal mt-0.5">
                   ባለዕዳ፡ {pendingWaiterName} {pendingFoodItems.length > 0 && `(${pendingFoodItems.map(i => `${i.qty}x ${i.name.split(' ')[0]}`).join(', ')})`}
@@ -2746,6 +2841,7 @@ function loadActiveShiftSelector() {
               <div>
                 <span className="text-[11px] font-black text-slate-500 block">☀️ Day Shift Pending</span>
                 <span className="text-base font-black text-slate-900">{recoveryShiftStats.dayAmount.toLocaleString()} ETB</span>
+                <span className="text-[10px] font-bold text-slate-500 block">🍱 {recoveryShiftStats.dayFoodUnits} food • 🥤 {recoveryShiftStats.dayJuiceUnits} juice</span>
               </div>
               <span className={`px-2.5 py-1 rounded-xl text-xs font-black ${
                 recoveryFilterMode === 'Day' ? 'bg-emerald-600 text-white' : 'bg-white text-slate-700 border border-slate-200'
@@ -2766,6 +2862,7 @@ function loadActiveShiftSelector() {
               <div>
                 <span className="text-[11px] font-black text-slate-500 block">🌙 Night Shift Pending</span>
                 <span className="text-base font-black text-slate-900">{recoveryShiftStats.nightAmount.toLocaleString()} ETB</span>
+                <span className="text-[10px] font-bold text-slate-500 block">🍱 {recoveryShiftStats.nightFoodUnits} food • 🥤 {recoveryShiftStats.nightJuiceUnits} juice</span>
               </div>
               <span className={`px-2.5 py-1 rounded-xl text-xs font-black ${
                 recoveryFilterMode === 'Night' ? 'bg-emerald-600 text-white' : 'bg-white text-slate-700 border border-slate-200'
@@ -2786,6 +2883,7 @@ function loadActiveShiftSelector() {
               <div>
                 <span className="text-[11px] font-black text-slate-500 block">📋 All Shifts Pending</span>
                 <span className="text-base font-black text-slate-900">{recoveryShiftStats.allAmount.toLocaleString()} ETB</span>
+                <span className="text-[10px] font-bold text-slate-500 block">🍱 {recoveryShiftStats.allFoodUnits} food • 🥤 {recoveryShiftStats.allJuiceUnits} juice</span>
               </div>
               <span className={`px-2.5 py-1 rounded-xl text-xs font-black ${
                 recoveryFilterMode === 'All' ? 'bg-emerald-600 text-white' : 'bg-white text-slate-700 border border-slate-200'
@@ -2837,6 +2935,7 @@ function loadActiveShiftSelector() {
                 const unitsToRecover = sel?.unitsToRecover || debt.remainingUnits;
                 const recoveredAmt = unitsToRecover * debt.unitPrice;
                 const isConsolidated = Number(debt.unitPrice) === 1;
+                const debtCounts = summarizeDebtItemCounts(debt);
 
                 return (
                   <div
@@ -2862,7 +2961,10 @@ function loadActiveShiftSelector() {
                           </span>
                           <div className="flex flex-wrap items-center gap-1 mt-1">
                             <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-white text-emerald-800 border border-slate-200">
-                              {isConsolidated ? '📑 Consolidated' : debt.itemType === 'food' ? '🍱 Food' : '🥤 Juice'}
+                              🍱 {debtCounts.foodUnits} food
+                            </span>
+                            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-white text-sky-800 border border-slate-200">
+                              🥤 {debtCounts.juiceUnits} juice
                             </span>
                             <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 border border-slate-200">
                               {debt.shift === 'Night' ? '🌙 Night' : '☀️ Day'}
@@ -2874,16 +2976,14 @@ function loadActiveShiftSelector() {
                         <span className="text-sm font-black text-emerald-800 block">
                           {Number(debt.remainingAmount).toLocaleString()} ETB
                         </span>
-                        {!isConsolidated && (
-                          <span className="text-[10px] font-bold text-slate-500">
-                            {debt.remainingUnits} {debt.itemType === 'food' ? 'boxes' : 'cups'}
-                          </span>
-                        )}
+                        <span className="text-[10px] font-bold text-slate-500 block">
+                          {debtCounts.foodUnits}🍱 / {debtCounts.juiceUnits}🥤
+                        </span>
                       </div>
                     </div>
 
                     <p className="text-[11px] text-slate-600 font-medium line-clamp-2 border-t border-slate-200/70 pt-2">
-                      {debt.dishName}{debt.date ? ` • ${debt.date}` : ''}
+                      {debtCounts.itemsText || debt.dishName}{debt.date ? ` • ${debt.date}` : ''}
                     </p>
 
                     {/* Stepper: Recover Units or ETB Amount */}
@@ -3506,7 +3606,7 @@ function loadActiveShiftSelector() {
           });
         }}
         waitersList={waiters}
-        foodMenu={dishesList}
+        foodMenu={fullEditableMenuDishes}
         standardJuicePrice={effectiveJuicePrice}
       />
 

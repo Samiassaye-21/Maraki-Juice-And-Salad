@@ -23,7 +23,12 @@ import {
 } from 'lucide-react';
 import { toEthiopianDateString } from './BusinessManagement';
 import { DEFAULT_JUICE_PRICE, DEFAULT_RECONCILIATION_DISHES } from './ShiftReconciliation';
-import { getWaiterPendingSummary, consolidateWaiterDebt } from '../utils/reconciliationHelpers';
+import {
+  getWaiterPendingSummary,
+  consolidateWaiterDebt,
+  summarizeDebtItemCounts,
+  getDishBoxType
+} from '../utils/reconciliationHelpers';
 
 export const DEFAULT_WAITERS_LIST = [
   'አቤል (Waiter Abel)',
@@ -56,46 +61,78 @@ export default function WaiterPendingLedgerModal({
   const [itemTypeFilter, setItemTypeFilter] = useState('all'); // 'all' | 'food' | 'juice'
   const [searchQuery, setSearchQuery] = useState('');
   
+  const menuFoodItems = useMemo(() => {
+    return (foodMenu || []).filter(item => getDishBoxType(item) !== 'cup');
+  }, [foodMenu]);
+
+  const menuJuiceItems = useMemo(() => {
+    const juices = (foodMenu || []).filter(item => getDishBoxType(item) === 'cup');
+    if (juices.length > 0) return juices;
+    return [
+      {
+        id: 'juice-cup',
+        name: 'መደበኛ ጁስ',
+        englishName: 'Juice Cup',
+        price: effectiveJuicePrice,
+        itemType: 'juice',
+        containerType: 'cup'
+      }
+    ];
+  }, [foodMenu, effectiveJuicePrice]);
+
   // New Manual Debt Modal State
   const [showAddForm, setShowAddForm] = useState(false);
   const [newWaiter, setNewWaiter] = useState(DEFAULT_WAITERS_LIST[0]);
   const [newItemType, setNewItemType] = useState('food'); // 'food' | 'juice'
-  const [newDishId, setNewDishId] = useState(DEFAULT_RECONCILIATION_DISHES[0].id);
+  const [newDishId, setNewDishId] = useState('');
   const [newUnits, setNewUnits] = useState(1);
-  const [newCustomPrice, setNewCustomPrice] = useState(DEFAULT_RECONCILIATION_DISHES[0].price);
+  const [newCustomPrice, setNewCustomPrice] = useState(0);
   const [newShift, setNewShift] = useState('Day');
   const [newDate, setNewDate] = useState(() => new Date().toISOString().split('T')[0]);
   const [newNotes, setNewNotes] = useState('');
 
-  // Selected dish helper
-  const selectedDish = useMemo(() => {
-    return foodMenu.find(d => d.id === newDishId) || foodMenu[0];
-  }, [newDishId, foodMenu]);
+  // Active item list for current tab (Food vs Juice from Menu)
+  const activeMenuOptions = newItemType === 'juice' ? menuJuiceItems : menuFoodItems;
 
-  // Handle dish change to update price
+  // Selected menu item helper
+  const selectedDish = useMemo(() => {
+    if (!newDishId) return null;
+    return activeMenuOptions.find(d => d.id === newDishId) || null;
+  }, [newDishId, activeMenuOptions]);
+
+  // Handle switching between Food and Juice tabs cleanly
+  const handleItemTypeSwitch = (nextType) => {
+    setNewItemType(nextType);
+    setNewDishId('');
+    setNewCustomPrice(nextType === 'juice' ? effectiveJuicePrice : 0);
+  };
+
+  // Handle menu item change to update price from menu
   const handleDishChange = (dishId) => {
     setNewDishId(dishId);
-    const dish = foodMenu.find(d => d.id === dishId);
+    const dish = activeMenuOptions.find(d => d.id === dishId);
     if (dish) {
-      setNewCustomPrice(dish.price);
+      setNewCustomPrice(Number(dish.price) || (newItemType === 'juice' ? effectiveJuicePrice : 0));
+    } else {
+      setNewCustomPrice(newItemType === 'juice' ? effectiveJuicePrice : 0);
     }
   };
 
-  // Metrics Calculations
+  // Metrics Calculations (accurately counts Food & Juice even inside consolidated debts)
   const metrics = useMemo(() => {
     const active = pendingDebts.filter(d => d.status === 'pending');
     const completed = pendingDebts.filter(d => d.status === 'completed');
-    
+
     const totalPendingAmount = active.reduce((sum, d) => sum + (Number(d.remainingAmount) || 0), 0);
     const totalRecoveredAmount = completed.reduce((sum, d) => sum + (Number(d.totalAmount) || 0), 0);
-    
-    const activeFoodUnits = active
-      .filter(d => d.itemType === 'food')
-      .reduce((sum, d) => sum + (Number(d.remainingUnits) || 0), 0);
-      
-    const activeJuiceUnits = active
-      .filter(d => d.itemType === 'juice')
-      .reduce((sum, d) => sum + (Number(d.remainingUnits) || 0), 0);
+
+    let activeFoodUnits = 0;
+    let activeJuiceUnits = 0;
+    active.forEach(d => {
+      const counts = summarizeDebtItemCounts(d);
+      activeFoodUnits += counts.foodUnits;
+      activeJuiceUnits += counts.juiceUnits;
+    });
 
     const uniqueWaitersWithDebt = new Set(active.map(d => d.waiterName)).size;
 
@@ -155,22 +192,29 @@ export default function WaiterPendingLedgerModal({
 
   const draftNewDebtTotal = useMemo(() => {
     const units = Math.max(1, Number(newUnits) || 1);
-    const unitPrice = newItemType === 'juice' ? effectiveJuicePrice : (Number(newCustomPrice) || 200);
+    const fallbackPrice = newItemType === 'juice' ? effectiveJuicePrice : 0;
+    const unitPrice = Number(newCustomPrice || selectedDish?.price || fallbackPrice);
     return units * unitPrice;
-  }, [newUnits, newItemType, effectiveJuicePrice, newCustomPrice]);
+  }, [newUnits, newItemType, effectiveJuicePrice, newCustomPrice, selectedDish]);
 
   const handleCreateManualDebt = (e) => {
     e.preventDefault();
+    if (!selectedDish) {
+      window.alert(newItemType === 'juice' ? 'Please choose a Juice item from the menu.' : 'Please choose a Food dish from the menu.');
+      return;
+    }
     const units = Math.max(1, Number(newUnits) || 1);
-    const unitPrice = newItemType === 'juice' ? effectiveJuicePrice : (Number(newCustomPrice) || 200);
+    const unitPrice = Number(newCustomPrice || selectedDish.price || (newItemType === 'juice' ? effectiveJuicePrice : 0));
     const total = units * unitPrice;
 
     const newTicket = {
       id: `deb-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
       waiterName: newWaiter,
       itemType: newItemType,
-      dishId: newItemType === 'food' ? newDishId : 'juice-cup',
-      dishName: newItemType === 'juice' ? 'Juice Cups (የጁስ ኩባያዎች)' : (selectedDish?.name || 'Food'),
+      dishId: selectedDish.id,
+      dishName: selectedDish.englishName && selectedDish.englishName !== selectedDish.name
+        ? `${selectedDish.name} (${selectedDish.englishName})`
+        : selectedDish.name,
       unitPrice: unitPrice,
       totalUnits: units,
       remainingUnits: units,
@@ -186,6 +230,8 @@ export default function WaiterPendingLedgerModal({
     const updated = consolidateWaiterDebt(pendingDebts, newTicket);
     onUpdateDebts(updated);
     setShowAddForm(false);
+    setNewDishId('');
+    setNewCustomPrice(0);
     setNewNotes('');
     setNewUnits(1);
   };
@@ -542,7 +588,7 @@ export default function WaiterPendingLedgerModal({
                 <div className="flex items-center gap-1 bg-white p-1 rounded-xl border border-slate-200">
                   <button
                     type="button"
-                    onClick={() => setNewItemType('food')}
+                    onClick={() => handleItemTypeSwitch('food')}
                     className={`flex-1 py-1.5 rounded-lg font-black text-[11px] transition-colors ${
                       newItemType === 'food' ? 'bg-emerald-600 text-white' : 'text-slate-600 hover:text-slate-900'
                     }`}
@@ -551,7 +597,7 @@ export default function WaiterPendingLedgerModal({
                   </button>
                   <button
                     type="button"
-                    onClick={() => setNewItemType('juice')}
+                    onClick={() => handleItemTypeSwitch('juice')}
                     className={`flex-1 py-1.5 rounded-lg font-black text-[11px] transition-colors ${
                       newItemType === 'juice' ? 'bg-emerald-600 text-white' : 'text-slate-600 hover:text-slate-900'
                     }`}
@@ -561,31 +607,26 @@ export default function WaiterPendingLedgerModal({
                 </div>
               </div>
 
-              {/* Dish or Juice Selection */}
+              {/* Dish or Juice Selection directly from Live Menu */}
               <div>
                 <label className="text-slate-700 font-black block mb-1">
-                  {newItemType === 'food' ? 'የምግብ አይነት (Dish):' : 'ጁስ ኩባያ (Juice Cup):'}
+                  {newItemType === 'food' ? 'Select Food from Menu:' : 'Select Juice from Menu:'}
                 </label>
-                {newItemType === 'food' ? (
-                  <select
-                    value={newDishId}
-                    onChange={(e) => handleDishChange(e.target.value)}
-                    className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-slate-900 font-bold outline-none focus:border-emerald-500"
-                  >
-                    {foodMenu.map(d => (
-                      <option key={d.id} value={d.id}>
-                        {d.name} ({d.englishName || ''}) - {d.price} ETB
-                      </option>
-                    ))}
-                  </select>
-                ) : (
-                  <input
-                    type="text"
-                    disabled
-                    value={`መደበኛ ጁስ (${effectiveJuicePrice} ETB / cup)`}
-                    className="w-full bg-slate-100 border border-slate-200 rounded-xl px-3 py-2 text-slate-600 font-bold outline-none"
-                  />
-                )}
+                <select
+                  required
+                  value={newDishId}
+                  onChange={(e) => handleDishChange(e.target.value)}
+                  className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-slate-900 font-bold outline-none focus:border-emerald-500"
+                >
+                  <option value="">
+                    {newItemType === 'food' ? '-- Choose Food Dish from Menu --' : '-- Choose Juice from Menu --'}
+                  </option>
+                  {activeMenuOptions.map(d => (
+                    <option key={d.id} value={d.id}>
+                      {d.name}{d.englishName && d.englishName !== d.name ? ` (${d.englishName})` : ''} — {d.price} ETB
+                    </option>
+                  ))}
+                </select>
               </div>
 
               {/* Units & Total */}
@@ -602,7 +643,7 @@ export default function WaiterPendingLedgerModal({
                   <div className="flex-1 bg-white border border-slate-200 rounded-xl px-3 py-2 text-right">
                     <span className="text-[10px] text-slate-500 block font-bold">ጠቅላላ ሂሳብ፡</span>
                     <span className="text-xs font-black text-emerald-800">
-                      {((Number(newUnits) || 1) * (newItemType === 'juice' ? effectiveJuicePrice : newCustomPrice)).toLocaleString()} ETB
+                      {draftNewDebtTotal.toLocaleString()} ETB
                     </span>
                   </div>
                 </div>
@@ -616,8 +657,9 @@ export default function WaiterPendingLedgerModal({
                   <span className="font-black text-amber-900 block">
                     ⏳ Existing Debit Found for {newWaiter} ({newShift} Shift) — Adding Onto Existing Record
                   </span>
-                  <span className="text-[11px] font-bold text-amber-800">
-                    Previous: <strong>{selectedWaiterExistingSummary.totalExistingAmount.toLocaleString()} ETB</strong> •
+                  <span className="text-[11px] font-bold text-amber-800 block">
+                    Previous: <strong>{selectedWaiterExistingSummary.totalExistingAmount.toLocaleString()} ETB</strong>
+                    {' '}(🍱 {selectedWaiterExistingSummary.existingFoodUnits} food • 🥤 {selectedWaiterExistingSummary.existingJuiceUnits} juice) •
                     + New Added: <strong>+{draftNewDebtTotal.toLocaleString()} ETB</strong>
                   </span>
                 </div>
@@ -692,6 +734,9 @@ export default function WaiterPendingLedgerModal({
             filteredDebts.map(debt => {
               const isPending = debt.status === 'pending';
               const isFood = debt.itemType === 'food';
+              const counts = summarizeDebtItemCounts(debt);
+              const showFoodCount = isPending ? counts.foodUnits : counts.totalFoodUnits;
+              const showJuiceCount = isPending ? counts.juiceUnits : counts.totalJuiceUnits;
 
               return (
                 <div
@@ -706,9 +751,13 @@ export default function WaiterPendingLedgerModal({
                   {/* Left: Waiter & Item Details */}
                   <div className="flex items-start gap-3">
                     <div className={`w-10 h-10 rounded-xl flex items-center justify-center text-lg font-black shrink-0 ${
-                      isFood ? 'bg-emerald-100 text-emerald-800 border border-emerald-200' : 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                      debt.itemType === 'consolidated'
+                        ? 'bg-amber-100 text-amber-800 border border-amber-200'
+                        : isFood
+                          ? 'bg-emerald-100 text-emerald-800 border border-emerald-200'
+                          : 'bg-emerald-50 text-emerald-700 border border-emerald-200'
                     }`}>
-                      {isFood ? '🍱' : '🥤'}
+                      {debt.itemType === 'consolidated' ? '📑' : isFood ? '🍱' : '🥤'}
                     </div>
 
                     <div className="space-y-1">
@@ -729,13 +778,24 @@ export default function WaiterPendingLedgerModal({
                       </div>
 
                       <p className="text-xs text-slate-800 font-bold">
-                        {debt.dishName}
+                        {counts.itemsText || debt.dishName}
                       </p>
 
-                      <div className="flex flex-wrap items-center gap-3 text-[11px] text-slate-500">
-                        <span>ቀን፡ {toEthiopianDateString(debt.date)} ({debt.date})</span>
+                      <div className="flex flex-wrap items-center gap-2 text-[11px] text-slate-500">
+                        <span className="px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-800 font-black border border-emerald-200/80">
+                          🍱 {showFoodCount} Food
+                        </span>
+                        <span className="px-2 py-0.5 rounded-md bg-sky-50 text-sky-800 font-black border border-sky-200/80">
+                          🥤 {showJuiceCount} Juice
+                        </span>
                         <span>•</span>
-                        <span>ዋጋ፡ {debt.unitPrice} ETB / unit</span>
+                        <span>ቀን፡ {toEthiopianDateString(debt.date)} ({debt.date})</span>
+                        {Number(debt.unitPrice) > 1 && (
+                          <>
+                            <span>•</span>
+                            <span>ዋጋ፡ {debt.unitPrice} ETB / unit</span>
+                          </>
+                        )}
                         {debt.notes && (
                           <>
                             <span>•</span>
@@ -752,9 +812,7 @@ export default function WaiterPendingLedgerModal({
                     {/* Units & Remaining Amount */}
                     <div className="text-right">
                       <div className="text-xs font-black text-slate-900">
-                        {Number(debt.unitPrice) === 1
-                          ? `${debt.history?.length || 1} consolidated entries`
-                          : `${debt.remainingUnits} / ${debt.totalUnits} ${isFood ? 'ቦክስ' : 'ኩባያ'}`}
+                        🍱 {showFoodCount} • 🥤 {showJuiceCount}
                       </div>
                       <div className="text-sm font-black text-emerald-900">
                         {debt.remainingAmount.toLocaleString()} <span className="text-[10px] text-slate-500">ETB</span>

@@ -789,11 +789,86 @@ export function doWaitersMatch(a, b) {
 }
 
 /**
+ * Compute exact Food and Juice unit counts for a single pending debt entry
+ * (works for both single-item and consolidated multi-item history debts).
+ */
+export function summarizeDebtItemCounts(debt) {
+  if (!debt) {
+    return {
+      foodUnits: 0,
+      juiceUnits: 0,
+      totalFoodUnits: 0,
+      totalJuiceUnits: 0,
+      itemsList: [],
+      itemsText: ''
+    };
+  }
+  const hasHistory = Array.isArray(debt.history) && debt.history.length > 0;
+  let totalFoodUnits = 0;
+  let totalJuiceUnits = 0;
+  const aggMap = new Map();
+
+  if (hasHistory) {
+    debt.history.forEach(h => {
+      const units = Number(h.units || 0);
+      const isJuice = h.itemType === 'juice';
+      if (isJuice) totalJuiceUnits += units;
+      else totalFoodUnits += units;
+      const key = `${isJuice ? 'juice' : 'food'}::${h.dishName || (isJuice ? 'Juice' : 'Food')}`;
+      const cur = aggMap.get(key) || {
+        dishName: h.dishName || (isJuice ? 'Juice' : 'Food'),
+        itemType: isJuice ? 'juice' : 'food',
+        units: 0,
+        amount: 0
+      };
+      cur.units += units;
+      cur.amount += Number(h.amount || 0);
+      aggMap.set(key, cur);
+    });
+  } else {
+    const isJuice = debt.itemType === 'juice';
+    const units = Number(debt.totalUnits ?? debt.remainingUnits ?? 0);
+    if (isJuice) totalJuiceUnits = units;
+    else totalFoodUnits = units;
+    if (units > 0) {
+      aggMap.set(`${isJuice ? 'juice' : 'food'}::${debt.dishName || ''}`, {
+        dishName: debt.dishName || (isJuice ? 'Juice' : 'Food'),
+        itemType: isJuice ? 'juice' : 'food',
+        units,
+        amount: Number(debt.totalAmount ?? debt.remainingAmount ?? 0)
+      });
+    }
+  }
+
+  let foodUnits = totalFoodUnits;
+  let juiceUnits = totalJuiceUnits;
+  if (debt.status === 'completed' || Number(debt.remainingAmount ?? 0) <= 0) {
+    foodUnits = 0;
+    juiceUnits = 0;
+  } else if (!hasHistory && debt.itemType !== 'consolidated') {
+    foodUnits = debt.itemType === 'food' ? Number(debt.remainingUnits ?? debt.totalUnits ?? 0) : 0;
+    juiceUnits = debt.itemType === 'juice' ? Number(debt.remainingUnits ?? debt.totalUnits ?? 0) : 0;
+  }
+
+  const itemsList = Array.from(aggMap.values());
+  const itemsText = itemsList.map(i => `${i.units}× ${i.dishName}`).join(', ');
+  return { foodUnits, juiceUnits, totalFoodUnits, totalJuiceUnits, itemsList, itemsText };
+}
+
+/**
  * Summarize active pending debt(s) for a waiter (optionally scoped to a shift: 'Day' | 'Night').
  */
 export function getWaiterPendingSummary(pendingDebts = [], waiterName, shift = null) {
   if (!waiterName || !Array.isArray(pendingDebts)) {
-    return { matchingDebts: [], totalExistingAmount: 0, totalExistingUnits: 0, latestDate: '' };
+    return {
+      matchingDebts: [],
+      totalExistingAmount: 0,
+      totalExistingUnits: 0,
+      existingFoodUnits: 0,
+      existingJuiceUnits: 0,
+      itemBreakdown: [],
+      latestDate: ''
+    };
   }
   const matchingDebts = pendingDebts.filter(d => {
     if (!d || d.status !== 'pending') return false;
@@ -809,12 +884,35 @@ export function getWaiterPendingSummary(pendingDebts = [], waiterName, shift = n
     (sum, d) => sum + Number(d.remainingUnits ?? d.totalUnits ?? 0),
     0
   );
+  let existingFoodUnits = 0;
+  let existingJuiceUnits = 0;
+  const itemMap = new Map();
+  matchingDebts.forEach(d => {
+    const counts = summarizeDebtItemCounts(d);
+    existingFoodUnits += counts.foodUnits;
+    existingJuiceUnits += counts.juiceUnits;
+    counts.itemsList.forEach(it => {
+      const k = `${it.itemType}::${it.dishName}`;
+      const cur = itemMap.get(k) || { ...it, units: 0, amount: 0 };
+      cur.units += it.units;
+      cur.amount += it.amount;
+      itemMap.set(k, cur);
+    });
+  });
   const latestDate = matchingDebts
     .map(d => d.date || '')
     .filter(Boolean)
     .sort()
     .pop() || '';
-  return { matchingDebts, totalExistingAmount, totalExistingUnits, latestDate };
+  return {
+    matchingDebts,
+    totalExistingAmount,
+    totalExistingUnits,
+    existingFoodUnits,
+    existingJuiceUnits,
+    itemBreakdown: Array.from(itemMap.values()),
+    latestDate
+  };
 }
 
 /**
