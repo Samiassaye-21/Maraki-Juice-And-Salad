@@ -156,6 +156,10 @@ export default function IngredientInventoryManager({
       if (!ingredients.some(i => i.id === adjIngId)) {
         setAdjIngId(ingredients[0].id);
       }
+      if (!ingredients.some(i => i.id === newBomIngId)) {
+        setNewBomIngId(ingredients[0].id);
+        setNewBomUnit(ingredients[0].recipeUnit || ingredients[0].purchaseUnit);
+      }
     }
   }, [ingredients]);
 
@@ -1332,22 +1336,35 @@ export default function IngredientInventoryManager({
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="text-[11px] font-black text-slate-700 block mb-1">Ingredient *</label>
-                  <select
-                    value={purIngId}
-                    onChange={(e) => {
-                      const nextId = e.target.value;
-                      setPurIngId(nextId);
-                      const matched = ingredients.find(i => i.id === nextId);
-                      if (matched) setPurUnit(matched.purchaseUnit);
-                    }}
-                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-black"
-                  >
-                    {ingredients.map(i => (
-                      <option key={i.id} value={i.id}>
-                        {i.emoji} {i.englishName || i.name} ({i.purchaseUnit})
-                      </option>
-                    ))}
-                  </select>
+                  {ingredients.length === 0 ? (
+                    <div className="flex items-center justify-between gap-2 bg-amber-50 border border-amber-300 rounded-xl px-3 py-2 text-xs font-bold text-amber-950">
+                      <span>No ingredients loaded yet.</span>
+                      <button
+                        type="button"
+                        onClick={handleRestoreDefaults}
+                        className="px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-[11px] font-black"
+                      >
+                        Load Starters
+                      </button>
+                    </div>
+                  ) : (
+                    <select
+                      value={purIngId || ingredients[0]?.id || ''}
+                      onChange={(e) => {
+                        const nextId = e.target.value;
+                        setPurIngId(nextId);
+                        const matched = ingredients.find(i => i.id === nextId);
+                        if (matched) setPurUnit(matched.purchaseUnit);
+                      }}
+                      className="w-full bg-slate-50 dark:bg-slate-900 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-xs font-black"
+                    >
+                      {ingredients.map(i => (
+                        <option key={i.id} value={i.id} className="bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100">
+                          {i.emoji || '📦'} {i.englishName || i.name} ({i.purchaseUnit}) — Stock: {Number(i.currentStock ?? 0)}
+                        </option>
+                      ))}
+                    </select>
+                  )}
                 </div>
                 <div>
                   <label className="text-[11px] font-black text-slate-700 block mb-1">Quantity & Unit *</label>

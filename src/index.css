@@ -240,6 +240,16 @@
   border-color: #334155;
   caret-color: #34d399;
 }
+select option,
+option {
+  background-color: #ffffff;
+  color: #0f172a;
+}
+.dark select option,
+.dark option {
+  background-color: #0f172a !important;
+  color: #f8fafc !important;
+}
 .dark input:focus,
 .dark select:focus,
 .dark textarea:focus {
