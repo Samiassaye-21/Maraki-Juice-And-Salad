@@ -787,7 +787,26 @@ export function saveStockReceipts(list) {
 }
 
 const PENDING_DELETED_ING_MAP = new Map(); // id -> expiry timestamp (ms)
+const PENDING_RECIPE_MUTATION_MAP = new Map(); // productId -> { recipe, expiresAt }
 const DELETED_ING_IDS_STORAGE_KEY = 'maraki_deleted_ing_ids_v1';
+
+export function markRecipeMutated(recipe) {
+  if (!recipe?.productId) return;
+  PENDING_RECIPE_MUTATION_MAP.set(recipe.productId, {
+    recipe,
+    expiresAt: Date.now() + 25000
+  });
+}
+
+function getPendingMutatedRecipe(productId) {
+  const entry = PENDING_RECIPE_MUTATION_MAP.get(productId);
+  if (!entry) return null;
+  if (Date.now() > entry.expiresAt) {
+    PENDING_RECIPE_MUTATION_MAP.delete(productId);
+    return null;
+  }
+  return entry.recipe;
+}
 
 function loadDeletedIdsSet() {
   try {
@@ -912,13 +931,25 @@ export async function hydrateInventoryFromSupabase(remoteAppState = null) {
     };
   }
 
-  // Filter out any ingredient deleted locally within the last 30s to prevent concurrent sync races
+  // Filter out any ingredient deleted locally within the last 30s & preserve any recipe edited within the last 25s
   const filteredIngredients = (bundle.ingredients || []).filter(i => !isIngredientPendingDelete(i.id));
   const filteredIngIds = new Set(filteredIngredients.map(i => i.id));
-  const filteredRecipes = (bundle.recipes || []).map(r => ({
-    ...r,
-    ingredients: (r.ingredients || []).filter(line => !isIngredientPendingDelete(line.ingredientId) && (filteredIngIds.has(line.ingredientId) || !isIngredientPendingDelete(line.ingredientId)))
-  }));
+  const mergedRecipesById = new Map();
+  (bundle.recipes || []).forEach(r => {
+    mergedRecipesById.set(r.productId, {
+      ...r,
+      ingredients: (r.ingredients || []).filter(
+        line => !isIngredientPendingDelete(line.ingredientId) && (filteredIngIds.has(line.ingredientId) || !isIngredientPendingDelete(line.ingredientId))
+      )
+    });
+  });
+  for (const [pid] of PENDING_RECIPE_MUTATION_MAP.entries()) {
+    const pendingRec = getPendingMutatedRecipe(pid);
+    if (pendingRec) {
+      mergedRecipesById.set(pid, pendingRec);
+    }
+  }
+  const filteredRecipes = Array.from(mergedRecipesById.values());
 
   localStorage.setItem(INVENTORY_SEEDED_V2_KEY, 'true');
   localStorage.setItem(INGREDIENTS_STORAGE_KEY, JSON.stringify(filteredIngredients));

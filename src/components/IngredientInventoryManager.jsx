@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
 import {
   Boxes,
   Plus,
@@ -45,6 +45,7 @@ import {
   saveInventorySettings,
   hydrateInventoryFromSupabase,
   deleteIngredientPermanently,
+  markRecipeMutated,
   recordIngredientPurchase,
   recordIngredientAdjustment,
   computeIngredientInventorySummary,
@@ -67,6 +68,8 @@ export default function IngredientInventoryManager({
   }, [sectionView]);
   const [ingredients, setIngredients] = useState(() => loadIngredients());
   const [recipes, setRecipes] = useState(() => loadRecipes());
+  const recipesRef = useRef(recipes);
+  recipesRef.current = recipes;
   const [transactions, setTransactions] = useState(() => loadIngredientTxns());
   const [receipts, setReceipts] = useState(() => loadStockReceipts());
   const [settings, setSettings] = useState(() => loadInventorySettings());
@@ -503,14 +506,17 @@ export default function IngredientInventoryManager({
       ...nextRecipe,
       productName: activeMenuProduct?.englishName || activeMenuProduct?.name || nextRecipe.productName || nextRecipe.productId
     };
-    const exists = recipes.some(r => r.productId === cleanRecipe.productId);
+    markRecipeMutated(cleanRecipe);
+    const curList = recipesRef.current || [];
+    const exists = curList.some(r => r.productId === cleanRecipe.productId);
     const nextList = exists
-      ? recipes.map(r => (r.productId === cleanRecipe.productId ? cleanRecipe : r))
-      : [...recipes, cleanRecipe];
+      ? curList.map(r => (r.productId === cleanRecipe.productId ? cleanRecipe : r))
+      : [...curList, cleanRecipe];
+    recipesRef.current = nextList;
     setRecipes(saveRecipes(nextList, { syncRemote: false }));
     if (isSupabaseConfigured) {
       await dbService.saveProductRecipeRemote(cleanRecipe);
-      dbService.saveAppState('maraki_recipes_v1', nextList);
+      await dbService.saveAppStateImmediate('maraki_recipes_v1', nextList);
     }
     if (onStockChanged) onStockChanged();
   };
