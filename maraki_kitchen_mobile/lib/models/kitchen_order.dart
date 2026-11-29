@@ -38,11 +38,18 @@ class MenuItem {
     if (bundledImageIds.contains(id)) {
       return 'assets/menu-images/$id.jpg';
     }
+    if (imageUrl != null && imageUrl!.startsWith('/menu-images/')) {
+      final fname = imageUrl!.split('/').last;
+      final baseId = fname.split('.').first;
+      if (bundledImageIds.contains(baseId)) {
+        return 'assets/menu-images/$fname';
+      }
+    }
     return null;
   }
 
   String? get networkImageUrl {
-    if (imageUrl != null && imageUrl!.startsWith('http') && !imageUrl!.contains('images.unsplash.com')) {
+    if (imageUrl != null && imageUrl!.startsWith('http')) {
       return imageUrl;
     }
     return null;

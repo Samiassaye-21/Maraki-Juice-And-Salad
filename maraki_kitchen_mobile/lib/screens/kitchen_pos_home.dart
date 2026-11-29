@@ -1337,195 +1337,214 @@ class _KitchenPosHomeState extends State<KitchenPosHome> {
               ),
             )
           else
-            GridView.builder(
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: 2,
-                childAspectRatio: 0.72,
-                crossAxisSpacing: 10,
-                mainAxisSpacing: 10,
-              ),
-              itemCount: dishes.length,
-              itemBuilder: (_, idx) {
-                final dish = dishes[idx];
-                final qty = _cart[dish.id] ?? 0;
-                final effPrice = _getEffectivePrice(dish);
-                final primaryTitle = widget.language == 'en' ? dish.englishName : dish.name;
-                final secondaryTitle = widget.language == 'en' ? dish.name : dish.englishName;
-                final assetPath = dish.localAssetImage;
-                final netUrl = dish.networkImageUrl;
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final w = constraints.maxWidth;
+                final cols = w >= 1000 ? 4 : (w >= 660 ? 3 : 2);
+                return GridView.builder(
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: cols,
+                    mainAxisExtent: 238,
+                    crossAxisSpacing: 10,
+                    mainAxisSpacing: 10,
+                  ),
+                  itemCount: dishes.length,
+                  itemBuilder: (_, idx) {
+                    final dish = dishes[idx];
+                    final qty = _cart[dish.id] ?? 0;
+                    final effPrice = _getEffectivePrice(dish);
+                    final primaryTitle = widget.language == 'en' ? dish.englishName : dish.name;
+                    final secondaryTitle = widget.language == 'en' ? dish.name : dish.englishName;
+                    final assetPath = dish.localAssetImage;
+                    final netUrl = dish.networkImageUrl;
 
-                return InkWell(
-                  borderRadius: BorderRadius.circular(18),
-                  onTap: () {
-                    if (qty == 0) _updateQty(dish.id, 1);
-                  },
-                  child: Container(
-                    decoration: BoxDecoration(
-                      color: cardBg,
+                    return InkWell(
                       borderRadius: BorderRadius.circular(18),
-                      border: Border.all(
-                        color: qty > 0 ? const Color(0xFF059669) : border,
-                        width: qty > 0 ? 2 : 1,
-                      ),
-                    ),
-                    clipBehavior: Clip.antiAlias,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        // Full-Width Dish Image Header (matching Web Card h-36)
-                        SizedBox(
-                          height: 112,
-                          width: double.infinity,
-                          child: Stack(
-                            fit: StackFit.expand,
-                            children: [
-                              Container(
-                                color: const Color(0xFF059669).withValues(alpha: 0.1),
-                                alignment: Alignment.center,
-                                child: Text(dish.emoji, style: const TextStyle(fontSize: 36)),
-                              ),
-                              if (assetPath != null)
-                                Image.asset(
-                                  assetPath,
-                                  fit: BoxFit.cover,
-                                  errorBuilder: (_, _, _) => const SizedBox.shrink(),
-                                )
-                              else if (netUrl != null)
-                                Image.network(
-                                  netUrl,
-                                  fit: BoxFit.cover,
-                                  errorBuilder: (_, _, _) => const SizedBox.shrink(),
-                                ),
-                              // Packaging Badge (Top-Left)
-                              Positioned(
-                                top: 8,
-                                left: 8,
-                                child: Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-                                  decoration: BoxDecoration(
-                                    color: const Color(0xFF0F172A).withValues(alpha: 0.78),
-                                    borderRadius: BorderRadius.circular(8),
-                                    border: Border.all(color: Colors.white24),
-                                  ),
-                                  child: Text(
-                                    dish.isJuice
-                                        ? '🥤 Cup'
-                                        : (_orderType == 'Home' ? '🏠 ${tr('dineInHome')}' : '📦 ${tr('takeawayBox')}'),
-                                    style: const TextStyle(fontSize: 9, fontWeight: FontWeight.w800, color: Colors.white),
-                                  ),
-                                ),
-                              ),
-                              // Active Quantity Pill (Top-Right)
-                              if (qty > 0)
-                                Positioned(
-                                  top: 8,
-                                  right: 8,
-                                  child: Container(
-                                    width: 26,
-                                    height: 26,
-                                    alignment: Alignment.center,
-                                    decoration: BoxDecoration(
-                                      color: const Color(0xFF059669),
-                                      shape: BoxShape.circle,
-                                      border: Border.all(color: Colors.white, width: 2),
-                                    ),
-                                    child: Text(
-                                      '$qty',
-                                      style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w900),
-                                    ),
-                                  ),
-                                ),
-                            ],
+                      onTap: () {
+                        if (qty == 0) _updateQty(dish.id, 1);
+                      },
+                      child: Container(
+                        decoration: BoxDecoration(
+                          color: cardBg,
+                          borderRadius: BorderRadius.circular(18),
+                          border: Border.all(
+                            color: qty > 0 ? const Color(0xFF059669) : border,
+                            width: qty > 0 ? 2 : 1,
                           ),
                         ),
-
-                        // Card Body
-                        Expanded(
-                          child: Padding(
-                            padding: const EdgeInsets.all(10),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [
-                                Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      primaryTitle,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13, color: textPrimary),
-                                    ),
-                                    if (secondaryTitle != primaryTitle)
-                                      Text(
-                                        secondaryTitle,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: Color(0xFF059669)),
+                        clipBehavior: Clip.antiAlias,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            // Full-Width Dish Image Header (128px fixed height, BoxFit.cover)
+                            SizedBox(
+                              height: 128,
+                              width: double.infinity,
+                              child: Stack(
+                                fit: StackFit.expand,
+                                children: [
+                                  Container(
+                                    decoration: BoxDecoration(
+                                      gradient: LinearGradient(
+                                        begin: Alignment.topLeft,
+                                        end: Alignment.bottomRight,
+                                        colors: [
+                                          const Color(0xFF059669).withValues(alpha: 0.14),
+                                          const Color(0xFF0D9488).withValues(alpha: 0.08),
+                                        ],
                                       ),
-                                  ],
-                                ),
+                                    ),
+                                    alignment: Alignment.center,
+                                    child: Text(dish.emoji, style: const TextStyle(fontSize: 40)),
+                                  ),
+                                  if (assetPath != null)
+                                    Image.asset(
+                                      assetPath,
+                                      fit: BoxFit.cover,
+                                      width: double.infinity,
+                                      height: double.infinity,
+                                      errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                                    )
+                                  else if (netUrl != null)
+                                    Image.network(
+                                      netUrl,
+                                      fit: BoxFit.cover,
+                                      width: double.infinity,
+                                      height: double.infinity,
+                                      errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                                    ),
+                                  // Packaging Badge (Top-Left)
+                                  Positioned(
+                                    top: 8,
+                                    left: 8,
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                                      decoration: BoxDecoration(
+                                        color: const Color(0xFF0F172A).withValues(alpha: 0.78),
+                                        borderRadius: BorderRadius.circular(8),
+                                        border: Border.all(color: Colors.white24),
+                                      ),
+                                      child: Text(
+                                        dish.isJuice
+                                            ? '🥤 Cup'
+                                            : (_orderType == 'Home' ? '🏠 ${tr('dineInHome')}' : '📦 ${tr('takeawayBox')}'),
+                                        style: const TextStyle(fontSize: 9, fontWeight: FontWeight.w800, color: Colors.white),
+                                      ),
+                                    ),
+                                  ),
+                                  // Active Quantity Pill (Top-Right)
+                                  if (qty > 0)
+                                    Positioned(
+                                      top: 8,
+                                      right: 8,
+                                      child: Container(
+                                        width: 26,
+                                        height: 26,
+                                        alignment: Alignment.center,
+                                        decoration: BoxDecoration(
+                                          color: const Color(0xFF059669),
+                                          shape: BoxShape.circle,
+                                          border: Border.all(color: Colors.white, width: 2),
+                                        ),
+                                        child: Text(
+                                          '$qty',
+                                          style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w900),
+                                        ),
+                                      ),
+                                    ),
+                                ],
+                              ),
+                            ),
 
-                                Row(
+                            // Compact Card Body (110px)
+                            Expanded(
+                              child: Padding(
+                                padding: const EdgeInsets.fromLTRB(10, 8, 10, 10),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
                                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                   children: [
-                                    Text(
-                                      '${effPrice.toStringAsFixed(0)} ETB',
-                                      style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13, color: textPrimary),
+                                    Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          primaryTitle,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13, color: textPrimary),
+                                        ),
+                                        if (secondaryTitle != primaryTitle)
+                                          Text(
+                                            secondaryTitle,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: Color(0xFF059669)),
+                                          ),
+                                      ],
                                     ),
-                                    if (qty > 0)
-                                      Row(
-                                        children: [
-                                          GestureDetector(
-                                            onTap: () => _updateQty(dish.id, -1),
-                                            child: Container(
-                                              width: 24,
-                                              height: 24,
-                                              decoration: BoxDecoration(color: surface, borderRadius: BorderRadius.circular(7)),
-                                              child: Icon(Icons.remove, size: 13, color: textPrimary),
-                                            ),
-                                          ),
-                                          Padding(
-                                            padding: const EdgeInsets.symmetric(horizontal: 5),
-                                            child: Text('$qty', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 12, color: Color(0xFF059669))),
-                                          ),
+
+                                    Row(
+                                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                      children: [
+                                        Text(
+                                          '${effPrice.toStringAsFixed(0)} ETB',
+                                          style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13, color: textPrimary),
+                                        ),
+                                        if (qty > 0)
+                                          Row(
+                                            children: [
+                                              GestureDetector(
+                                                onTap: () => _updateQty(dish.id, -1),
+                                                child: Container(
+                                                  width: 24,
+                                                  height: 24,
+                                                  decoration: BoxDecoration(color: surface, borderRadius: BorderRadius.circular(7)),
+                                                  child: Icon(Icons.remove, size: 13, color: textPrimary),
+                                                ),
+                                              ),
+                                              Padding(
+                                                padding: const EdgeInsets.symmetric(horizontal: 5),
+                                                child: Text('$qty', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 12, color: Color(0xFF059669))),
+                                              ),
+                                              GestureDetector(
+                                                onTap: () => _updateQty(dish.id, 1),
+                                                child: Container(
+                                                  width: 24,
+                                                  height: 24,
+                                                  decoration: BoxDecoration(color: const Color(0xFF059669), borderRadius: BorderRadius.circular(7)),
+                                                  child: const Icon(Icons.add, size: 13, color: Colors.white),
+                                                ),
+                                              ),
+                                            ],
+                                          )
+                                        else
                                           GestureDetector(
                                             onTap: () => _updateQty(dish.id, 1),
                                             child: Container(
-                                              width: 24,
-                                              height: 24,
-                                              decoration: BoxDecoration(color: const Color(0xFF059669), borderRadius: BorderRadius.circular(7)),
-                                              child: const Icon(Icons.add, size: 13, color: Colors.white),
+                                              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+                                              decoration: BoxDecoration(
+                                                color: const Color(0xFF059669).withValues(alpha: 0.12),
+                                                borderRadius: BorderRadius.circular(9),
+                                              ),
+                                              child: Text(
+                                                '+ ${tr('add')}',
+                                                style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w900, color: Color(0xFF059669)),
+                                              ),
                                             ),
                                           ),
-                                        ],
-                                      )
-                                    else
-                                      GestureDetector(
-                                        onTap: () => _updateQty(dish.id, 1),
-                                        child: Container(
-                                          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
-                                          decoration: BoxDecoration(
-                                            color: const Color(0xFF059669).withValues(alpha: 0.12),
-                                            borderRadius: BorderRadius.circular(9),
-                                          ),
-                                          child: Text(
-                                            '+ ${tr('add')}',
-                                            style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w900, color: Color(0xFF059669)),
-                                          ),
-                                        ),
-                                      ),
+                                      ],
+                                    ),
                                   ],
                                 ),
-                              ],
+                              ),
                             ),
-                          ),
+                          ],
                         ),
-                      ],
-                    ),
-                  ),
+                      ),
+                    );
+                  },
                 );
               },
             ),
