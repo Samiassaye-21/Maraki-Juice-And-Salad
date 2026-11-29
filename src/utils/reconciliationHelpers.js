@@ -111,17 +111,45 @@ function resolveCanonicalDishKey(item, dishesList = []) {
 }
 
 /**
- * Aggregate Chef Sent Orders for a specific date & shift ('Day' | 'Night' | 'all').
+ * Helper: determine whether an order was cancelled or refunded.
  */
-export function aggregateChefOrders(orders = [], dateStr, shift = 'all', dishesList = []) {
+function isCancelledOrder(order) {
+  if (!order) return false;
+  if (order.isCancelled || order.isRefunded) return true;
+  const st = String(order.status || '').toLowerCase();
+  return st.includes('cancel') || st.includes('refund') || st.includes('ተሰርዟል') || st.includes('ተመልሷል');
+}
+
+/**
+ * Aggregate Chef Sent Orders for a specific date & shift ('Day' | 'Night' | 'all').
+ * Strictly separates Juice items ('cup') from Food items ('standard_box' | 'chofan_box'),
+ * and separates Food Takeaway (uses boxes) from Food Home/Dine-in (served on plates, 0 boxes).
+ */
+export function aggregateChefOrders(orders = [], dateStr, shift = 'all', dishesList = [], fullMenuItems = []) {
   const matchedOrders = orders.filter(o => {
+    if (isCancelledOrder(o)) return false;
     if (dateStr && !doesOrderMatchDate(o, dateStr)) return false;
     if (shift !== 'all' && getOrderShift(o) !== shift) return false;
     return true;
   });
 
+  const menuLookup = {};
+  (dishesList || []).forEach(d => { if (d?.id) menuLookup[d.id] = d; });
+  try {
+    const fallbackMenu = Array.isArray(fullMenuItems) && fullMenuItems.length > 0
+      ? fullMenuItems
+      : JSON.parse(localStorage.getItem('maraki_chef_food_menu_v2') || '[]');
+    fallbackMenu.forEach(m => { if (m?.id) menuLookup[m.id] = m; });
+  } catch (e) {}
+  const boxOverrides = getDishBoxTypeMap();
+
   let takeawayBoxes = 0;
   let homeDishes = 0;
+  let homeFoodRevenue = 0;
+  let takeawayFoodRevenue = 0;
+  let chefJuiceCups = 0;
+  let beuJuiceCups = 0;
+  let chefJuiceRevenue = 0;
   let beuOrdersCount = 0;
   let beuBoxes = 0;
   let beuFoodRevenue = 0;
@@ -130,6 +158,7 @@ export function aggregateChefOrders(orders = [], dateStr, shift = 'all', dishesL
   let inStoreRevenue = 0;
   let totalRevenue = 0;
   const dishCounts = {};
+  const juiceCounts = {};
 
   matchedOrders.forEach(order => {
     const isHome = order.orderType === 'Home' || order.channel === 'In-Store Home';
@@ -145,16 +174,42 @@ export function aggregateChefOrders(orders = [], dateStr, shift = 'all', dishesL
     totalRevenue = roundPricePrecision(totalRevenue + Number(order.totalAmount || 0));
 
     const items = Array.isArray(order.items) ? order.items : [];
-    let orderFoodQty = 0;
+    let orderFoodBoxQty = 0;
+    let orderFoodHomeQty = 0;
 
     items.forEach(item => {
       const qty = Number(item.qty || 0);
       if (qty <= 0) return;
-      orderFoodQty += qty;
 
+      const boxType = getDishBoxType(item, menuLookup, boxOverrides);
+      const lineRev = roundPricePrecision(qty * Number(item.price || 0));
+
+      if (boxType === 'cup') {
+        // Juices always use cups (both Takeaway and Home), NEVER food boxes
+        chefJuiceCups += qty;
+        if (bm.isBeu) beuJuiceCups += qty;
+        chefJuiceRevenue = roundPricePrecision(chefJuiceRevenue + lineRev);
+        const jKey = item.id || item.englishName || item.name || 'juice';
+        const refJuice = item.id ? menuLookup[item.id] : null;
+        if (!juiceCounts[jKey]) {
+          juiceCounts[jKey] = {
+            id: jKey,
+            name: refJuice?.name || item.name || jKey,
+            englishName: refJuice?.englishName || item.englishName || '',
+            price: Number(item.price || refJuice?.price || 0),
+            qty: 0,
+            revenue: 0
+          };
+        }
+        juiceCounts[jKey].qty += qty;
+        juiceCounts[jKey].revenue = roundPricePrecision(juiceCounts[jKey].revenue + lineRev);
+        return;
+      }
+
+      // Food items: Takeaway/BEU uses boxes; Home uses plates (0 boxes)
       const key = resolveCanonicalDishKey(item, dishesList);
       if (!dishCounts[key]) {
-        const refDish = dishesList.find(d => d.id === key);
+        const refDish = dishesList.find(d => d.id === key) || (item.id ? menuLookup[item.id] : null);
         dishCounts[key] = {
           id: key,
           name: refDish?.name || item.name || key,
@@ -164,25 +219,34 @@ export function aggregateChefOrders(orders = [], dateStr, shift = 'all', dishesL
           takeawayQty: 0,
           homeQty: 0,
           beuQty: 0,
-          revenue: 0
+          revenue: 0,
+          homeRevenue: 0,
+          takeawayRevenue: 0
         };
       }
       dishCounts[key].qty += qty;
+      dishCounts[key].revenue = roundPricePrecision(dishCounts[key].revenue + lineRev);
+
       if (isHome) {
+        orderFoodHomeQty += qty;
         dishCounts[key].homeQty += qty;
+        dishCounts[key].homeRevenue = roundPricePrecision(dishCounts[key].homeRevenue + lineRev);
+        homeFoodRevenue = roundPricePrecision(homeFoodRevenue + lineRev);
       } else {
+        orderFoodBoxQty += qty;
         dishCounts[key].takeawayQty += qty;
+        dishCounts[key].takeawayRevenue = roundPricePrecision(dishCounts[key].takeawayRevenue + lineRev);
+        takeawayFoodRevenue = roundPricePrecision(takeawayFoodRevenue + lineRev);
         if (bm.isBeu) dishCounts[key].beuQty += qty;
       }
-      dishCounts[key].revenue = roundPricePrecision(dishCounts[key].revenue + qty * Number(item.price || 0));
     });
 
     if (isHome) {
-      homeDishes += orderFoodQty;
+      homeDishes += orderFoodHomeQty;
     } else {
-      const boxes = order.boxesCount !== undefined ? Number(order.boxesCount || 0) : orderFoodQty;
-      takeawayBoxes += boxes;
-      if (bm.isBeu) beuBoxes += boxes;
+      const legacyBoxes = items.length === 0 ? Number(order.boxesCount || 0) : orderFoodBoxQty;
+      takeawayBoxes += legacyBoxes;
+      if (bm.isBeu) beuBoxes += legacyBoxes;
     }
   });
 
@@ -191,7 +255,13 @@ export function aggregateChefOrders(orders = [], dateStr, shift = 'all', dishesL
     totalOrders: matchedOrders.length,
     takeawayBoxes,
     homeDishes,
+    homeFoodRevenue,
+    takeawayFoodRevenue,
     totalFoodItems: takeawayBoxes + homeDishes,
+    chefJuiceCups,
+    beuJuiceCups,
+    chefJuiceRevenue,
+    juiceCounts,
     beuOrdersCount,
     beuBoxes,
     beuFoodRevenue,
@@ -204,13 +274,13 @@ export function aggregateChefOrders(orders = [], dateStr, shift = 'all', dishesL
 }
 
 /**
- * Compare Chef Sent Orders against Income Sheet foodAssignments.
- * Detects both total box/food discrepancy and dish-by-dish discrepancy.
+ * Compare Chef Sent Takeaway Food Boxes against Income Sheet foodAssignments.
+ * Home (Plate) dishes and Juice cups are excluded from Food Box Reconciliation so they never create false box mismatches.
  */
 export function compareChefVsIncomeSheet(chefSummary, foodAssignments = {}, dishesList = []) {
   const assignedTotal = Object.values(foodAssignments).reduce((sum, q) => sum + Number(q || 0), 0);
 
-  if (!chefSummary || chefSummary.totalOrders === 0) {
+  if (!chefSummary || (chefSummary.takeawayBoxes === 0 && chefSummary.homeDishes === 0 && assignedTotal === 0)) {
     return {
       hasChefOrders: false,
       isMatch: true,
@@ -218,6 +288,7 @@ export function compareChefVsIncomeSheet(chefSummary, foodAssignments = {}, dish
       chefTotalFood: 0,
       chefTakeawayBoxes: 0,
       chefHomeDishes: 0,
+      chefHomeFoodRevenue: 0,
       incomeSheetTotal: assignedTotal,
       discrepancyCount: 0,
       discrepancyETB: 0,
@@ -225,9 +296,11 @@ export function compareChefVsIncomeSheet(chefSummary, foodAssignments = {}, dish
     };
   }
 
-  // Build union of all dish keys present in either Chef Sent or Income Sheet
+  // Only compare Food dishes (Takeaway boxes)
   const allKeys = new Set([
-    ...Object.keys(chefSummary.dishCounts || {}),
+    ...Object.entries(chefSummary.dishCounts || {})
+      .filter(([, entry]) => entry.takeawayQty > 0)
+      .map(([k]) => k),
     ...Object.keys(foodAssignments).filter(k => Number(foodAssignments[k] || 0) > 0)
   ]);
 
@@ -237,26 +310,20 @@ export function compareChefVsIncomeSheet(chefSummary, foodAssignments = {}, dish
   allKeys.forEach(key => {
     const chefEntry = chefSummary.dishCounts[key];
     const refDish = dishesList.find(d => d.id === key);
-    const chefQty = chefEntry ? chefEntry.qty : 0;
     const chefTakeawayQty = chefEntry ? chefEntry.takeawayQty : 0;
     const chefHomeQty = chefEntry ? chefEntry.homeQty : 0;
     const incomeQty = Number(foodAssignments[key] || 0);
     const unitPrice = chefEntry?.price || refDish?.price || 0;
 
-    // Compare against total food cooked by chef (or takeaway if dine-in wasn't boxed).
-    // If incomeQty matches neither total qty nor takeaway qty, flag it!
-    const matchesTotal = incomeQty === chefQty;
-    const matchesTakeawayOnly = chefHomeQty > 0 && incomeQty === chefTakeawayQty;
-    const diff = incomeQty - chefQty;
-
-    if (!matchesTotal && !matchesTakeawayOnly) {
-      discrepancyETB += (incomeQty - chefQty) * unitPrice;
+    if (incomeQty !== chefTakeawayQty) {
+      const diff = incomeQty - chefTakeawayQty;
+      discrepancyETB += diff * unitPrice;
       dishDiffs.push({
         id: key,
         name: chefEntry?.name || refDish?.name || key,
         englishName: chefEntry?.englishName || refDish?.englishName || '',
         unitPrice,
-        chefQty,
+        chefQty: chefTakeawayQty,
         chefTakeawayQty,
         chefHomeQty,
         incomeQty,
@@ -266,26 +333,19 @@ export function compareChefVsIncomeSheet(chefSummary, foodAssignments = {}, dish
     }
   });
 
-  // Check overall count against total food or takeaway boxes
-  // Dish type swaps do NOT trigger an alarm as long as total count matches!
-  const matchesGrandTotal = assignedTotal === chefSummary.totalFoodItems;
-  const matchesTakeawayBoxes = assignedTotal === chefSummary.takeawayBoxes;
-  const totalMismatch = !matchesGrandTotal && !matchesTakeawayBoxes;
-  const hasMismatch = totalMismatch;
-  const hasDishTypeVariance = !totalMismatch && dishDiffs.length > 0;
-
-  const discrepancyCount = matchesTakeawayBoxes || matchesGrandTotal
-    ? 0
-    : assignedTotal - chefSummary.totalFoodItems;
+  const hasMismatch = assignedTotal !== chefSummary.takeawayBoxes;
+  const hasDishTypeVariance = !hasMismatch && dishDiffs.length > 0;
+  const discrepancyCount = assignedTotal - chefSummary.takeawayBoxes;
 
   return {
-    hasChefOrders: true,
+    hasChefOrders: chefSummary.takeawayBoxes > 0 || chefSummary.homeDishes > 0,
     isMatch: !hasMismatch,
     hasMismatch,
     hasDishTypeVariance,
     chefTotalFood: chefSummary.totalFoodItems,
     chefTakeawayBoxes: chefSummary.takeawayBoxes,
     chefHomeDishes: chefSummary.homeDishes,
+    chefHomeFoodRevenue: chefSummary.homeFoodRevenue || 0,
     incomeSheetTotal: assignedTotal,
     discrepancyCount,
     discrepancyETB,
@@ -465,6 +525,7 @@ export function computePackagingAudit({
   let liveUnsavedCupsChef = 0;
 
   (orders || []).forEach(o => {
+    if (isCancelledOrder(o)) return;
     const isHome = o.orderType === 'Home' || o.channel === 'In-Store Home';
     const orderShiftKey = `${getOrderIsoDate(o)}|${getOrderShift(o).toLowerCase()}`;
     const hasSettledShift = settledShiftKeys.has(orderShiftKey);

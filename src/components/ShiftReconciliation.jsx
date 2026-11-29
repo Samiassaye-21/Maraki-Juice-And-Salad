@@ -40,6 +40,7 @@ import ShiftSlipModal from './ShiftSlipModal';
 import {
   aggregateChefOrders,
   compareChefVsIncomeSheet,
+  getDishBoxType,
   toLocalIsoDate,
   getShiftDefaultWaiters,
   saveShiftDefaultWaiters,
@@ -353,6 +354,15 @@ function loadActiveShiftSelector() {
   const [hasManualFoodOverride, setHasManualFoodOverride] = useState(() =>
     Boolean(initialDraft?.hasManualFoodOverride)
   );
+  const [includeHomePlateFood, setIncludeHomePlateFood] = useState(() => {
+    if (currentSavedSettlement && currentSavedSettlement.includeHomePlateFood !== undefined) {
+      return Boolean(currentSavedSettlement.includeHomePlateFood);
+    }
+    if (initialDraft && initialDraft.includeHomePlateFood !== undefined) {
+      return Boolean(initialDraft.includeHomePlateFood);
+    }
+    return true;
+  });
   const [showAddFromMenu, setShowAddFromMenu] = useState(false);
   const [menuAddSearch, setMenuAddSearch] = useState('');
   const [editingChefOrder, setEditingChefOrder] = useState(null);
@@ -433,16 +443,35 @@ function loadActiveShiftSelector() {
     return Array.from(map.values());
   }, [foodMenu]);
 
+  const fullEditableMenuDishes = useMemo(() => {
+    const map = new Map();
+    DEFAULT_RECONCILIATION_DISHES.forEach(d => map.set(d.id, d));
+    let resolvedMenu = Array.isArray(foodMenu) && foodMenu.length > 0 ? foodMenu : [];
+    if (resolvedMenu.length === 0) {
+      try {
+        const saved = localStorage.getItem('maraki_chef_food_menu_v2');
+        if (saved) resolvedMenu = JSON.parse(saved);
+      } catch (e) {}
+    }
+    if (Array.isArray(resolvedMenu)) {
+      resolvedMenu.forEach(item => {
+        map.set(item.id, item);
+      });
+    }
+    return Array.from(map.values());
+  }, [foodMenu]);
+
   // Chef Orders Cross-Check Engine for selected Date + Shift
+  // Separates Juice Cups (Takeaway + Home), Takeaway Food Boxes, and Home Plate Food
   const chefSummary = useMemo(() => {
-    return aggregateChefOrders(resolvedOrders, selectedDate, selectedShift, dishesList);
-  }, [resolvedOrders, selectedDate, selectedShift, dishesList]);
+    return aggregateChefOrders(resolvedOrders, selectedDate, selectedShift, dishesList, fullEditableMenuDishes);
+  }, [resolvedOrders, selectedDate, selectedShift, dishesList, fullEditableMenuDishes]);
 
   const chefComparison = useMemo(() => {
     return compareChefVsIncomeSheet(chefSummary, foodAssignments, dishesList);
   }, [chefSummary, foodAssignments, dishesList]);
 
-  const handleLoadFromChefOrders = (mode = 'all') => {
+  const handleLoadFromChefOrders = () => {
     setHasManualFoodOverride(false);
     if (!chefSummary || chefSummary.totalOrders === 0) {
       setFoodAssignments({});
@@ -450,7 +479,7 @@ function loadActiveShiftSelector() {
     }
     const next = {};
     Object.entries(chefSummary.dishCounts).forEach(([key, info]) => {
-      const qty = mode === 'takeaway' ? info.takeawayQty : info.qty;
+      const qty = Number(info.takeawayQty || 0);
       if (qty > 0) next[key] = qty;
     });
     setFoodAssignments(next);
@@ -481,30 +510,12 @@ function loadActiveShiftSelector() {
           category: dish?.category || 'Other',
           price: Number(dish?.price ?? chefEntry?.price ?? 0),
           qty: Number(qty || 0),
-          fromChef: Boolean(chefEntry && chefEntry.qty > 0),
-          chefQty: chefEntry?.qty || 0
+          fromChef: Boolean(chefEntry && chefEntry.takeawayQty > 0),
+          chefQty: chefEntry?.takeawayQty || 0
         };
       })
       .sort((a, b) => Number(b.fromChef) - Number(a.fromChef) || b.qty - a.qty);
   }, [foodAssignments, dishesList, chefSummary]);
-
-  const fullEditableMenuDishes = useMemo(() => {
-    const map = new Map();
-    DEFAULT_RECONCILIATION_DISHES.forEach(d => map.set(d.id, d));
-    let resolvedMenu = Array.isArray(foodMenu) && foodMenu.length > 0 ? foodMenu : [];
-    if (resolvedMenu.length === 0) {
-      try {
-        const saved = localStorage.getItem('maraki_chef_food_menu_v2');
-        if (saved) resolvedMenu = JSON.parse(saved);
-      } catch (e) {}
-    }
-    if (Array.isArray(resolvedMenu)) {
-      resolvedMenu.forEach(item => {
-        map.set(item.id, item);
-      });
-    }
-    return Array.from(map.values());
-  }, [foodMenu]);
 
   const availableEditWaiters = useMemo(() => {
     const set = new Set(DEFAULT_WAITERS_LIST);
@@ -615,7 +626,20 @@ function loadActiveShiftSelector() {
       const totalAmount = roundPricePrecision(
         recomputedItems.reduce((s, i) => s + Number(i.price || 0) * Number(i.qty || 0), 0)
       );
-      const boxesCount = isHome ? 0 : recomputedItems.reduce((s, i) => s + Number(i.qty || 0), 0);
+      const menuLookup = {};
+      fullEditableMenuDishes.forEach(d => {
+        if (d.id) menuLookup[d.id] = d;
+        if (d.name) menuLookup[d.name.trim()] = d;
+        if (d.englishName) menuLookup[d.englishName.trim().toLowerCase()] = d;
+      });
+      const cupsCount = recomputedItems.reduce((s, i) => {
+        return getDishBoxType(i, menuLookup) === 'cup' ? s + Number(i.qty || 0) : s;
+      }, 0);
+      const boxesCount = isHome
+        ? 0
+        : recomputedItems.reduce((s, i) => {
+            return getDishBoxType(i, menuLookup) !== 'cup' ? s + Number(i.qty || 0) : s;
+          }, 0);
       const beuDeductionAmount = isBeu && hasBeuFood ? Math.max(0, roundPricePrecision(normalSubtotal - totalAmount)) : 0;
 
       const updatedOrder = {
@@ -630,6 +654,8 @@ function loadActiveShiftSelector() {
         items: recomputedItems,
         boxesCount,
         boxesUsed: boxesCount,
+        cupsCount,
+        cupsUsed: cupsCount,
         totalAmount,
         isBeuOrder: isBeu,
         beuDeductionPct: isBeu && hasBeuFood ? 15 : 0,
@@ -702,13 +728,35 @@ function loadActiveShiftSelector() {
     return Object.values(foodAssignments).reduce((sum, q) => sum + Number(q || 0), 0);
   }, [foodAssignments]);
 
-  const totalFoodRevenue = useMemo(() => {
+  const assignedFoodRevenue = useMemo(() => {
     return Object.entries(foodAssignments).reduce((sum, [dishId, qty]) => {
       const dish = dishesList.find(d => d.id === dishId);
       const price = dish ? dish.price : 0;
       return sum + (price * Number(qty || 0));
     }, 0);
   }, [foodAssignments, dishesList]);
+
+  const homePlateDishesList = useMemo(() => {
+    return Object.entries(chefSummary?.dishCounts || {})
+      .filter(([, info]) => Number(info.homeQty || 0) > 0)
+      .map(([id, info]) => ({
+        id,
+        name: info.name,
+        englishName: info.englishName,
+        qty: info.homeQty,
+        revenue: info.homeRevenue || 0
+      }));
+  }, [chefSummary]);
+
+  const chefHomeFoodRevenue = useMemo(() => {
+    if (isShiftClosed && currentSavedSettlement && currentSavedSettlement.homePlateRevenue !== undefined) {
+      return Number(currentSavedSettlement.homePlateRevenue || 0);
+    }
+    return Number(chefSummary?.homeFoodRevenue || 0);
+  }, [isShiftClosed, currentSavedSettlement, chefSummary]);
+
+  const includedHomeFoodRevenue = includeHomePlateFood ? chefHomeFoodRevenue : 0;
+  const totalFoodRevenue = assignedFoodRevenue + includedHomeFoodRevenue;
 
   // Anti-Skimming Status: Balanced, Under-assigned, Over-assigned
   const boxDifference = totalAssignedBoxes - targetFoodSold;
@@ -1023,6 +1071,7 @@ function loadActiveShiftSelector() {
       setBoxesGiven(existing.boxesGiven !== undefined ? existing.boxesGiven : '');
       setBoxesLeft(existing.boxesLeft !== undefined ? existing.boxesLeft : '');
       setFoodAssignments(existing.foodAssignments ? { ...existing.foodAssignments } : {});
+      setIncludeHomePlateFood(existing.includeHomePlateFood !== undefined ? Boolean(existing.includeHomePlateFood) : true);
       setPendingJuiceCupsInput(existing.pendingJuiceCups ? existing.pendingJuiceCups : '');
       setPendingFoodItems(existing.pendingFoodItems ? [...existing.pendingFoodItems] : []);
       if (existing.pendingWaiterName) setPendingWaiterName(existing.pendingWaiterName);
@@ -1043,6 +1092,7 @@ function loadActiveShiftSelector() {
         setBoxesLeft(draft.boxesLeft !== undefined ? draft.boxesLeft : '');
         setFoodAssignments(draft.foodAssignments ? { ...draft.foodAssignments } : {});
         setHasManualFoodOverride(Boolean(draft.hasManualFoodOverride));
+        setIncludeHomePlateFood(draft.includeHomePlateFood !== undefined ? Boolean(draft.includeHomePlateFood) : true);
         setPendingJuiceCupsInput(draft.pendingJuiceCupsInput !== undefined ? draft.pendingJuiceCupsInput : '');
         setPendingFoodItems(Array.isArray(draft.pendingFoodItems) ? [...draft.pendingFoodItems] : []);
         setPendingWaiterName(
@@ -1063,6 +1113,7 @@ function loadActiveShiftSelector() {
         setPendingWaiterName(freshDefaults[selectedShift] || (selectedShift === 'Night' ? 'ወንዴ (Wende)' : 'ሀብታሙ (Habtamu)'));
         setWaiterOverrideUnlocked(false);
         setHasManualFoodOverride(false);
+        setIncludeHomePlateFood(true);
         setRecoverySelections({});
         setDailyExpenses([]);
         setBankTransfers([]);
@@ -1086,6 +1137,7 @@ function loadActiveShiftSelector() {
       boxesLeft,
       foodAssignments,
       hasManualFoodOverride,
+      includeHomePlateFood,
       pendingJuiceCupsInput,
       pendingFoodItems,
       pendingWaiterName,
@@ -1106,6 +1158,7 @@ function loadActiveShiftSelector() {
     boxesLeft,
     foodAssignments,
     hasManualFoodOverride,
+    includeHomePlateFood,
     pendingJuiceCupsInput,
     pendingFoodItems,
     pendingWaiterName,
@@ -1123,6 +1176,9 @@ function loadActiveShiftSelector() {
     setBoxesGiven(currentSavedSettlement.boxesGiven !== undefined ? currentSavedSettlement.boxesGiven : '');
     setBoxesLeft(currentSavedSettlement.boxesLeft !== undefined ? currentSavedSettlement.boxesLeft : '');
     setFoodAssignments(currentSavedSettlement.foodAssignments ? { ...currentSavedSettlement.foodAssignments } : {});
+    if (currentSavedSettlement.includeHomePlateFood !== undefined) {
+      setIncludeHomePlateFood(Boolean(currentSavedSettlement.includeHomePlateFood));
+    }
     setPendingJuiceCupsInput(currentSavedSettlement.pendingJuiceCups ? currentSavedSettlement.pendingJuiceCups : '');
     setPendingFoodItems(currentSavedSettlement.pendingFoodItems ? [...currentSavedSettlement.pendingFoodItems] : []);
     if (currentSavedSettlement.pendingWaiterName) setPendingWaiterName(currentSavedSettlement.pendingWaiterName);
@@ -1130,15 +1186,14 @@ function loadActiveShiftSelector() {
     if (currentSavedSettlement.bankTransfers) setBankTransfers([...currentSavedSettlement.bankTransfers]);
   }, [currentSavedSettlement?.id, currentSavedSettlement?.savedAt]);
 
-  // Automatically populate foodAssignments directly from Chef POS DB orders for open shifts
-  // Placed after the [selectedDate, selectedShift] reset effect so it populates cleanly after shift switches
+  // Automatically populate foodAssignments strictly with Takeaway Food Boxes from Chef POS DB orders
+  // Home Dine-In Food (Plates = 0 Boxes) and Juice Cups (tracked in Section 1) are NEVER added to Box assignments
   useEffect(() => {
     if (isShiftClosed || currentSavedSettlement || hasManualFoodOverride) return;
     const next = {};
     if (chefSummary && chefSummary.totalOrders > 0) {
-      const preferTakeaway = chefSummary.takeawayBoxes > 0;
       Object.entries(chefSummary.dishCounts || {}).forEach(([key, info]) => {
-        const qty = preferTakeaway ? info.takeawayQty : info.qty;
+        const qty = Number(info.takeawayQty || 0);
         if (qty > 0) next[key] = qty;
       });
     }
@@ -1211,7 +1266,7 @@ function loadActiveShiftSelector() {
 
     if (chefComparison.hasMismatch) {
       const proceed = window.confirm(
-        `🚨 RED ALARM: Waiter/Income Sheet total food (${chefComparison.incomeSheetTotal}) does NOT match Chef Sent Orders (${chefComparison.chefTotalFood} total / ${chefComparison.chefTakeawayBoxes} takeaway boxes).\n\n` +
+        `🚨 RED ALARM: Takeaway Food Boxes entered (${chefComparison.incomeSheetTotal}) do NOT match Chef Sent Takeaway Food Boxes (${chefComparison.chefTakeawayBoxes}).\n\n` +
         `Click OK to SAVE ANYWAY and send a RED MISMATCH ALARM to the Owner Dashboard, or Cancel to review and fix it first.`
       );
       if (!proceed) return;
@@ -1234,13 +1289,20 @@ function loadActiveShiftSelector() {
       targetFoodSold,
       assignedBoxes: totalAssignedBoxes,
       foodAssignments: { ...foodAssignments },
+      assignedFoodRevenue,
+      includeHomePlateFood,
+      homePlateDishes: chefSummary?.homeDishes || 0,
+      homePlateRevenue: chefHomeFoodRevenue,
+      includedHomeFoodRevenue,
       totalFoodRevenue,
       totalGrossSales,
       chefAudit: {
         hasChefOrders: chefComparison.hasChefOrders,
         chefOrdersCount: chefSummary.totalOrders,
+        chefJuiceCups: chefSummary.chefJuiceCups || 0,
         chefTakeawayBoxes: chefComparison.chefTakeawayBoxes,
         chefHomeDishes: chefComparison.chefHomeDishes,
+        chefHomeFoodRevenue: chefHomeFoodRevenue,
         chefTotalFood: chefComparison.chefTotalFood,
         incomeSheetTotal: chefComparison.incomeSheetTotal,
         hasMismatch: chefComparison.hasMismatch,
@@ -1772,6 +1834,40 @@ function loadActiveShiftSelector() {
               </span>
             </div>
           </div>
+
+          {chefSummary.chefJuiceCups > 0 && (
+            <div className={`rounded-2xl p-3.5 border flex flex-wrap items-center justify-between gap-2 text-xs ${
+              hasCupsEntered && juiceSold !== chefSummary.chefJuiceCups
+                ? 'bg-amber-50 border-amber-300 text-amber-950'
+                : 'bg-sky-50/70 border-sky-200 text-sky-950'
+            }`}>
+              <div className="space-y-0.5">
+                <div className="font-black flex items-center gap-1.5">
+                  <span>🥤 Chef POS Juice Orders (Takeaway + Home):</span>
+                  <span className="text-sky-800">{chefSummary.chefJuiceCups} cups ({Number(chefSummary.chefJuiceRevenue || 0).toLocaleString()} ETB)</span>
+                  {chefSummary.beuJuiceCups > 0 && (
+                    <span className="text-[10px] px-2 py-0.5 rounded-full bg-teal-100 text-teal-800 font-black">
+                      includes {chefSummary.beuJuiceCups} beU cups
+                    </span>
+                  )}
+                </div>
+                <div className="text-[11px] font-bold text-slate-600">
+                  {Object.values(chefSummary.juiceCounts || {}).map(j => `${j.qty}× ${j.name}`).join(' • ')}
+                </div>
+              </div>
+              {hasCupsEntered && (
+                <span className={`px-2.5 py-1 rounded-xl text-[11px] font-black border ${
+                  juiceSold === chefSummary.chefJuiceCups
+                    ? 'bg-emerald-100 text-emerald-800 border-emerald-300'
+                    : 'bg-amber-100 text-amber-900 border-amber-300'
+                }`}>
+                  {juiceSold === chefSummary.chefJuiceCups
+                    ? `✔ Matches Physical Cups (${juiceSold})`
+                    : `Physical: ${juiceSold} cups vs Chef POS: ${chefSummary.chefJuiceCups} cups`}
+                </span>
+              )}
+            </div>
+          )}
         </section>
 
         {/* ============================================================== */}
@@ -1890,17 +1986,17 @@ function loadActiveShiftSelector() {
                     {!chefComparison.hasChefOrders
                       ? `No Chef Orders in Database for ${selectedDate} (${selectedShift} Shift)`
                       : !hasBoxesEntered
-                        ? `Chef Orders Loaded from Database: ${chefSummary.totalOrders} order(s) (${chefComparison.chefTakeawayBoxes} Takeaway boxes)`
+                        ? `Chef Orders Loaded from Database: ${chefSummary.totalOrders} order(s) (${chefComparison.chefTakeawayBoxes} Takeaway Food boxes)`
                         : chefComparison.hasMismatch
-                          ? '🚨 Mismatch: Sheet Dishes Do Not Match Chef Orders'
-                          : '✅ Chef Orders Matched Physical Boxes & Sheet'}
+                          ? '🚨 Mismatch: Takeaway Box Dishes Do Not Match Chef Takeaway Food'
+                          : '✅ Chef Takeaway Food Matched Physical Boxes & Sheet'}
                   </h3>
                   <p className="text-[11px] font-bold opacity-80 mt-0.5">
                     {chefComparison.hasChefOrders ? (
                       <>
-                        Chef POS Sent: <strong>{chefSummary.totalOrders} orders</strong> ({chefComparison.chefTakeawayBoxes} Takeaway boxes
-                        {chefComparison.chefHomeDishes > 0 ? ` + ${chefComparison.chefHomeDishes} Home dine-in` : ''} = <strong>{chefComparison.chefTotalFood} total</strong>) •
-                        Sheet Entered: <strong>{chefComparison.incomeSheetTotal} boxes/food</strong>
+                        Takeaway Food: <strong>{chefComparison.chefTakeawayBoxes} boxes</strong> • Sheet Entered: <strong>{chefComparison.incomeSheetTotal} boxes</strong>
+                        {chefComparison.chefHomeDishes > 0 ? ` • Home Dine-In (Plates, 0 boxes): ${chefComparison.chefHomeDishes}` : ''}
+                        {chefSummary.chefJuiceCups > 0 ? ` • Juices (Cups): ${chefSummary.chefJuiceCups}` : ''}
                       </>
                     ) : (
                       'Orders submitted by the Chef appear here automatically from the database.'
@@ -1921,26 +2017,14 @@ function loadActiveShiftSelector() {
                   <span>{isSyncingDbOrders ? 'Fetching DB...' : 'Fetch DB Orders'}</span>
                 </button>
                 {chefComparison.hasChefOrders && (
-                  <>
-                    <button
-                      type="button"
-                      onClick={() => handleLoadFromChefOrders('takeaway')}
-                      className="px-3 py-1.5 rounded-xl bg-white hover:bg-emerald-50 text-emerald-800 border border-emerald-300 text-[11px] font-black transition-all shadow-2xs active:scale-95"
-                      title="Auto-fill Income Sheet dishes using Chef Takeaway orders"
-                    >
-                      {hasManualFoodOverride ? `Reset to Takeaway (${chefComparison.chefTakeawayBoxes})` : `⚡ Takeaway Auto-Loaded (${chefComparison.chefTakeawayBoxes})`}
-                    </button>
-                    {chefComparison.chefHomeDishes > 0 && (
-                      <button
-                        type="button"
-                        onClick={() => handleLoadFromChefOrders('all')}
-                        className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-black transition-all shadow-2xs active:scale-95"
-                        title="Auto-fill all Chef Food (Takeaway + Home)"
-                      >
-                        Include Home Food ({chefComparison.chefTotalFood})
-                      </button>
-                    )}
-                  </>
+                  <button
+                    type="button"
+                    onClick={handleLoadFromChefOrders}
+                    className="px-3 py-1.5 rounded-xl bg-white hover:bg-emerald-50 text-emerald-800 border border-emerald-300 text-[11px] font-black transition-all shadow-2xs active:scale-95"
+                    title="Auto-fill Takeaway Food Boxes from Chef Orders (excludes Juices & Home Plates)"
+                  >
+                    {hasManualFoodOverride ? `Reset to Takeaway Boxes (${chefComparison.chefTakeawayBoxes})` : `⚡ Takeaway Auto-Loaded (${chefComparison.chefTakeawayBoxes})`}
+                  </button>
                 )}
               </div>
             </div>
@@ -1954,9 +2038,25 @@ function loadActiveShiftSelector() {
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-2 max-h-48 overflow-y-auto pr-0.5">
                   {chefSummary.matchedOrders.map((ord) => {
-                    const ordQty = (ord.items || []).reduce((s, i) => s + Number(i.qty || 0), 0);
+                    const ordItems = ord.items || [];
+                    const menuLookup = {};
+                    fullEditableMenuDishes.forEach(d => {
+                      if (d.id) menuLookup[d.id] = d;
+                      if (d.name) menuLookup[d.name.trim()] = d;
+                      if (d.englishName) menuLookup[d.englishName.trim().toLowerCase()] = d;
+                    });
+                    let ordFoodQty = 0;
+                    let ordJuiceQty = 0;
+                    ordItems.forEach(i => {
+                      const q = Number(i.qty || 0);
+                      if (getDishBoxType(i, menuLookup) === 'cup') ordJuiceQty += q;
+                      else ordFoodQty += q;
+                    });
                     const isHomeOrd = ord.orderType === 'Home' || ord.channel === 'In-Store Home';
                     const isBeuOrd = ord.channel === 'BEU Delivery' || ord.isBeuOrder;
+                    const containerParts = [];
+                    if (ordFoodQty > 0) containerParts.push(isHomeOrd ? `${ordFoodQty} plate` : `${ordFoodQty} box`);
+                    if (ordJuiceQty > 0) containerParts.push(`${ordJuiceQty} cup`);
                     return (
                       <div key={ord.id} className="bg-white rounded-xl p-2.5 border border-slate-200 flex items-start justify-between gap-2 text-xs shadow-2xs">
                         <div className="min-w-0 space-y-0.5">
@@ -1977,12 +2077,12 @@ function loadActiveShiftSelector() {
                             )}
                           </div>
                           <div className="text-[11px] text-slate-700 font-bold truncate">
-                            {(ord.items || []).map(i => `${i.qty}× ${i.name}`).join(', ')}
+                            {ordItems.map(i => `${i.qty}× ${i.name}`).join(', ')}
                           </div>
                         </div>
                         <div className="flex items-center gap-2 shrink-0">
                           <span className="text-[11px] font-black text-emerald-800">
-                            {isHomeOrd ? `${ordQty} dish` : `${ordQty} box`}
+                            {containerParts.join(' • ') || '0'}
                           </span>
                           <button
                             type="button"
@@ -2049,10 +2149,10 @@ function loadActiveShiftSelector() {
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <span className="text-xs font-black text-slate-800">
-                  Ordered &amp; Assigned Dishes:
+                  Ordered &amp; Assigned Box Dishes (Takeaway Food):
                 </span>
                 <span className="text-[11px] font-black px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-900 border border-emerald-200">
-                  {orderedAssignedDishes.length} type(s) • {totalAssignedBoxes} total • {totalFoodRevenue.toLocaleString()} ETB
+                  {orderedAssignedDishes.length} type(s) • {totalAssignedBoxes} boxes • {assignedFoodRevenue.toLocaleString()} ETB
                 </span>
               </div>
               {!isShiftClosed && (
@@ -2204,6 +2304,39 @@ function loadActiveShiftSelector() {
             )}
           </div>
 
+          {/* HOME DINE-IN FOOD (PLATES = 0 FOOD BOXES) SUMMARY */}
+          {(chefSummary.homeDishes > 0 || chefHomeFoodRevenue > 0) && (
+            <div className="rounded-2xl p-4 bg-amber-50/75 border border-amber-300/80 space-y-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <span className="w-8 h-8 rounded-xl bg-amber-100 text-amber-800 flex items-center justify-center text-base">
+                    🍽️
+                  </span>
+                  <div>
+                    <h3 className="text-xs sm:text-sm font-black text-amber-950">
+                      Home Dine-In Food (Served with Plate — 0 Food Boxes Used)
+                    </h3>
+                    <p className="text-[11px] font-bold text-amber-800/85">
+                      {homePlateDishesList.length > 0
+                        ? homePlateDishesList.map(d => `${d.qty}× ${d.name} (${d.revenue.toLocaleString()} ETB)`).join(' • ')
+                        : `${chefSummary.homeDishes || currentSavedSettlement?.homePlateDishes || 0} plate dish(es) • ${chefHomeFoodRevenue.toLocaleString()} ETB`}
+                    </p>
+                  </div>
+                </div>
+                <label className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-white border border-amber-300 cursor-pointer text-xs font-black text-amber-950">
+                  <input
+                    type="checkbox"
+                    disabled={isShiftClosed}
+                    checked={includeHomePlateFood}
+                    onChange={(e) => setIncludeHomePlateFood(e.target.checked)}
+                    className="w-4 h-4 accent-emerald-600 rounded"
+                  />
+                  <span>Include +{chefHomeFoodRevenue.toLocaleString()} ETB in Shift Sales</span>
+                </label>
+              </div>
+            </div>
+          )}
+
           {/* PHYSICAL BOX vs ORDERS VERIFICATION SUMMARY */}
           <div className="pt-1">
             {!hasBoxesEntered ? (
@@ -2214,7 +2347,8 @@ function loadActiveShiftSelector() {
                   </span>
                   <div>
                     <h3 className="text-xs sm:text-sm font-black text-slate-900">
-                      Chef/Sheet Dishes Loaded: {totalAssignedBoxes} dishes ({totalFoodRevenue.toLocaleString()} ETB)
+                      Takeaway Food Boxes Loaded: {totalAssignedBoxes} boxes ({assignedFoodRevenue.toLocaleString()} ETB
+                      {includedHomeFoodRevenue > 0 ? ` + ${includedHomeFoodRevenue.toLocaleString()} ETB Home Plates = ${totalFoodRevenue.toLocaleString()} ETB` : ''})
                     </h3>
                     <p className="text-[11px] text-slate-500 font-bold">
                       Enter "Boxes Given" and "Boxes Left" above to verify physical takeaway boxes before saving the shift
@@ -2233,10 +2367,12 @@ function loadActiveShiftSelector() {
                   </span>
                   <div>
                     <h3 className="text-xs sm:text-sm font-black text-emerald-900">
-                      Food Boxes Verified: {totalAssignedBoxes} / {targetFoodSold} boxes matched ({totalFoodRevenue.toLocaleString()} ETB)
+                      Food Boxes Verified: {totalAssignedBoxes} / {targetFoodSold} boxes matched ({totalFoodRevenue.toLocaleString()} ETB Total Food)
                     </h3>
                     <p className="text-[11px] text-emerald-700 font-bold">
-                      የኩሽና ቦክስና የተመዘገቡ ምግቦች ሙሉ በሙሉ ተመጣጥነዋል (Ready to Save Shift)
+                      {includedHomeFoodRevenue > 0
+                        ? `Takeaway Boxes: ${assignedFoodRevenue.toLocaleString()} ETB + Home Plates: ${includedHomeFoodRevenue.toLocaleString()} ETB (0 boxes used)`
+                        : 'የኩሽና ቦክስና የተመዘገቡ ምግቦች ሙሉ በሙሉ ተመጣጥነዋል (Ready to Save Shift)'}
                     </p>
                   </div>
                 </div>

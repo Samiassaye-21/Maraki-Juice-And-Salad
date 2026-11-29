@@ -6,7 +6,7 @@ import OwnerDashboard from './components/OwnerDashboard';
 import BoxInventoryAudit from './components/BoxInventoryAudit';
 import OwnerMenuPriceManager from './components/OwnerMenuPriceManager';
 import IngredientInventoryManager from './components/IngredientInventoryManager';
-import { computePackagingAudit, getShiftDefaultWaiters, saveShiftDefaultWaiters, clearAllBusinessData } from './utils/reconciliationHelpers';
+import { computePackagingAudit, getShiftDefaultWaiters, saveShiftDefaultWaiters, clearAllBusinessData, getDishBoxType } from './utils/reconciliationHelpers';
 import {
   computeIngredientInventorySummary,
   loadIngredients,
@@ -1065,8 +1065,14 @@ export default function App() {
     }, 0)
   );
 
+  const menuLookupMap = useMemo(() => {
+    const m = {};
+    foodMenu.forEach(item => { if (item?.id) m[item.id] = item; });
+    return m;
+  }, [foodMenu]);
+
   const totalBoxesInOrder = orderType === 'Takeaway'
-    ? cart.reduce((sum, item) => sum + item.qty, 0)
+    ? cart.reduce((sum, item) => sum + (getDishBoxType(item, menuLookupMap) === 'cup' ? 0 : item.qty), 0)
     : 0;
 
   // --- SUBMIT ORDER ---
@@ -1129,6 +1135,8 @@ export default function App() {
         beuDeductionPct: itemBeuApplied ? 15 : 0,
         basePrice: normalFinalPrice,
         homePrice: liveItem.homePrice ?? null,
+        containerType: liveItem.containerType || 'box',
+        itemType: liveItem.itemType || (liveItem.containerType === 'cup' ? 'juice' : 'food'),
         isBeuItem: itemBeuApplied
       };
     });
@@ -1143,8 +1151,12 @@ export default function App() {
     const frozenDeductionAmount = isBeu && hasBeuFood
       ? Math.max(0, roundPricePrecision(frozenNormalSubtotal - frozenTotalAmount))
       : 0;
+    const frozenCupsCount = frozenItems.reduce(
+      (sum, i) => sum + (getDishBoxType(i, menuLookupMap) === 'cup' ? i.qty : 0),
+      0
+    );
     const frozenBoxesCount = finalOrderType === 'Takeaway'
-      ? frozenItems.reduce((sum, i) => sum + i.qty, 0)
+      ? frozenItems.reduce((sum, i) => sum + (getDishBoxType(i, menuLookupMap) === 'cup' ? 0 : i.qty), 0)
       : 0;
 
     // Validate recipe ingredient stock policy before locking order
@@ -1177,6 +1189,7 @@ export default function App() {
       paymentMethod: finalPayment,
       totalAmount: frozenTotalAmount,
       boxesCount: frozenBoxesCount,
+      cupsCount: frozenCupsCount,
       // BEU Delivery metadata — stored for historical accuracy & Owner reporting
       isBeuOrder: isBeu,
       beuDeductionPct: isBeu && hasBeuFood ? 15 : 0,
@@ -1209,7 +1222,8 @@ export default function App() {
         await dbService.saveOrder({
           ...orderData,
           staffName: 'Chef Almaz',
-          cupsCount: 0,
+          cupsCount: frozenCupsCount,
+          cupsUsed: frozenCupsCount,
           boxesUsed: frozenBoxesCount
         });
         await deductInventoryForOrder({
