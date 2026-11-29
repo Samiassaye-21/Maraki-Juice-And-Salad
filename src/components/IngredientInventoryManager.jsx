@@ -58,7 +58,13 @@ export default function IngredientInventoryManager({
   orders = [],
   onStockChanged
 }) {
-  const [sectionView, setSectionView] = useState('dashboard'); // 'dashboard' | 'movements' | 'recipes' | 'ingredients' | 'history' | 'reports' | 'settings'
+  const [sectionView, setSectionView] = useState(() => {
+    const saved = sessionStorage.getItem('maraki_ing_active_tab');
+    return saved || 'dashboard';
+  }); // 'dashboard' | 'movements' | 'recipes' | 'ingredients' | 'history' | 'reports' | 'settings'
+  useEffect(() => {
+    sessionStorage.setItem('maraki_ing_active_tab', sectionView);
+  }, [sectionView]);
   const [ingredients, setIngredients] = useState(() => loadIngredients());
   const [recipes, setRecipes] = useState(() => loadRecipes());
   const [transactions, setTransactions] = useState(() => loadIngredientTxns());
@@ -69,6 +75,7 @@ export default function IngredientInventoryManager({
   const [notice, setNotice] = useState('');
   const [errorBanner, setErrorBanner] = useState('');
   const [isBusy, setIsBusy] = useState(false);
+  const [isSyncingInitial, setIsSyncingInitial] = useState(Boolean(isSupabaseConfigured));
 
   const reloadLocalCache = () => {
     setIngredients(loadIngredients());
@@ -80,7 +87,10 @@ export default function IngredientInventoryManager({
 
   useEffect(() => {
     if (isSupabaseConfigured) {
-      hydrateInventoryFromSupabase().then(reloadLocalCache);
+      setIsSyncingInitial(true);
+      hydrateInventoryFromSupabase()
+        .then(reloadLocalCache)
+        .finally(() => setIsSyncingInitial(false));
     }
     window.addEventListener('maraki-supabase-synced', reloadLocalCache);
     window.addEventListener('maraki-ingredients-updated', reloadLocalCache);
@@ -1337,15 +1347,23 @@ export default function IngredientInventoryManager({
                 <div>
                   <label className="text-[11px] font-black text-slate-700 block mb-1">Ingredient *</label>
                   {ingredients.length === 0 ? (
-                    <div className="flex items-center justify-between gap-2 bg-amber-50 border border-amber-300 rounded-xl px-3 py-2 text-xs font-bold text-amber-950">
-                      <span>No ingredients loaded yet.</span>
-                      <button
-                        type="button"
-                        onClick={handleRestoreDefaults}
-                        className="px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-[11px] font-black"
-                      >
-                        Load Starters
-                      </button>
+                    <div className="flex flex-wrap items-center justify-between gap-2 bg-amber-50 border border-amber-300 rounded-xl px-3 py-2 text-xs font-bold text-amber-950">
+                      <span>
+                        {isSyncingInitial
+                          ? 'Syncing ingredients from Supabase...'
+                          : isSupabaseConfigured
+                            ? 'No ingredients in Supabase catalog yet.'
+                            : 'Supabase env keys missing on this host (using local mode).'}
+                      </span>
+                      {!isSyncingInitial && (
+                        <button
+                          type="button"
+                          onClick={handleRestoreDefaults}
+                          className="px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-[11px] font-black"
+                        >
+                          Load Starters
+                        </button>
+                      )}
                     </div>
                   ) : (
                     <select

@@ -546,10 +546,10 @@ export default function App() {
     return 'portal'; // Default to portal selection gateway
   });
 
-  // Every portal requires fresh PIN/Password on every entry or reload (in-memory only)
-  const [isChefAuth, setIsChefAuth] = useState(false);
-  const [isOwnerAuth, setIsOwnerAuth] = useState(false);
-  const [isReconciliationAuth, setIsReconciliationAuth] = useState(false);
+  // Persist active tab unlock across page refreshes in sessionStorage (cleared on Logout / tab close)
+  const [isChefAuth, setIsChefAuth] = useState(() => sessionStorage.getItem('maraki_session_chef_auth') === '1');
+  const [isOwnerAuth, setIsOwnerAuth] = useState(() => sessionStorage.getItem('maraki_session_owner_auth') === '1');
+  const [isReconciliationAuth, setIsReconciliationAuth] = useState(() => sessionStorage.getItem('maraki_session_recon_auth') === '1');
 
   const [ownerPassword, setOwnerPassword] = useState(() => {
     return localStorage.getItem('maraki_owner_password') || '1234';
@@ -1316,6 +1316,9 @@ export default function App() {
     setIsChefAuth(false);
     setIsOwnerAuth(false);
     setIsReconciliationAuth(false);
+    sessionStorage.removeItem('maraki_session_chef_auth');
+    sessionStorage.removeItem('maraki_session_owner_auth');
+    sessionStorage.removeItem('maraki_session_recon_auth');
     setPinInput('');
     setLoginError(null);
     setShowPasswordText(false);
@@ -1361,6 +1364,7 @@ export default function App() {
     if (portalKey === 'chef') {
       if (entered === chefPin) {
         setIsChefAuth(true);
+        sessionStorage.setItem('maraki_session_chef_auth', '1');
         setPinInput('');
         setLoginError(null);
         showToast('👩‍🍳 እንደ ሼፍ ገብተዋል (Welcome to Chef Station)');
@@ -1370,6 +1374,7 @@ export default function App() {
     } else if (portalKey === 'owner') {
       if (entered === ownerPassword) {
         setIsOwnerAuth(true);
+        sessionStorage.setItem('maraki_session_owner_auth', '1');
         setPinInput('');
         setLoginError(null);
         showToast('👑 የባለቤት መቆጣጠሪያ ማዕከል ተከፍቷል (Welcome to Owner Center)');
@@ -1379,6 +1384,7 @@ export default function App() {
     } else if (portalKey === 'reconciliation') {
       if (entered === reconciliationPin || entered === ownerPassword) {
         setIsReconciliationAuth(true);
+        sessionStorage.setItem('maraki_session_recon_auth', '1');
         setPinInput('');
         setLoginError(null);
         showToast('📋 የፈረቃ ገቢ ማስታረቂያ ተከፍቷል (Shift Audit Unlocked)');

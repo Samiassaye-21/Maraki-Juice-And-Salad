@@ -693,8 +693,12 @@ export const dbService = {
         supabase.from('inventory_settings').select('*').eq('id', 'default').maybeSingle()
       ]);
 
-      if (ingErr || riErr || prErr || recErr || txErr || setErr) {
-        console.warn('Supabase inventory bundle warning:', ingErr || riErr || prErr || recErr || txErr || setErr);
+      if (ingErr) {
+        console.warn('Supabase ingredients fetch error:', ingErr);
+        return null;
+      }
+      if (riErr || prErr || recErr || txErr || setErr) {
+        console.warn('Supabase inventory bundle warning:', riErr || prErr || recErr || txErr || setErr);
       }
 
       const ingredients = (ingRows || []).map(r => ({
