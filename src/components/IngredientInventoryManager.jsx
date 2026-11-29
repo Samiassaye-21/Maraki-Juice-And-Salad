@@ -308,10 +308,8 @@ export default function IngredientInventoryManager({
     const ing = ingredients.find(i => i.id === adjIngId);
     const qty = Number(adjQty);
     if (!ing || !qty || qty <= 0) return;
-    if (!adjNote.trim()) {
-      showError('Please enter a reason/note for audit traceability (no silent stock edits allowed).');
-      return;
-    }
+    const meta = ADJUSTMENT_TRANSACTION_TYPES.find(t => t.id === adjType) || ADJUSTMENT_TRANSACTION_TYPES[0];
+    const effectiveNote = adjNote.trim() || `${meta.label} (System logged)`;
 
     setIsBusy(true);
     try {
@@ -321,7 +319,7 @@ export default function IngredientInventoryManager({
         qty,
         date: adjDate || todayIso,
         staffName: adjStaff.trim() || 'Admin',
-        note: adjNote.trim()
+        note: effectiveNote
       });
 
       if (!res || res.ok === false) {
@@ -1553,13 +1551,13 @@ export default function IngredientInventoryManager({
 
             {/* ADJUSTMENTS & WASTAGE */}
             <form onSubmit={handleRecordAdjustment} className="bg-white p-5 rounded-3xl border border-slate-200 shadow-xs space-y-4">
-              <div className="border-b border-slate-100 pb-3">
+              <div className="border-b border-slate-100 pb-3 space-y-1.5">
                 <h2 className="text-sm font-black text-slate-900 flex items-center gap-2">
                   <SlidersHorizontal className="w-4 h-4 text-rose-600" />
-                  <span>Wastage, Spoilage, Damage, Expiration & Adjustments</span>
+                  <span>Wastage, Spoilage, Damage & Adjustments (Optional)</span>
                 </h2>
-                <p className="text-[11px] text-slate-400 font-bold">
-                  Strict audit policy: every stock adjustment requires a clear reason and writes an immutable Supabase ledger row
+                <p className="text-[11px] text-emerald-700 font-bold bg-emerald-50 border border-emerald-200 rounded-xl px-3 py-1.5">
+                  Normal prep/peel loss is already built into your Recipe Averages (e.g. 2 cups/kg Avocado, 3 cups/kg Papaya, 4 plates/kg Salad). You only need this for extra spoilage or manual stock counts.
                 </p>
               </div>
 
@@ -1605,6 +1603,29 @@ export default function IngredientInventoryManager({
                     placeholder="e.g. 2"
                     className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-black"
                   />
+                  {(() => {
+                    const selIng = ingredients.find(i => i.id === adjIngId);
+                    const cur = Number(selIng?.currentStock ?? 0);
+                    if (!selIng || cur <= 0) return null;
+                    return (
+                      <div className="flex flex-wrap items-center gap-1 mt-1.5">
+                        <span className="text-[10px] font-bold text-slate-500">Auto avg:</span>
+                        {[2, 3, 5].map(pct => (
+                          <button
+                            key={pct}
+                            type="button"
+                            onClick={() => {
+                              setAdjQty(String(roundQty(cur * (pct / 100), 3)));
+                              if (!adjNote.trim()) setAdjNote(`System ${pct}% average spoilage/shrinkage`);
+                            }}
+                            className="px-1.5 py-0.5 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-700 text-[10px] font-black border border-slate-200"
+                          >
+                            {pct}% ({roundQty(cur * (pct / 100), 2)} {selIng.purchaseUnit})
+                          </button>
+                        ))}
+                      </div>
+                    );
+                  })()}
                 </div>
                 <div>
                   <label className="text-[11px] font-black text-slate-700 block mb-1">Date</label>
@@ -1629,13 +1650,12 @@ export default function IngredientInventoryManager({
                   />
                 </div>
                 <div>
-                  <label className="text-[11px] font-black text-slate-700 block mb-1">Reason / Audit Note *</label>
+                  <label className="text-[11px] font-black text-slate-700 block mb-1">Reason / Note (optional)</label>
                   <input
                     type="text"
-                    required
                     value={adjNote}
                     onChange={(e) => setAdjNote(e.target.value)}
-                    placeholder="e.g. Overripe papaya spoiled or physical count mismatch"
+                    placeholder="Optional (auto-fills system reason if blank)"
                     className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold"
                   />
                 </div>
