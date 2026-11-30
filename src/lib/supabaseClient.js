@@ -343,7 +343,7 @@ export const dbService = {
             items,
             status: row.status || '🍳 በኩሽና ተዘጋጅቷል (Cooked by Chef)',
             timestamp: row.created_at
-              ? new Date(row.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+              ? new Date(row.created_at).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true })
               : '',
             createdAt: row.created_at
           };

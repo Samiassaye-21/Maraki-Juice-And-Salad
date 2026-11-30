@@ -6,17 +6,25 @@ import OwnerDashboard from './components/OwnerDashboard';
 import BoxInventoryAudit from './components/BoxInventoryAudit';
 import OwnerMenuPriceManager from './components/OwnerMenuPriceManager';
 import IngredientInventoryManager from './components/IngredientInventoryManager';
-import { computePackagingAudit, getShiftDefaultWaiters, saveShiftDefaultWaiters, clearAllBusinessData, getDishBoxType } from './utils/reconciliationHelpers';
+import {
+  computePackagingAudit,
+  getShiftDefaultWaiters,
+  saveShiftDefaultWaiters,
+  clearAllBusinessData,
+  getDishBoxType,
+  computeChefDailyBoxStatus,
+  recordChefBoxOpening,
+  recordChefBoxReceipt,
+  loadChefBoxDailyMap,
+  saveChefBoxDailyMap,
+  CHEF_BOX_DAILY_KEY,
+  toLocalIsoDate
+} from './utils/reconciliationHelpers';
 import {
   computeIngredientInventorySummary,
   loadIngredients,
-  loadRecipes,
   loadIngredientTxns,
-  loadInventorySettings,
   hydrateInventoryFromSupabase,
-  validateOrderStockAvailability,
-  deductInventoryForOrder,
-  reverseInventoryForOrder,
   isOrderCancelledOrRefunded
 } from './utils/ingredientInventoryEngine';
 import {
@@ -769,6 +777,104 @@ export default function App() {
   const [showBoxStockModal, setShowBoxStockModal] = useState(false);
   const [boxStockInput, setBoxStockInput] = useState('');
 
+  // --- CHEF DAILY BOXES IN HAND & CUP STOCK CONTROL ---
+  const [chefBoxDailyMap, setChefBoxDailyMap] = useState(() => loadChefBoxDailyMap());
+  const [showChefBoxOpeningModal, setShowChefBoxOpeningModal] = useState(false);
+  const [chefOpeningBoxesInput, setChefOpeningBoxesInput] = useState('');
+  const [showChefReceiveBoxModal, setShowChefReceiveBoxModal] = useState(false);
+  const [chefReceiveBoxQty, setChefReceiveBoxQty] = useState('');
+  const [chefReceiveBoxType, setChefReceiveBoxType] = useState('standard_box');
+  const [chefReceiveBoxNote, setChefReceiveBoxNote] = useState('');
+  const [chefBoxShortageAlert, setChefBoxShortageAlert] = useState(null);
+  const [chefOpeningBoxError, setChefOpeningBoxError] = useState('');
+  const [chefReceiveBoxError, setChefReceiveBoxError] = useState('');
+
+  const todayIsoDate = toLocalIsoDate(new Date());
+  const livePackagingAudit = useMemo(() => {
+    return computePackagingAudit({ orders: sentOrders, settlements: settlementsHistory, menuItems: foodMenu });
+  }, [sentOrders, settlementsHistory, foodMenu, stockVersion]);
+
+  const chefBoxStatus = useMemo(() => {
+    return computeChefDailyBoxStatus({
+      dateIso: todayIsoDate,
+      orders: sentOrders,
+      menuItems: foodMenu,
+      dailyMap: chefBoxDailyMap
+    });
+  }, [todayIsoDate, sentOrders, foodMenu, chefBoxDailyMap]);
+
+  // Prompt Chef to confirm boxes in hand at start of day when logging in
+  useEffect(() => {
+    if (systemMode === 'chef' && isChefAuth && !chefBoxStatus.isConfirmed) {
+      setChefOpeningBoxesInput('');
+      setShowChefBoxOpeningModal(true);
+    }
+  }, [systemMode, isChefAuth, chefBoxStatus.isConfirmed]);
+
+  const handleConfirmChefOpeningBoxes = (e) => {
+    e.preventDefault();
+    const val = Math.max(0, Number(chefOpeningBoxesInput) || 0);
+    if (
+      livePackagingAudit.boxes.bought > 0 &&
+      val > livePackagingAudit.boxes.totalRemaining
+    ) {
+      setChefOpeningBoxError(
+        `Cannot exceed Supabase stock (${livePackagingAudit.boxes.totalRemaining} box(es) remaining).`
+      );
+      return;
+    }
+    setChefOpeningBoxError('');
+    const nextMap = recordChefBoxOpening({
+      dateIso: todayIsoDate,
+      ethDate: orderEthDate.formatted,
+      openingBoxesInHand: val,
+      staffName: 'Chef Almaz'
+    });
+    setChefBoxDailyMap(nextMap);
+    dbService.saveAppStateImmediate(CHEF_BOX_DAILY_KEY, nextMap);
+    setStockVersion(v => v + 1);
+    setShowChefBoxOpeningModal(false);
+    showToast(`✅ Confirmed ${val} boxes in hand for today`);
+  };
+
+  const handleChefReceiveBoxes = (e) => {
+    e.preventDefault();
+    const qty = Math.max(0, Number(chefReceiveBoxQty) || 0);
+    if (qty <= 0) {
+      setChefReceiveBoxError('Enter a quantity greater than 0.');
+      return;
+    }
+    if (
+      livePackagingAudit.boxes.bought > 0 &&
+      qty > livePackagingAudit.boxes.storageRemaining
+    ) {
+      setChefReceiveBoxError(
+        livePackagingAudit.boxes.storageRemaining <= 0
+          ? 'Overall storage stock is 0 in Supabase. Admin must record a box purchase first.'
+          : `Only ${livePackagingAudit.boxes.storageRemaining} box(es) available in Supabase storage.`
+      );
+      return;
+    }
+    setChefReceiveBoxError('');
+    const { dailyMap: nextMap, manualIssues: nextIssues } = recordChefBoxReceipt({
+      dateIso: todayIsoDate,
+      ethDate: orderEthDate.formatted,
+      qty,
+      boxType: chefReceiveBoxType,
+      note: chefReceiveBoxNote.trim(),
+      staffName: 'Chef Almaz'
+    });
+    setChefBoxDailyMap(nextMap);
+    dbService.saveAppStateImmediate(CHEF_BOX_DAILY_KEY, nextMap);
+    dbService.saveAppStateImmediate('maraki_box_manual_issues_v1', nextIssues);
+    setStockVersion(v => v + 1);
+    setChefReceiveBoxQty('');
+    setChefReceiveBoxNote('');
+    setChefBoxShortageAlert(null);
+    setShowChefReceiveBoxModal(false);
+    showToast(`📦 Added ${qty} boxes to your hand (deducted from overall stock)`);
+  };
+
   // Toast message
   const [toastMessage, setToastMessage] = useState(null);
   const showToast = (msg) => {
@@ -839,6 +945,10 @@ export default function App() {
         }
         if (remoteState.maraki_box_starting_stock !== undefined) {
           setBoxInventoryInitial(Number(remoteState.maraki_box_starting_stock) || 0);
+        }
+        if (remoteState[CHEF_BOX_DAILY_KEY] && typeof remoteState[CHEF_BOX_DAILY_KEY] === 'object') {
+          saveChefBoxDailyMap(remoteState[CHEF_BOX_DAILY_KEY]);
+          setChefBoxDailyMap(remoteState[CHEF_BOX_DAILY_KEY]);
         }
         if (typeof remoteState.maraki_owner_password === 'string' && remoteState.maraki_owner_password) {
           setOwnerPassword(remoteState.maraki_owner_password);
@@ -970,19 +1080,7 @@ export default function App() {
 
   const handleDeleteChefOrderFromSheet = useCallback(async (orderId) => {
     if (!orderId) return;
-    let targetOrder = null;
-    setSentOrders(prev => {
-      targetOrder = prev.find(o => o.id === orderId) || null;
-      return prev.filter(o => o.id !== orderId);
-    });
-    if (targetOrder && !isOrderCancelledOrRefunded(targetOrder)) {
-      await reverseInventoryForOrder({
-        order: targetOrder,
-        restoreStock: true,
-        reason: 'Deleted from Shift Sheet',
-        staffName: 'Cashier / Admin'
-      });
-    }
+    setSentOrders(prev => prev.filter(o => o.id !== orderId));
     setStockVersion(v => v + 1);
     await dbService.deleteOrder(orderId);
   }, []);
@@ -1159,13 +1257,26 @@ export default function App() {
       ? frozenItems.reduce((sum, i) => sum + (getDishBoxType(i, menuLookupMap) === 'cup' ? 0 : i.qty), 0)
       : 0;
 
-    // Validate recipe ingredient stock policy before locking order
-    const stockValidation = validateOrderStockAvailability(frozenItems);
-    if (!stockValidation.ok) {
-      const shortList = stockValidation.shortages
-        .map(s => `${s.ingredientName} (need ${s.required} ${s.unit}, left ${s.available})`)
-        .join(', ');
-      showToast(`⚠️ Insufficient ingredient stock: ${shortList}`);
+    // Enforce Chef's Boxes-in-Hand control for Takeaway orders
+    if (frozenBoxesCount > 0 && chefBoxStatus.boxesLeftInHand < frozenBoxesCount) {
+      const shortfall = Math.max(1, frozenBoxesCount - chefBoxStatus.boxesLeftInHand);
+      setChefBoxShortageAlert({
+        needed: frozenBoxesCount,
+        available: chefBoxStatus.boxesLeftInHand
+      });
+      setChefReceiveBoxQty(String(shortfall));
+      setShowChefReceiveBoxModal(true);
+      showToast(`⛔ Not enough boxes in hand! Need ${frozenBoxesCount}, only ${chefBoxStatus.boxesLeftInHand} left. Please receive boxes first.`);
+      return;
+    }
+
+    // Enforce Juice Cup stock control when cups are tracked and out of stock / insufficient
+    if (
+      frozenCupsCount > 0 &&
+      livePackagingAudit.cups.bought > 0 &&
+      livePackagingAudit.cups.totalRemaining < frozenCupsCount
+    ) {
+      showToast(`⛔ Juice Cups out of stock! Need ${frozenCupsCount} cup(s), only ${livePackagingAudit.cups.totalRemaining} left in stock.`);
       return;
     }
 
@@ -1178,7 +1289,7 @@ export default function App() {
       orderType: finalOrderType, // 'Takeaway' | 'Home'
       waiterName: effectiveWaiter,
       status: 'ተዘጋጅቶ ተወስዷል (Cooked & Taken)',
-      cookedAt: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+      cookedAt: new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true }),
       takenByWaiter: effectiveWaiter,
       ethiopianDate: orderEthDate.formatted,
       ethiopianDay: orderEthDate.day,
@@ -1196,7 +1307,7 @@ export default function App() {
       normalSubtotal: frozenNormalSubtotal,
       beuDeductionAmount: frozenDeductionAmount,
       items: frozenItems,
-      timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+      timestamp: new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true }),
       createdAt: new Date().toISOString()
     };
 
@@ -1211,12 +1322,7 @@ export default function App() {
     });
     clearCurrentOrder();
 
-    if (stockValidation.hasShortages && stockValidation.policy === 'warn_and_allow') {
-      const warnNames = stockValidation.shortages.map(s => s.ingredientName).join(', ');
-      showToast(`⚠️ Low/insufficient stock warning: ${warnNames}`);
-    }
-
-    // 2. BACKGROUND RECONCILIATION: Persist order + atomic ingredient deduction to Supabase
+    // 2. BACKGROUND RECONCILIATION: Persist order to Supabase
     (async () => {
       try {
         await dbService.saveOrder({
@@ -1225,10 +1331,6 @@ export default function App() {
           cupsCount: frozenCupsCount,
           cupsUsed: frozenCupsCount,
           boxesUsed: frozenBoxesCount
-        });
-        await deductInventoryForOrder({
-          order: orderData,
-          staffName: effectiveWaiter || 'Chef Almaz'
         });
         setStockVersion(v => v + 1);
       } catch (err) {
@@ -1481,19 +1583,7 @@ export default function App() {
   };
 
   // Filtered dishes for Step 1 (Normal Menu shown to Chef; BEU 15% pricing calculated automatically on submit)
-  const invAvailabilitySummary = useMemo(() => {
-    const invSettings = loadInventorySettings();
-    if (!invSettings.autoSyncMenuAvailability) return { active: false, map: {} };
-    const s = computeIngredientInventorySummary({
-      ingredients: loadIngredients(),
-      recipes: loadRecipes(),
-      orders: sentOrders,
-      transactions: loadIngredientTxns(),
-      menuItems: foodMenu,
-      settings: invSettings
-    });
-    return { active: true, map: s.menuAvailabilityMap };
-  }, [foodMenu, sentOrders, stockVersion]);
+  const invAvailabilitySummary = { active: false, map: {} };
 
   const isChefJuiceItem = (item) =>
     item?.containerType === 'cup' ||
@@ -1637,26 +1727,17 @@ export default function App() {
     return true;
   });
 
-  // Delete Order (Owner correction + reverse ingredient consumption)
+  // Delete Order (Owner correction)
   const handleDeleteOrder = async (orderId) => {
     if (window.confirm('ይህን ትዕዛዝ በእርግጥ መሰረዝ ይፈልጋሉ? (Are you sure you want to delete this order?)')) {
-      const target = sentOrders.find(o => o.id === orderId);
       setSentOrders(prev => prev.filter(o => o.id !== orderId));
-      if (target && !isOrderCancelledOrRefunded(target)) {
-        await reverseInventoryForOrder({
-          order: target,
-          restoreStock: true,
-          reason: 'Order Deleted by Owner',
-          staffName: 'Owner'
-        });
-      }
       setStockVersion(v => v + 1);
       await dbService.deleteOrder(orderId);
-      showToast('ትዕዛዙ ተሰርዟል (Order deleted & stock reversed)');
+      showToast('ትዕዛዙ ተሰርዟል (Order deleted)');
     }
   };
 
-  // Toggle Cancel/Refund on an order (reverses or restores ingredient inventory consumption)
+  // Toggle Cancel/Refund on an order
   const handleToggleCancelRefundOrder = async (orderId) => {
     const target = sentOrders.find(o => o.id === orderId);
     if (!target) return;
@@ -1665,36 +1746,13 @@ export default function App() {
       ? 'ተዘጋጅቶ ተወስዷል (Cooked & Taken)'
       : '❌ Cancelled / Refunded (ተሰርዟል)';
 
-    let restoreStock = true;
-    if (!wasCancelled) {
-      const hasDeducted = loadIngredientTxns().some(
-        t => t.orderId === orderId && (t.type === 'ORDER_CONSUMPTION' || t.type === 'order_sale')
-      );
-      if (hasDeducted) {
-        restoreStock = window.confirm(
-          'Restore deducted ingredients back to stock?\n\nOK = Unprepared order (Restore ingredients to stock)\nCancel = Food was already prepared/wasted (Do not restore stock)'
-        );
-      }
-    }
-
     setSentOrders(prev =>
       prev.map(o => (o.id === orderId ? { ...o, status: nextStatus, isCancelled: !wasCancelled } : o))
     );
     await dbService.updateOrder(orderId, { status: nextStatus });
 
-    if (wasCancelled) {
-      await deductInventoryForOrder({ order: { ...target, status: nextStatus, isCancelled: false }, staffName: 'Owner Re-Activate' });
-    } else {
-      await reverseInventoryForOrder({
-        order: target,
-        restoreStock,
-        reason: restoreStock ? 'Cancelled Unprepared (Restored)' : 'Cancelled Prepared (Kept as Wastage)',
-        staffName: 'Owner'
-      });
-    }
-
     setStockVersion(v => v + 1);
-    showToast('የትዕዛዝ ሁኔታ እና የግብአት ክምችት ተስተካክሏል (Order & inventory updated)');
+    showToast('የትዕዛዝ ሁኔታ ተስተካክሏል (Order status updated)');
   };
 
   // Toggle Order Status (Cooked vs Taken)
@@ -2238,17 +2296,17 @@ export default function App() {
         const todayOrdersCount = sentOrders.filter(o => o.ethiopianDate === orderEthDate.formatted).length;
         return (
           <header className="bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 sticky top-0 z-50 shadow-sm">
-            <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+            <div className="max-w-7xl mx-auto px-3 sm:px-6 min-h-14 py-2 flex items-center justify-between gap-1.5 sm:gap-3">
               
               {/* Left: Brand Lockup */}
-              <div className="flex items-center gap-3 min-w-0">
-                <div className="w-10 h-10 rounded-xl bg-emerald-600 text-white flex items-center justify-center shadow-md shadow-emerald-600/20 flex-shrink-0">
-                  <ChefHat className="w-5 h-5" />
+              <div className="flex items-center gap-2 sm:gap-3 min-w-0 shrink-0">
+                <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-emerald-600 text-white flex items-center justify-center shadow-md shadow-emerald-600/20 flex-shrink-0">
+                  <ChefHat className="w-4 h-4 sm:w-5 sm:h-5" />
                 </div>
                 <div className="min-w-0">
                   <div className="flex items-center gap-2">
-                    <h1 className="font-black text-base sm:text-lg tracking-tight text-slate-900 dark:text-white">MARAKI</h1>
-                    <span className="text-[10px] font-black uppercase tracking-wider bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/25 px-2 py-0.5 rounded-full">
+                    <h1 className="font-black text-sm sm:text-lg tracking-tight text-slate-900 dark:text-white">MARAKI</h1>
+                    <span className="hidden sm:inline-flex text-[10px] font-black uppercase tracking-wider bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/25 px-2 py-0.5 rounded-full">
                       {t.kitchenStation}
                     </span>
                   </div>
@@ -2293,23 +2351,23 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => openEthDateModal('current')}
-                  className="flex items-center gap-1.5 px-3 py-1.5 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 font-bold text-xs transition-all"
+                  className="flex items-center gap-1 sm:gap-1.5 px-2 sm:px-3 py-1.5 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 font-bold text-[11px] sm:text-xs transition-all shrink-0"
                   title={t.changeDate}
                 >
-                  <Calendar className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                  <Calendar className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
                   <span className="hidden sm:inline">{orderEthDate.formatted}</span>
-                  <span className="text-[10px] bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 px-1.5 py-0.5 rounded-md font-black">
+                  <span className="text-[10px] bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 px-1.5 py-0.5 rounded-md font-black whitespace-nowrap">
                     {t.changeDate}
                   </span>
                 </button>
               </div>
 
               {/* Right: Language, Theme & Logout */}
-              <div className="flex items-center gap-1.5">
+              <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
                 <button
                   type="button"
                   onClick={() => setLanguage(prev => prev === 'en' ? 'am' : 'en')}
-                  className="px-2.5 py-1.5 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 rounded-xl text-xs font-black flex items-center gap-1 border border-slate-200 dark:border-slate-700 transition-all"
+                  className="px-2 sm:px-2.5 py-1.5 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 rounded-xl text-xs font-black flex items-center gap-1 border border-slate-200 dark:border-slate-700 transition-all"
                   title="Switch Language (English / አማርኛ)"
                 >
                   <Globe className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
@@ -2319,7 +2377,7 @@ export default function App() {
                 <button
                   type="button"
                   onClick={handleToggleTheme}
-                  className="p-2 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 rounded-xl border border-slate-200 dark:border-slate-700 transition-all"
+                  className="p-1.5 sm:p-2 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 rounded-xl border border-slate-200 dark:border-slate-700 transition-all"
                   title={theme === 'dark' ? t.lightMode : t.darkMode}
                 >
                   {theme === 'dark' ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4 text-slate-600" />}
@@ -2328,11 +2386,11 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => navigateToSystem('portal')}
-                  className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-black flex items-center gap-1.5 shadow-sm transition-all"
+                  className="px-2.5 sm:px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-black flex items-center gap-1.5 shadow-sm transition-all"
                   title={t.logout}
                 >
                   <LogOut className="w-3.5 h-3.5" />
-                  <span>{t.logout}</span>
+                  <span className="hidden sm:inline">{t.logout}</span>
                 </button>
               </div>
             </div>
@@ -2529,7 +2587,77 @@ export default function App() {
         const cartItemsTotalQty = cart.reduce((s, i) => s + i.qty, 0);
 
         return (
-          <main className="max-w-7xl mx-auto px-4 sm:px-6 py-5 flex-1 w-full pb-24 lg:pb-8">
+          <main className="max-w-7xl mx-auto px-4 sm:px-6 py-5 flex-1 w-full pb-24 lg:pb-8 space-y-4">
+            {/* CHEF DAILY BOXES IN HAND & CUP STOCK BAR */}
+            <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 px-4 py-3 shadow-sm flex flex-wrap items-center justify-between gap-3">
+              <div className="flex flex-wrap items-center gap-3">
+                <div className={`flex items-center gap-2 px-3 py-1.5 rounded-xl border text-xs font-black ${
+                  chefBoxStatus.boxesLeftInHand <= 0
+                    ? 'bg-rose-50 dark:bg-rose-950/40 border-rose-300 dark:border-rose-800 text-rose-800 dark:text-rose-300'
+                    : chefBoxStatus.boxesLeftInHand <= 10
+                      ? 'bg-amber-50 dark:bg-amber-950/40 border-amber-300 dark:border-amber-800 text-amber-800 dark:text-amber-300'
+                      : 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-300'
+                }`}>
+                  <Package className="w-4 h-4 shrink-0" />
+                  <span>Boxes in Hand: {chefBoxStatus.boxesLeftInHand}</span>
+                  <span className="text-[10px] font-bold opacity-80 hidden sm:inline">
+                    (Start: {chefBoxStatus.openingBoxes} + Added: {chefBoxStatus.receivedTodayTotal} − Used: {chefBoxStatus.takeawayBoxesUsed})
+                  </span>
+                </div>
+
+                {livePackagingAudit.cups.bought > 0 && (
+                  <div className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-black ${
+                    livePackagingAudit.cups.status === 'finished'
+                      ? 'bg-rose-50 dark:bg-rose-950/40 border-rose-300 dark:border-rose-800 text-rose-800 dark:text-rose-300'
+                      : livePackagingAudit.cups.status === 'low'
+                        ? 'bg-amber-50 dark:bg-amber-950/40 border-amber-300 dark:border-amber-800 text-amber-800 dark:text-amber-300'
+                        : 'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200'
+                  }`}>
+                    <span>🥤 Cups Stock: {livePackagingAudit.cups.totalRemaining}</span>
+                    {livePackagingAudit.cups.status === 'finished' && (
+                      <span className="px-1.5 py-0.5 rounded bg-rose-600 text-white text-[10px]">OUT</span>
+                    )}
+                  </div>
+                )}
+
+                {livePackagingAudit.boxes.bought > 0 && livePackagingAudit.boxes.totalRemaining <= (livePackagingAudit.thresholds?.boxLow || 50) && (
+                  <span className={`px-2.5 py-1 rounded-xl text-[11px] font-black border ${
+                    livePackagingAudit.boxes.totalRemaining <= 0
+                      ? 'bg-rose-100 dark:bg-rose-950/60 text-rose-800 dark:text-rose-300 border-rose-300 dark:border-rose-800'
+                      : 'bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border-amber-300 dark:border-amber-800'
+                  }`}>
+                    {livePackagingAudit.boxes.totalRemaining <= 0
+                      ? '🚨 Overall Box Stock OUT!'
+                      : `⚠️ Overall Stock Low: ${livePackagingAudit.boxes.totalRemaining}`}
+                  </span>
+                )}
+              </div>
+
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setChefOpeningBoxesInput(String(chefBoxStatus.openingBoxes));
+                    setShowChefBoxOpeningModal(true);
+                  }}
+                  className="px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 text-xs font-black transition-all"
+                >
+                  Edit Start Count
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setChefBoxShortageAlert(null);
+                    setShowChefReceiveBoxModal(true);
+                  }}
+                  className="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black flex items-center gap-1.5 shadow-sm transition-all"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>Receive / Add Boxes</span>
+                </button>
+              </div>
+            </div>
+
             {chefViewTab === 'menu' ? (
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
                 
@@ -3416,7 +3544,7 @@ export default function App() {
         const pkgAudit = computePackagingAudit({ orders: sentOrders, settlements: settlementsHistory, menuItems: foodMenu });
         const ingSummary = computeIngredientInventorySummary({
           ingredients: loadIngredients(),
-          recipes: loadRecipes(),
+          recipes: [],
           orders: sentOrders,
           transactions: loadIngredientTxns(),
           menuItems: foodMenu
@@ -5260,6 +5388,220 @@ export default function App() {
             )}
 
           </div>
+        </div>
+      )}
+
+      {/* CHEF START-OF-DAY BOXES IN HAND MODAL */}
+      {showChefBoxOpeningModal && systemMode === 'chef' && (
+        <div
+          className="fixed inset-0 z-[120] bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-4"
+          onClick={() => chefBoxStatus.isConfirmed && setShowChefBoxOpeningModal(false)}
+        >
+          <form
+            onSubmit={handleConfirmChefOpeningBoxes}
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-md bg-white dark:bg-slate-900 rounded-3xl p-6 shadow-2xl border border-emerald-200 dark:border-slate-800 space-y-4"
+          >
+            <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
+              <div className="flex items-center gap-2.5">
+                <div className="w-10 h-10 rounded-xl bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400 flex items-center justify-center">
+                  <Package className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="text-base font-black text-slate-900 dark:text-white">
+                    Start of Day: Boxes in Hand
+                  </h3>
+                  <p className="text-[11px] font-bold text-slate-500 dark:text-slate-400">
+                    {orderEthDate.formatted} • Confirm how many takeaway boxes you have today
+                  </p>
+                </div>
+              </div>
+              {chefBoxStatus.isConfirmed && (
+                <button
+                  type="button"
+                  onClick={() => setShowChefBoxOpeningModal(false)}
+                  className="text-slate-400 hover:text-slate-700 dark:hover:text-white p-1"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              )}
+            </div>
+
+            {chefBoxStatus.prevDateIso && (
+              <div className="bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 rounded-2xl p-3 text-xs font-bold text-emerald-900 dark:text-emerald-200">
+                🔄 Previous day ({chefBoxStatus.prevDateIso}) ended with{' '}
+                <strong className="font-black">{chefBoxStatus.suggestedOpeningBoxes}</strong> box(es) in hand.
+              </div>
+            )}
+
+            <div>
+              <label className="text-xs font-black text-slate-700 dark:text-slate-200 block mb-1.5">
+                Boxes Currently in Chef&apos;s Hand
+              </label>
+              <input
+                type="number"
+                min="0"
+                required
+                autoFocus
+                value={chefOpeningBoxesInput}
+                onChange={(e) => {
+                  setChefOpeningBoxesInput(e.target.value);
+                  if (chefOpeningBoxError) setChefOpeningBoxError('');
+                }}
+                className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:border-emerald-500 rounded-xl px-4 py-3 text-xl font-black text-slate-900 dark:text-white outline-none"
+                placeholder="e.g. 25"
+              />
+              {chefOpeningBoxError && (
+                <p className="text-xs font-black text-rose-600 dark:text-rose-400 mt-1.5">
+                  {chefOpeningBoxError}
+                </p>
+              )}
+              <p className="text-[11px] text-slate-500 dark:text-slate-400 font-semibold mt-1">
+                If you receive more boxes during the day, use &ldquo;Receive / Add Boxes&rdquo; anytime.
+              </p>
+            </div>
+
+            <div className="flex gap-2 pt-2">
+              {chefBoxStatus.isConfirmed && (
+                <button
+                  type="button"
+                  onClick={() => setShowChefBoxOpeningModal(false)}
+                  className="flex-1 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-black"
+                >
+                  Cancel
+                </button>
+              )}
+              <button
+                type="submit"
+                className="flex-1 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black shadow-md"
+              >
+                Confirm &amp; Start Working
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* CHEF RECEIVE / ADD BOXES MODAL */}
+      {showChefReceiveBoxModal && systemMode === 'chef' && (
+        <div
+          className="fixed inset-0 z-[120] bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-4"
+          onClick={() => setShowChefReceiveBoxModal(false)}
+        >
+          <form
+            onSubmit={handleChefReceiveBoxes}
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-md bg-white dark:bg-slate-900 rounded-3xl p-6 shadow-2xl border border-emerald-200 dark:border-slate-800 space-y-4"
+          >
+            <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
+              <div className="flex items-center gap-2.5">
+                <div className="w-10 h-10 rounded-xl bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400 flex items-center justify-center">
+                  <Plus className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="text-base font-black text-slate-900 dark:text-white">
+                    Receive / Add Boxes to Kitchen
+                  </h3>
+                  <p className="text-[11px] font-bold text-slate-500 dark:text-slate-400">
+                    Adds to your boxes in hand &amp; deducts from overall storage stock
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowChefReceiveBoxModal(false)}
+                className="text-slate-400 hover:text-slate-700 dark:hover:text-white p-1"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {chefBoxShortageAlert && (
+              <div className="bg-rose-50 dark:bg-rose-950/50 border border-rose-300 dark:border-rose-800 rounded-2xl p-3 text-xs font-black text-rose-800 dark:text-rose-200">
+                ⛔ Order blocked: This takeaway order needs <strong>{chefBoxShortageAlert.needed}</strong> box(es),
+                but you only have <strong>{chefBoxShortageAlert.available}</strong> left in hand. Add boxes below to continue.
+              </div>
+            )}
+
+            <div className="grid grid-cols-2 gap-2.5 text-xs">
+              <div className="bg-slate-50 dark:bg-slate-800 p-3 rounded-xl border border-slate-200 dark:border-slate-700">
+                <span className="text-slate-500 dark:text-slate-400 font-bold block">In Your Hand Now</span>
+                <strong className="text-base font-black text-slate-900 dark:text-white">{chefBoxStatus.boxesLeftInHand} boxes</strong>
+              </div>
+              <div className="bg-slate-50 dark:bg-slate-800 p-3 rounded-xl border border-slate-200 dark:border-slate-700">
+                <span className="text-slate-500 dark:text-slate-400 font-bold block">Overall Storage Stock</span>
+                <strong className={`text-base font-black ${
+                  livePackagingAudit.boxes.storageRemaining <= 0
+                    ? 'text-rose-600 dark:text-rose-400'
+                    : 'text-emerald-700 dark:text-emerald-400'
+                }`}>
+                  {livePackagingAudit.boxes.storageRemaining} boxes
+                </strong>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="text-xs font-black text-slate-700 dark:text-slate-200 block mb-1">Box Type</label>
+                <select
+                  value={chefReceiveBoxType}
+                  onChange={(e) => setChefReceiveBoxType(e.target.value)}
+                  className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2.5 text-xs font-black text-slate-900 dark:text-white"
+                >
+                  <option value="standard_box">📦 Standard Takeaway Box</option>
+                  <option value="chofan_box">🥡 Chao Fan Box</option>
+                </select>
+              </div>
+              <div>
+                <label className="text-xs font-black text-slate-700 dark:text-slate-200 block mb-1">Quantity Added *</label>
+                <input
+                  type="number"
+                  min="1"
+                  required
+                  autoFocus
+                  value={chefReceiveBoxQty}
+                  onChange={(e) => {
+                    setChefReceiveBoxQty(e.target.value);
+                    if (chefReceiveBoxError) setChefReceiveBoxError('');
+                  }}
+                  placeholder="e.g. 20"
+                  className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2.5 text-sm font-black text-slate-900 dark:text-white"
+                />
+                {chefReceiveBoxError && (
+                  <p className="text-[11px] font-black text-rose-600 dark:text-rose-400 mt-1">
+                    {chefReceiveBoxError}
+                  </p>
+                )}
+              </div>
+            </div>
+
+            <div>
+              <label className="text-xs font-black text-slate-700 dark:text-slate-200 block mb-1">Note (optional)</label>
+              <input
+                type="text"
+                value={chefReceiveBoxNote}
+                onChange={(e) => setChefReceiveBoxNote(e.target.value)}
+                placeholder="e.g. Took 1 pack from store"
+                className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-xs font-bold text-slate-900 dark:text-white"
+              />
+            </div>
+
+            <div className="flex gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setShowChefReceiveBoxModal(false)}
+                className="flex-1 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-black"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                className="flex-1 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black shadow-md"
+              >
+                Add Boxes to Hand
+              </button>
+            </div>
+          </form>
         </div>
       )}
 

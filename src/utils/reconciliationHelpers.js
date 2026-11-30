@@ -1038,3 +1038,221 @@ export function consolidateWaiterDebt(pendingDebts = [], newEntry) {
   const others = list.filter(d => !matchingIds.has(d.id));
   return [updatedPrimary, ...others];
 }
+
+// ============================================================================
+// DAILY CHEF BOXES IN HAND TRACKING & RECONCILIATION HELPERS
+// ============================================================================
+
+export const CHEF_BOX_DAILY_KEY = 'maraki_chef_box_daily_v1';
+
+export function loadChefBoxDailyMap() {
+  try {
+    const raw = localStorage.getItem(CHEF_BOX_DAILY_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) return parsed;
+    }
+  } catch (e) {}
+  return {};
+}
+
+export function saveChefBoxDailyMap(map) {
+  try {
+    localStorage.setItem(CHEF_BOX_DAILY_KEY, JSON.stringify(map || {}));
+  } catch (e) {}
+  return map || {};
+}
+
+export function countOrderTakeawayBoxes(order, menuLookup = {}, boxTypeOverrides = {}) {
+  if (!order || isCancelledOrder(order)) return 0;
+  const isHome = order.orderType === 'Home' || order.channel === 'In-Store Home';
+  if (isHome) return 0;
+  const items = Array.isArray(order.items) ? order.items : [];
+  if (items.length === 0) return Number(order.boxesCount || 0);
+  let total = 0;
+  items.forEach(item => {
+    const q = Number(item.qty || 0);
+    if (q <= 0) return;
+    const bt = getDishBoxType(item, menuLookup, boxTypeOverrides);
+    if (bt !== 'cup') total += q;
+  });
+  if (total === 0 && Number(order.boxesCount || 0) > 0) {
+    total = Number(order.boxesCount || 0);
+  }
+  return total;
+}
+
+export function computeChefDailyBoxStatus({
+  dateIso = toLocalIsoDate(new Date()),
+  orders = [],
+  menuItems = [],
+  dailyMap = null
+} = {}) {
+  const map = dailyMap || loadChefBoxDailyMap();
+  const menuLookup = {};
+  (menuItems || []).forEach(m => { if (m?.id) menuLookup[m.id] = m; });
+  const boxTypeOverrides = getDishBoxTypeMap();
+
+  const getDailyOrdersMetrics = (targetDate) => {
+    const takeawayOrders = [];
+    const homeOrders = [];
+    let takeawayBoxesUsed = 0;
+    (orders || []).forEach(o => {
+      if (isCancelledOrder(o)) return;
+      if (getOrderIsoDate(o) !== targetDate) return;
+      const isHome = o.orderType === 'Home' || o.channel === 'In-Store Home';
+      if (isHome) {
+        homeOrders.push(o);
+      } else {
+        const boxes = countOrderTakeawayBoxes(o, menuLookup, boxTypeOverrides);
+        if (boxes > 0 || (Array.isArray(o.items) && o.items.length > 0)) {
+          takeawayOrders.push(o);
+          takeawayBoxesUsed += boxes;
+        }
+      }
+    });
+    return { takeawayOrders, homeOrders, takeawayBoxesUsed };
+  };
+
+  const prevDates = Object.keys(map)
+    .filter(d => d < dateIso)
+    .sort((a, b) => b.localeCompare(a));
+  const prevDateIso = prevDates[0] || null;
+  let suggestedOpeningBoxes = 0;
+  if (prevDateIso) {
+    const prevEntry = map[prevDateIso];
+    const prevOpen = Number(prevEntry?.openingBoxesInHand || 0);
+    const prevRec = Array.isArray(prevEntry?.receivedToday)
+      ? prevEntry.receivedToday.reduce((s, r) => s + Number(r.qty || 0), 0)
+      : 0;
+    const prevUsed = getDailyOrdersMetrics(prevDateIso).takeawayBoxesUsed;
+    suggestedOpeningBoxes = Math.max(0, prevOpen + prevRec - prevUsed);
+  } else {
+    // Fallback to latest carry-over key if available
+    const prevNightCarry = localStorage.getItem(`maraki_boxes_carry_${dateIso}_Day`);
+    if (prevNightCarry !== null && !isNaN(Number(prevNightCarry))) {
+      suggestedOpeningBoxes = Math.max(0, Number(prevNightCarry));
+    }
+  }
+
+  const entry = map[dateIso] || null;
+  const isConfirmed = Boolean(entry?.openingConfirmedAt);
+  const openingBoxes = isConfirmed ? Number(entry.openingBoxesInHand || 0) : suggestedOpeningBoxes;
+  const receivedTodayList = Array.isArray(entry?.receivedToday) ? entry.receivedToday : [];
+  const receivedTodayTotal = receivedTodayList.reduce((s, r) => s + Number(r.qty || 0), 0);
+  const totalAvailableToday = openingBoxes + receivedTodayTotal;
+
+  const { takeawayOrders, homeOrders, takeawayBoxesUsed } = getDailyOrdersMetrics(dateIso);
+  const rawRemainingInHand = totalAvailableToday - takeawayBoxesUsed;
+  const boxesLeftInHand = Math.max(0, rawRemainingInHand);
+
+  return {
+    dateIso,
+    entry,
+    isConfirmed,
+    prevDateIso,
+    suggestedOpeningBoxes,
+    openingBoxes,
+    receivedTodayList,
+    receivedTodayTotal,
+    totalAvailableToday,
+    takeawayOrders,
+    takeawayOrdersCount: takeawayOrders.length,
+    homeOrders,
+    homeOrdersCount: homeOrders.length,
+    takeawayBoxesUsed,
+    rawRemainingInHand,
+    boxesLeftInHand,
+    hasMismatch: rawRemainingInHand < 0,
+    mismatchCount: rawRemainingInHand < 0 ? Math.abs(rawRemainingInHand) : 0
+  };
+}
+
+export function recordChefBoxOpening({
+  dateIso = toLocalIsoDate(new Date()),
+  ethDate = '',
+  openingBoxesInHand = 0,
+  staffName = 'Chef'
+} = {}) {
+  const map = loadChefBoxDailyMap();
+  const existing = map[dateIso] || {};
+  const nextMap = {
+    ...map,
+    [dateIso]: {
+      ...existing,
+      isoDate: dateIso,
+      ethDate: ethDate || existing.ethDate || '',
+      openingBoxesInHand: Math.max(0, Number(openingBoxesInHand) || 0),
+      openingConfirmedAt: new Date().toISOString(),
+      openingConfirmedBy: staffName,
+      receivedToday: Array.isArray(existing.receivedToday) ? existing.receivedToday : [],
+      lastUpdatedAt: new Date().toISOString()
+    }
+  };
+  return saveChefBoxDailyMap(nextMap);
+}
+
+export function recordChefBoxReceipt({
+  dateIso = toLocalIsoDate(new Date()),
+  ethDate = '',
+  qty = 0,
+  boxType = 'standard_box',
+  note = '',
+  staffName = 'Chef'
+} = {}) {
+  const cleanQty = Math.max(0, Number(qty) || 0);
+  if (cleanQty <= 0) return { dailyMap: loadChefBoxDailyMap(), manualIssues: [] };
+  const map = loadChefBoxDailyMap();
+  const existing = map[dateIso] || {
+    isoDate: dateIso,
+    ethDate,
+    openingBoxesInHand: 0,
+    openingConfirmedAt: new Date().toISOString(),
+    openingConfirmedBy: staffName,
+    receivedToday: []
+  };
+  const receiptEntry = {
+    id: `chef-box-${Date.now()}`,
+    qty: cleanQty,
+    boxType,
+    note: note || 'Received by Chef in Kitchen POS',
+    addedBy: staffName,
+    timestamp: new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true }),
+    createdAt: new Date().toISOString()
+  };
+  const nextMap = {
+    ...map,
+    [dateIso]: {
+      ...existing,
+      isoDate: dateIso,
+      ethDate: ethDate || existing.ethDate || '',
+      receivedToday: [...(Array.isArray(existing.receivedToday) ? existing.receivedToday : []), receiptEntry],
+      lastUpdatedAt: new Date().toISOString()
+    }
+  };
+  saveChefBoxDailyMap(nextMap);
+
+  // Also record into maraki_box_manual_issues_v1 so overall storage stock deducts cleanly
+  let manualIssues = [];
+  try {
+    manualIssues = JSON.parse(localStorage.getItem('maraki_box_manual_issues_v1') || '[]');
+    if (!Array.isArray(manualIssues)) manualIssues = [];
+  } catch (e) {
+    manualIssues = [];
+  }
+  const issueEntry = {
+    id: `iss-${Date.now()}`,
+    itemType: boxType === 'chofan_box' ? 'chofan_box' : 'standard_box',
+    qty: cleanQty,
+    shift: 'Chef POS',
+    note: note || `Chef received ${cleanQty} boxes in Kitchen POS`,
+    date: dateIso,
+    createdAt: new Date().toISOString()
+  };
+  const nextIssues = [issueEntry, ...manualIssues];
+  try {
+    localStorage.setItem('maraki_box_manual_issues_v1', JSON.stringify(nextIssues));
+  } catch (e) {}
+
+  return { dailyMap: nextMap, manualIssues: nextIssues };
+}

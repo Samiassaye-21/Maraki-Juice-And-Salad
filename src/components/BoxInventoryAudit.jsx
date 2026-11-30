@@ -15,7 +15,7 @@ import {
   Settings2,
   ClipboardCheck
 } from 'lucide-react';
-import { computePackagingAudit, getDishBoxType, getOrderIsoDate, toLocalIsoDate } from '../utils/reconciliationHelpers';
+import { computePackagingAudit, computeChefDailyBoxStatus, getDishBoxType, getOrderIsoDate, toLocalIsoDate } from '../utils/reconciliationHelpers';
 import { toEthiopianDateString } from './BusinessManagement';
 import { dbService } from '../lib/supabaseClient';
 
@@ -134,6 +134,14 @@ export default function BoxInventoryAudit({ orders = [], settlements = [], foodM
       manualIssuesOverride: manualIssues
     });
   }, [orders, settlements, foodMenu, purchases, manualIssues, thresholds, wasteBoxes, wasteChofanBoxes, wasteCups, refreshTick]);
+
+  const chefDailyStatus = useMemo(() => {
+    return computeChefDailyBoxStatus({
+      dateIso: toLocalIsoDate(new Date()),
+      orders,
+      menuItems: foodMenu
+    });
+  }, [orders, foodMenu, refreshTick]);
 
   const ITEM_META = {
     standard_box: {
@@ -440,6 +448,99 @@ export default function BoxInventoryAudit({ orders = [], settlements = [], foodM
             </button>
           );
         })}
+      </div>
+
+      {/* DAILY CHEF BOXES IN HAND & TAKEAWAY/HOME RECONCILIATION */}
+      <div className={`rounded-3xl p-5 border-2 shadow-xs space-y-4 ${
+        chefDailyStatus.hasMismatch
+          ? 'bg-rose-50/70 border-rose-400'
+          : 'bg-white border-emerald-200'
+      }`}>
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+          <div>
+            <h3 className="text-sm sm:text-base font-black text-slate-900 flex items-center gap-2">
+              <span>👩‍🍳 Daily Chef Boxes in Hand &amp; Order Reconciliation</span>
+              {chefDailyStatus.isConfirmed ? (
+                <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-black">
+                  Chef Confirmed Today
+                </span>
+              ) : (
+                <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-black">
+                  Awaiting Chef Start Confirmation
+                </span>
+              )}
+            </h3>
+            <p className="text-[11px] font-bold text-slate-500">
+              Tracks boxes Chef started with, boxes received during the day, takeaway orders vs home orders, and remaining boxes in her hand ({chefDailyStatus.dateIso})
+            </p>
+          </div>
+          {chefDailyStatus.hasMismatch ? (
+            <span className="px-3 py-1 rounded-xl bg-rose-600 text-white text-xs font-black">
+              🚨 Mismatch: {chefDailyStatus.mismatchCount} more box(es) ordered than Chef had!
+            </span>
+          ) : (
+            <span className="px-3 py-1 rounded-xl bg-emerald-100 text-emerald-800 text-xs font-black border border-emerald-300">
+              ✔ Boxes &amp; Orders Balanced
+            </span>
+          )}
+        </div>
+
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 text-xs">
+          <div className="bg-slate-50 p-3 rounded-2xl border border-slate-200">
+            <span className="text-slate-500 font-bold block">Chef Started With</span>
+            <strong className="text-lg font-black text-slate-900">{chefDailyStatus.openingBoxes}</strong>
+            <span className="text-[10px] text-slate-400 block">
+              {chefDailyStatus.prevDateIso ? `From ${chefDailyStatus.prevDateIso}` : 'Opening in hand'}
+            </span>
+          </div>
+          <div className="bg-slate-50 p-3 rounded-2xl border border-slate-200">
+            <span className="text-slate-500 font-bold block">Received Today</span>
+            <strong className="text-lg font-black text-emerald-700">+{chefDailyStatus.receivedTodayTotal}</strong>
+            <span className="text-[10px] text-slate-400 block">
+              {chefDailyStatus.receivedTodayList.length} receipt(s)
+            </span>
+          </div>
+          <div className="bg-slate-50 p-3 rounded-2xl border border-slate-200">
+            <span className="text-slate-500 font-bold block">Takeaway Orders</span>
+            <strong className="text-lg font-black text-slate-900">{chefDailyStatus.takeawayBoxesUsed} boxes</strong>
+            <span className="text-[10px] text-slate-400 block">
+              {chefDailyStatus.takeawayOrdersCount} takeaway order(s)
+            </span>
+          </div>
+          <div className="bg-slate-50 p-3 rounded-2xl border border-slate-200">
+            <span className="text-slate-500 font-bold block">Home (Dine-In)</span>
+            <strong className="text-lg font-black text-slate-700">{chefDailyStatus.homeOrdersCount} orders</strong>
+            <span className="text-[10px] text-slate-400 block">0 boxes used</span>
+          </div>
+          <div className={`p-3 rounded-2xl border ${
+            chefDailyStatus.hasMismatch
+              ? 'bg-rose-100 border-rose-300'
+              : 'bg-emerald-50 border-emerald-200'
+          }`}>
+            <span className="text-slate-600 font-bold block">Left in Chef&apos;s Hand</span>
+            <strong className={`text-lg font-black ${chefDailyStatus.hasMismatch ? 'text-rose-700' : 'text-emerald-800'}`}>
+              {chefDailyStatus.boxesLeftInHand} boxes
+            </strong>
+            <span className="text-[10px] text-slate-500 block">Carries over tomorrow</span>
+          </div>
+          <div className={`p-3 rounded-2xl border ${
+            audit.boxes.totalRemaining <= 0
+              ? 'bg-rose-100 border-rose-300'
+              : audit.boxes.status === 'low'
+                ? 'bg-amber-50 border-amber-300'
+                : 'bg-slate-50 border-slate-200'
+          }`}>
+            <span className="text-slate-600 font-bold block">Overall Box Stock</span>
+            <strong className={`text-lg font-black ${
+              audit.boxes.totalRemaining <= 0 ? 'text-rose-700' : 'text-slate-900'
+            }`}>
+              {audit.boxes.totalRemaining} boxes
+            </strong>
+            <span className="text-[10px] text-slate-500 block">
+              {audit.boxes.totalRemaining <= 0 ? '🚨 OUT OF STOCK' : `Store: ${audit.boxes.storageRemaining}`}
+            </span>
+          </div>
+        </div>
       </div>
 
       {/* LOW STOCK THRESHOLD & WASTE EDITOR */}

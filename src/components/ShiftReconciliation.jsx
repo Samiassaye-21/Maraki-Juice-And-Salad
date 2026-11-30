@@ -46,7 +46,8 @@ import {
   saveShiftDefaultWaiters,
   getWaiterPendingSummary,
   summarizeDebtItemCounts,
-  consolidateWaiterDebt
+  consolidateWaiterDebt,
+  computeChefDailyBoxStatus
 } from '../utils/reconciliationHelpers';
 import { formatEtb, isFoodItemForBeu, computeBeuPrice, roundPricePrecision } from '../utils/beuHelpers';
 import { dbService, isSupabaseConfigured } from '../lib/supabaseClient';
@@ -468,6 +469,14 @@ function loadActiveShiftSelector() {
     }
     return Array.from(map.values());
   }, [foodMenu]);
+
+  const chefDailyBoxStatus = useMemo(() => {
+    return computeChefDailyBoxStatus({
+      dateIso: selectedDate,
+      orders: resolvedOrders,
+      menuItems: dishesList
+    });
+  }, [selectedDate, resolvedOrders, dishesList]);
 
   const fullEditableMenuDishes = useMemo(() => {
     const map = new Map();
@@ -1366,7 +1375,7 @@ function loadActiveShiftSelector() {
       id: `txn-${Date.now()}-${Math.floor(Math.random()*1000)}`,
       channel: newTxnChannel,
       amount: amt,
-      time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+      time: new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true })
     };
 
     setBankTransfers(prev => [...prev, newEntry]);
@@ -2113,6 +2122,75 @@ function loadActiveShiftSelector() {
               </span>
             </div>
 
+          </div>
+
+          {/* DAILY CHEF BOXES IN HAND & TAKEAWAY vs HOME ORDERS SUMMARY */}
+          <div className={`rounded-2xl p-4 border transition-all space-y-3 ${
+            chefDailyBoxStatus.hasMismatch
+              ? 'bg-rose-50/70 border-rose-300'
+              : 'bg-emerald-50/40 border-emerald-200'
+          }`}>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 className="text-xs sm:text-sm font-black text-slate-900">
+                  👩‍🍳 Daily Chef Box Ledger ({selectedDate})
+                </h3>
+                <p className="text-[11px] font-bold text-slate-500">
+                  Day before + Boxes received today = Total available vs Takeaway orders &amp; Home (dine-in) orders
+                </p>
+              </div>
+              {!isShiftClosed && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setBoxesGiven(String(chefDailyBoxStatus.totalAvailableToday));
+                    setBoxesLeft(String(chefDailyBoxStatus.boxesLeftInHand));
+                  }}
+                  className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-black shadow-2xs transition-all"
+                >
+                  Apply Chef Box Count ({chefDailyBoxStatus.totalAvailableToday} → {chefDailyBoxStatus.boxesLeftInHand} left)
+                </button>
+              )}
+            </div>
+
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 text-xs">
+              <div className="bg-white p-2.5 rounded-xl border border-slate-200">
+                <span className="text-[10px] font-bold text-slate-500 block">Day Before / Start</span>
+                <strong className="text-sm font-black text-slate-900">{chefDailyBoxStatus.openingBoxes} boxes</strong>
+              </div>
+              <div className="bg-white p-2.5 rounded-xl border border-slate-200">
+                <span className="text-[10px] font-bold text-slate-500 block">Received Today</span>
+                <strong className="text-sm font-black text-emerald-700">+{chefDailyBoxStatus.receivedTodayTotal} boxes</strong>
+              </div>
+              <div className="bg-white p-2.5 rounded-xl border border-slate-200">
+                <span className="text-[10px] font-bold text-slate-500 block">Total Available</span>
+                <strong className="text-sm font-black text-slate-900">{chefDailyBoxStatus.totalAvailableToday} boxes</strong>
+              </div>
+              <div className="bg-white p-2.5 rounded-xl border border-slate-200">
+                <span className="text-[10px] font-bold text-slate-500 block">Takeaway Orders</span>
+                <strong className="text-sm font-black text-slate-900">
+                  {chefDailyBoxStatus.takeawayOrdersCount} ({chefDailyBoxStatus.takeawayBoxesUsed} boxes)
+                </strong>
+              </div>
+              <div className="bg-white p-2.5 rounded-xl border border-slate-200">
+                <span className="text-[10px] font-bold text-slate-500 block">Home Orders</span>
+                <strong className="text-sm font-black text-slate-700">{chefDailyBoxStatus.homeOrdersCount} (0 boxes)</strong>
+              </div>
+              <div className={`p-2.5 rounded-xl border ${
+                chefDailyBoxStatus.hasMismatch
+                  ? 'bg-rose-100 border-rose-300 text-rose-900'
+                  : 'bg-emerald-100/70 border-emerald-300 text-emerald-950'
+              }`}>
+                <span className="text-[10px] font-bold block">Left in Chef&apos;s Hand</span>
+                <strong className="text-sm font-black">{chefDailyBoxStatus.boxesLeftInHand} boxes</strong>
+              </div>
+            </div>
+
+            {chefDailyBoxStatus.hasMismatch && (
+              <div className="bg-rose-100 border border-rose-300 rounded-xl px-3 py-2 text-[11px] font-black text-rose-900">
+                🚨 Expected Takeaway Orders ({chefDailyBoxStatus.takeawayBoxesUsed} boxes) exceed Chef&apos;s declared + received boxes ({chefDailyBoxStatus.totalAvailableToday}) by {chefDailyBoxStatus.mismatchCount} box(es)!
+              </div>
+            )}
           </div>
 
           {/* LIVE CHEF SENT ORDERS CROSS-CHECK BAR */}

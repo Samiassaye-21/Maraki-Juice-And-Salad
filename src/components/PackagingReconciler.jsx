@@ -76,7 +76,7 @@ export default function PackagingReconciler({
       quantity: Number(wasteQty),
       reason: wasteReason,
       staff: wasteStaff,
-      timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+      timestamp: new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true })
     });
     setWasteQty(1);
     setShowWasteForm(false);
