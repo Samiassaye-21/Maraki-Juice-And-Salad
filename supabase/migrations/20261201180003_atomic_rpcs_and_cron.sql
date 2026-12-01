@@ -594,14 +594,14 @@ REVOKE ALL ON FUNCTION public.verify_staff_pin(TEXT, TEXT) FROM PUBLIC, anon, au
 -- --------------------------------------------------------------
 -- 7. Scheduled Idempotency Cleanup (pg_cron when available)
 -- --------------------------------------------------------------
-DO $$
+DO $do$
 BEGIN
   IF EXISTS (SELECT 1 FROM pg_extension WHERE extname = 'pg_cron') THEN
     PERFORM cron.schedule(
       'purge_old_idempotency_keys',
       '0 3 * * *',
-      $$DELETE FROM public.idempotency_keys WHERE created_at < NOW() - INTERVAL '7 days';$$
+      $cron$DELETE FROM public.idempotency_keys WHERE created_at < NOW() - INTERVAL '7 days';$cron$
     );
   END IF;
 END;
-$$;
+$do$;

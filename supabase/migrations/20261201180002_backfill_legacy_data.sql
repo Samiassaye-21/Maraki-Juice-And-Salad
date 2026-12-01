@@ -11,11 +11,11 @@ DECLARE
   v_recon_pin TEXT;
   v_owner_pin TEXT;
 BEGIN
-  SELECT COALESCE(NULLIF(trim(both '"' from value::text), ''), '0000')
+  SELECT COALESCE(NULLIF(trim(both '"' from trim(COALESCE(value #>> '{}', value::text))), ''), '0000')
     INTO v_chef_pin FROM public.app_state WHERE key = 'maraki_chef_pin' LIMIT 1;
-  SELECT COALESCE(NULLIF(trim(both '"' from value::text), ''), '1111')
+  SELECT COALESCE(NULLIF(trim(both '"' from trim(COALESCE(value #>> '{}', value::text))), ''), '1111')
     INTO v_recon_pin FROM public.app_state WHERE key IN ('maraki_reconciliation_pin', 'maraki_recon_pin') LIMIT 1;
-  SELECT COALESCE(NULLIF(trim(both '"' from value::text), ''), '1234')
+  SELECT COALESCE(NULLIF(trim(both '"' from trim(COALESCE(value #>> '{}', value::text))), ''), '1234')
     INTO v_owner_pin FROM public.app_state WHERE key IN ('maraki_owner_password', 'maraki_owner_pass') LIMIT 1;
 
   v_chef_pin := COALESCE(v_chef_pin, '0000');

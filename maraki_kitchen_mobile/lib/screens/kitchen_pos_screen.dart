@@ -410,7 +410,7 @@ class _KitchenPosScreenState extends State<KitchenPosScreen> {
       status: 'ተዘጋጅቶ ተወስዷል (Cooked & Taken)',
       ethiopianDate: _ethDate.formatted,
       beuOrderId: isBeu ? (beuOrderId.isEmpty ? 'BEU-Direct' : beuOrderId) : null,
-      paymentMethod: isBeu ? 'BEU Wallet' : 'Cash',
+      paymentMethod: isBeu ? 'BEU Account' : 'Kitchen Dispatch',
       totalAmount: totalAmount,
       boxesCount: frozenBoxes,
       cupsCount: frozenCups,
@@ -427,7 +427,10 @@ class _KitchenPosScreenState extends State<KitchenPosScreen> {
       _shiftType = finalShiftType;
     });
 
-    await KitchenSupabaseService.saveOrder(order);
+    final saved = await KitchenSupabaseService.saveOrder(order);
+    if (!saved && KitchenSupabaseService.isConfigured && mounted) {
+      _showSnack('⚠️ Failed to save order to Supabase');
+    }
     if (mounted) {
       await showOrderSuccessDialog(context: context, order: order);
     }

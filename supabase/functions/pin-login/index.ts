@@ -35,7 +35,11 @@ Deno.serve(async (req) => {
 
   try {
     const { role, pin } = await req.json();
-    if (!role || !pin) {
+    const rawRole = String(role || '').trim().toLowerCase();
+    const normalizedRole =
+      rawRole === 'shift' || rawRole === 'recon' ? 'reconciliation' : rawRole;
+    const cleanPin = String(pin ?? '').trim();
+    if (!normalizedRole || !cleanPin) {
       return new Response(JSON.stringify({ ok: false, error: 'ROLE_AND_PIN_REQUIRED' }), {
         status: 400,
         headers: { ...corsHeaders, 'Content-Type': 'application/json' },
@@ -63,8 +67,8 @@ Deno.serve(async (req) => {
     });
 
     const { data, error } = await admin.rpc('verify_staff_pin', {
-      p_role: String(role),
-      p_pin: String(pin),
+      p_role: normalizedRole,
+      p_pin: cleanPin,
     });
 
     if (error || !data?.ok) {
