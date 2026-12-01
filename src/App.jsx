@@ -306,6 +306,71 @@ export const MARAKI_REAL_FOOD_MENU = [
     imageUrl: '/menu-images/m16.jpg',
     description: 'በጥሩ ቅመም የተዘጋጀ ጣፋጭ የአኩሪ አተር ወጥ (ቴስቲሶያ)'
   },
+  {
+    id: 'm17',
+    name: 'የፍስክ ሰላጣ',
+    englishName: 'Non-Fasting Salad',
+    category: 'Salad',
+    itemType: 'food',
+    price: 380,
+    containerType: 'box',
+    isAvailable: true,
+    emoji: '🥗🍗',
+    imageUrl: '/menu-images/m1.jpg',
+    description: 'የፍስክ ሰላጣ በትኩስ አትክልትና ፕሮቲን'
+  },
+  {
+    id: 'm18',
+    name: 'የፍስክ ሰላጣ በሩዝ',
+    englishName: 'Non-Fasting Salad with Rice',
+    category: 'Salad',
+    itemType: 'food',
+    price: 400,
+    containerType: 'box',
+    isAvailable: true,
+    emoji: '🍚🍗',
+    imageUrl: '/menu-images/m4.jpg',
+    description: 'የፍስክ ሰላጣ ከሩዝ ጋር'
+  },
+  {
+    id: 'm19',
+    name: 'የሀብሀብ ቁርጥ',
+    englishName: 'Watermelon Slices',
+    category: 'Fresh Fruits / Kurt',
+    itemType: 'food',
+    price: 170,
+    containerType: 'box',
+    isAvailable: true,
+    emoji: '🍉',
+    imageUrl: '/menu-images/m13.jpg',
+    description: 'ትኩስ የተቆረጠ የሀብሀብ ቁርጥ'
+  },
+  {
+    id: 'm20',
+    name: 'የፓፓያ ቁርጥ',
+    englishName: 'Papaya Kurt',
+    category: 'Fresh Fruits / Kurt',
+    itemType: 'food',
+    price: 170,
+    containerType: 'box',
+    isAvailable: true,
+    emoji: '🥭',
+    imageUrl: '/menu-images/m13.jpg',
+    description: 'ትኩስ የተቆረጠ የፓፓያ ቁርጥ'
+  },
+  {
+    id: 'm21',
+    name: 'አትክልት',
+    englishName: 'Atkelt',
+    category: 'Fasting / Veggie Meals',
+    itemType: 'food',
+    price: 200,
+    containerType: 'box',
+    isAvailable: true,
+    emoji: '🥬🥕',
+    imageUrl: '/menu-images/m6.jpg',
+    description: 'የጾም ትኩስ አትክልት ምግብ'
+  },
   // Authentic Maraki Juices & Smoothies
   { 
     id: 'j1', 

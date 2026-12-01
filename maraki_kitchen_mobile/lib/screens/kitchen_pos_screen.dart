@@ -764,6 +764,8 @@ class _KitchenPosScreenState extends State<KitchenPosScreen> {
                                         ['Pasta & Rice', t.catPasta],
                                         ['Eggs & Firfir', t.catEggs],
                                         ['Sandwiches', t.catSandwiches],
+                                        ['Fresh Fruits / Kurt', widget.isAmharic ? 'ፍራፍሬ / ቁርጥ' : 'Fruits / Kurt'],
+                                        ['Fasting / Veggie Meals', widget.isAmharic ? 'የጾም / አትክልት' : 'Fasting / Veggie'],
                                       ])
                                         Padding(
                                           padding: const EdgeInsets.only(right: 6),

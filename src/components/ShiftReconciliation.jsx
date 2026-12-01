@@ -766,6 +766,22 @@ function loadActiveShiftSelector() {
     }, 0);
   }, [foodAssignments, dishesList]);
 
+  // BEU food orders count in physical boxes above, but are settled directly with Admin (excluded from cashier money totals)
+  const beuFoodExcludedFromShift = useMemo(() => {
+    return Object.entries(foodAssignments).reduce((sum, [dishId, qty]) => {
+      const beuQty = Math.min(
+        Number(qty || 0),
+        Number(chefSummary?.dishCounts?.[dishId]?.beuQty || 0)
+      );
+      if (beuQty <= 0) return sum;
+      const dish = dishesList.find(d => d.id === dishId);
+      const price = dish ? dish.price : 0;
+      return sum + (price * beuQty);
+    }, 0);
+  }, [foodAssignments, chefSummary, dishesList]);
+
+  const cashierAssignedFoodRevenue = Math.max(0, assignedFoodRevenue - beuFoodExcludedFromShift);
+
   const homePlateDishesList = useMemo(() => {
     return Object.entries(chefSummary?.dishCounts || {})
       .filter(([, info]) => Number(info.homeQty || 0) > 0)
@@ -786,7 +802,7 @@ function loadActiveShiftSelector() {
   }, [isShiftClosed, currentSavedSettlement, chefSummary]);
 
   const includedHomeFoodRevenue = includeHomePlateFood ? chefHomeFoodRevenue : 0;
-  const totalFoodRevenue = assignedFoodRevenue + includedHomeFoodRevenue;
+  const totalFoodRevenue = cashierAssignedFoodRevenue + includedHomeFoodRevenue;
 
   // Anti-Skimming Status: Balanced, Under-assigned, Over-assigned
   const boxDifference = totalAssignedBoxes - targetFoodSold;
@@ -3586,8 +3602,10 @@ function loadActiveShiftSelector() {
             </div>
 
             <div className="bg-zinc-900 p-3 rounded-md border border-zinc-800">
-              <span className="text-[10px] text-zinc-400 block">BEU Deduction</span>
-              <span className="text-red-400 font-semibold">-{beuDeliveryDeduction.toLocaleString()} ETB</span>
+              <span className="text-[10px] text-zinc-400 block">BEU Excluded (Admin)</span>
+              <span className="text-red-400 font-semibold">
+                -{(beuDeliveryDeduction + beuFoodExcludedFromShift).toLocaleString()} ETB
+              </span>
             </div>
 
             <div className="bg-zinc-900 p-3 rounded-md border border-zinc-800">

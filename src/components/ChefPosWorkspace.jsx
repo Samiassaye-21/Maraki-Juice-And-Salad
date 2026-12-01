@@ -64,7 +64,6 @@ export default function ChefPosWorkspace({
   onVoidOrder
 }) {
   const [typeScope, setTypeScope] = useState('All'); // 'All' | 'Juice' | 'Food'
-  const [paymentMethod, setPaymentMethod] = useState('Cash');
   const [inspectOrder, setInspectOrder] = useState(null);
   const [showAddWaiter, setShowAddWaiter] = useState(false);
   const searchInputRef = useRef(null);
@@ -81,7 +80,7 @@ export default function ChefPosWorkspace({
   }, []);
 
   const isBeu = selectedShiftType === 'BEU';
-  const effectivePayment = isBeu ? 'BEU Account' : paymentMethod;
+  const effectivePayment = isBeu ? 'BEU Account' : 'Kitchen Dispatch';
   const todayOrders = sentOrders.filter(o => o.ethiopianDate === orderEthDate.formatted);
 
   const visibleMenu = (filteredDishes || foodMenu).filter((item) => {
@@ -97,8 +96,16 @@ export default function ChefPosWorkspace({
     return true;
   });
 
-  const categories = ['All', 'Salad', 'Pasta & Rice', 'Eggs & Firfir', 'Sandwiches', 'Juices'];
-  const paymentOptions = isBeu ? ['BEU Account'] : ['Cash', 'Telebirr', 'CBE Birr', 'Adari'];
+  const categories = [
+    'All',
+    'Salad',
+    'Pasta & Rice',
+    'Eggs & Firfir',
+    'Sandwiches',
+    'Fresh Fruits / Kurt',
+    'Fasting / Veggie Meals',
+    'Juices'
+  ];
 
   const boxAlertClass =
     chefBoxStatus.boxesLeftInHand <= 0
@@ -476,24 +483,6 @@ export default function ChefPosWorkspace({
                 />
               )}
 
-              {/* Payment Method Selector */}
-              <div className={`grid gap-1 ${isBeu ? 'grid-cols-1' : 'grid-cols-4'}`}>
-                {paymentOptions.map((pm) => (
-                  <button
-                    key={pm}
-                    type="button"
-                    onClick={() => setPaymentMethod(pm)}
-                    className={`h-9 px-1.5 rounded-md text-[11px] font-medium border truncate transition-colors duration-100 ${
-                      effectivePayment === pm
-                        ? 'bg-zinc-950 text-white border-zinc-950'
-                        : 'bg-white text-zinc-700 border-zinc-200 hover:border-zinc-300'
-                    }`}
-                  >
-                    {pm === 'CBE Birr' ? 'CBE' : pm === 'BEU Account' ? 'BEU' : pm}
-                  </button>
-                ))}
-              </div>
-
               {/* 1-Tap Charge CTA */}
               <button
                 type="button"
@@ -516,7 +505,6 @@ export default function ChefPosWorkspace({
                   <th className="text-left">Order</th>
                   <th className="text-left">Shift</th>
                   <th className="text-left">Waiter</th>
-                  <th className="text-left">Payment</th>
                   <th className="text-right">Boxes</th>
                   <th className="text-right">Total</th>
                   <th className="text-right">Action</th>
@@ -525,7 +513,7 @@ export default function ChefPosWorkspace({
               <tbody>
                 {todayOrders.length === 0 ? (
                   <tr>
-                    <td colSpan={7} className="text-center py-12 text-zinc-500">
+                    <td colSpan={6} className="text-center py-12 text-zinc-500">
                       No orders recorded for {orderEthDate.formatted}.
                     </td>
                   </tr>
@@ -541,7 +529,6 @@ export default function ChefPosWorkspace({
                         <td className="font-medium tabular-nums">#{String(order.id).slice(-6).toUpperCase()}</td>
                         <td className="text-zinc-600">{order.shift}</td>
                         <td>{order.waiterName || 'Counter'}</td>
-                        <td className="text-zinc-600">{order.paymentMethod}</td>
                         <td className="text-right tabular-nums">{order.boxesCount || 0}</td>
                         <td className="text-right font-medium tabular-nums">
                           {formatEtb(order.totalAmount)} <span className="text-[11px] font-normal text-zinc-400">ETB</span>
@@ -600,7 +587,7 @@ export default function ChefPosWorkspace({
               ))}
             </div>
             <div className="flex items-center justify-between pt-2 border-t border-zinc-200 text-sm font-semibold">
-              <span>Total ({inspectOrder.paymentMethod})</span>
+              <span>Total</span>
               <span className="tabular-nums">
                 {formatEtb(inspectOrder.totalAmount)} <span className="text-[11px] font-normal text-zinc-400">ETB</span>
               </span>

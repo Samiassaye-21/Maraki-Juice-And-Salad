@@ -18,5 +18,10 @@ export const DEFAULT_RECONCILIATION_DISHES = [
   { id: 'm13', name: 'ፍሩት ፓንች', englishName: 'Fruit Punch', category: 'Salad', price: 320 },
   { id: 'm14', name: 'ፍርፍር', englishName: 'Firfir', category: 'Eggs & Firfir', price: 200 },
   { id: 'm15', name: 'ፓስታ በስጎ', englishName: 'Pasta with Sugo', category: 'Pasta & Rice', price: 200 },
-  { id: 'm16', name: 'ቴስቲሶያ', englishName: 'Tasty Soya', category: 'Eggs & Firfir', price: 200 }
+  { id: 'm16', name: 'ቴስቲሶያ', englishName: 'Tasty Soya', category: 'Eggs & Firfir', price: 200 },
+  { id: 'm17', name: 'የፍስክ ሰላጣ', englishName: 'Non-Fasting Salad', category: 'Salad', price: 380 },
+  { id: 'm18', name: 'የፍስክ ሰላጣ በሩዝ', englishName: 'Non-Fasting Salad with Rice', category: 'Salad', price: 400 },
+  { id: 'm19', name: 'የሀብሀብ ቁርጥ', englishName: 'Watermelon Slices', category: 'Fresh Fruits / Kurt', price: 170 },
+  { id: 'm20', name: 'የፓፓያ ቁርጥ', englishName: 'Papaya Kurt', category: 'Fresh Fruits / Kurt', price: 170 },
+  { id: 'm21', name: 'አትክልት', englishName: 'Atkelt', category: 'Fasting / Veggie Meals', price: 200 }
 ];

@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { clearAllBusinessData, getOrderIsoDate, getOrderShift, isDateInRange, toLocalIsoDate } from '../utils/reconciliationHelpers';
 import { getOrderBeuMetrics, roundPricePrecision } from '../utils/beuHelpers';
+import { loadIngredients, recordIngredientPurchase } from '../utils/ingredientInventoryEngine';
 import { dbService } from '../lib/supabaseClient';
 import { 
   Building, 
@@ -758,6 +759,36 @@ export default function BusinessManagement({
     });
   };
 
+  const trySyncExpenseToStock = async ({ title, qty, unit, unitPrice, totalCost, date, supplier = '', note = '' }) => {
+    const numQty = Number(qty) || 0;
+    if (!title || numQty <= 0) return false;
+    const q = String(title).trim().toLowerCase();
+    const list = loadIngredients();
+    const matched = list.find(i => {
+      const en = (i.englishName || '').trim().toLowerCase();
+      const am = (i.name || '').trim().toLowerCase();
+      return (en && (q === en || q.includes(en) || en.includes(q))) ||
+             (am && (q === am || q.includes(am)));
+    });
+    if (!matched) return false;
+    const res = await recordIngredientPurchase({
+      ingredientId: matched.id,
+      quantity: numQty,
+      unit: unit || matched.purchaseUnit,
+      purchasePrice: Number(unitPrice) || 0,
+      totalCost: Number(totalCost) || 0,
+      supplier,
+      purchaseDate: date || toLocalIsoDate(new Date()),
+      notes: note || `Auto-stocked from Expense: ${title}`,
+      receivedBy: 'Admin (Expense)'
+    });
+    if (res?.ok) {
+      window.dispatchEvent(new CustomEvent('maraki-supabase-synced'));
+      return true;
+    }
+    return false;
+  };
+
   // Pay/Receive Confirmation from Sheet
   const handleConfirmPaymentSheet = () => {
     if (isActionLocked || !activePaymentSheet) return;
@@ -809,6 +840,16 @@ export default function BusinessManagement({
         }
         return p;
       }));
+      trySyncExpenseToStock({
+        title: item.itemName,
+        qty: Number(qty) || item.quantity,
+        unit: item.unit || 'kg',
+        unitPrice: Number(unitPrice) || item.estimatedUnitPrice,
+        totalCost: actualTotal,
+        date: date || new Date().toISOString().split('T')[0],
+        supplier: item.supplier || '',
+        note: `Received from Purchase Plan (${item.supplier || 'Direct'})`
+      });
       triggerUndoableAction(`${item.itemName} ደርሷል (${actualTotal} ETB ተመዝግቧል)!`, () => {
         setActualExpenses(prev => prev.filter(e => e.id !== expenseId));
         setPurchasePlans(prev => prev.map(p => p.id === item.id ? { ...p, status: 'Planned' } : p));
@@ -978,6 +1019,17 @@ export default function BusinessManagement({
       const allIds = new Set(allNew.map(x => x.id));
       const grandTotal = baseAmt + laborAmt;
       setActualExpenses(prev => [...allNew, ...prev]);
+      if (qty > 0) {
+        trySyncExpenseToStock({
+          title: rawTitle,
+          qty,
+          unit: unitLabel,
+          unitPrice,
+          totalCost: baseAmt,
+          date: dateStr,
+          note: `Auto-stocked from Expense (${mainTitle})`
+        });
+      }
       triggerUndoableAction(
         laborAmt > 0
           ? `${mainTitle} + የጉልበት (${grandTotal.toLocaleString()} ETB) ተመዝግቧል!`

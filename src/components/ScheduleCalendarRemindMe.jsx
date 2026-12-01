@@ -206,93 +206,90 @@ export default function ScheduleCalendarRemindMe({
     };
   }, [calendarGrid, selectedDate]);
 
-  // Color mapper helper for pastel chips
+  // Color mapper helper for monochrome/semantic chips
   const getChipStyle = (color) => {
     switch (color) {
       case 'peach':
-        return 'bg-[#FFF3EA] border-[#FFE2CF] text-[#9A3412] hover:bg-[#FFE8D6]';
       case 'yellow':
-        return 'bg-[#FEFCE8] border-[#FEF08A] text-[#854D0E] hover:bg-[#FEF9C3]';
+        return 'bg-amber-50 dark:bg-amber-950/30 border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-300 hover:bg-amber-100';
       case 'pink':
-        return 'bg-[#FDF2F8] border-[#FECDD3] text-[#9F1239] hover:bg-[#FCE7F3]';
-      case 'purple':
-        return 'bg-[#F5F3FF] border-[#DDD6FE] text-[#5B21B6] hover:bg-[#EDE9FE]';
       case 'coral':
-        return 'bg-[#FFF1F2] border-[#FECDD3] text-[#BE123C] hover:bg-[#FFE4E6]';
+        return 'bg-rose-50 dark:bg-rose-950/30 border-rose-200 dark:border-rose-800 text-rose-800 dark:text-rose-300 hover:bg-rose-100';
       case 'mint':
+        return 'bg-emerald-50 dark:bg-emerald-950/30 border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-300 hover:bg-emerald-100';
+      case 'purple':
       default:
-        return 'bg-[#ECFDF5] border-[#A7F3D0] text-[#065F46] hover:bg-[#D1FAE5]';
+        return 'bg-zinc-100 dark:bg-zinc-800 border-zinc-200 dark:border-zinc-700 text-zinc-900 dark:text-zinc-100 hover:bg-zinc-200';
     }
   };
 
   const ethDateObj = toEthiopianDate(selectedDate);
 
   return (
-    <div className="w-full bg-[#EDE8F5] p-2 sm:p-5 md:p-7 rounded-[40px] text-slate-800 font-sans shadow-inner selection:bg-purple-200">
+    <div className="w-full bg-zinc-50 dark:bg-zinc-950 p-2 sm:p-4 rounded-lg text-zinc-900 dark:text-zinc-100 font-sans">
       
-      {/* MAIN SHELL CONTAINER (EXACT SOFT WHITE CURVED CARD) */}
-      <div className="bg-white rounded-[32px] sm:rounded-[36px] shadow-2xl border border-purple-100/80 overflow-hidden flex flex-col md:flex-row min-h-[750px]">
+      {/* MAIN SHELL CONTAINER (MONOCHROME ERP CARD) */}
+      <div className="bg-white dark:bg-zinc-900 rounded-lg border border-zinc-200 dark:border-zinc-800 overflow-hidden flex flex-col md:flex-row">
         
         {/* ============================================================== */}
-        {/* 1. LEFT SIDEBAR NAVIGATION (PURPLE RETRO STYLING)              */}
+        {/* 1. LEFT SIDEBAR NAVIGATION (MONOCHROME ERP)                    */}
         {/* ============================================================== */}
-        <aside className="w-full md:w-56 lg:w-60 bg-white p-5 md:p-6 border-b md:border-b-0 md:border-r border-purple-50 flex flex-col justify-between shrink-0">
+        <aside className="w-full md:w-52 lg:w-56 bg-zinc-50/70 dark:bg-zinc-900 p-4 md:p-5 border-b md:border-b-0 md:border-r border-zinc-200 dark:border-zinc-800 flex flex-col justify-between shrink-0">
           
-          <div className="space-y-8">
-            {/* BRAND LOGO: RemindMe. / Maraki. */}
-            <div className="flex items-center gap-3">
-              <div className="flex items-baseline">
-                <span className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">RemindMe</span>
-                <span className="w-2 h-2 rounded-full bg-[#6C5DD3] ml-0.5 inline-block"></span>
+          <div className="space-y-6">
+            {/* BRAND LOGO */}
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <span className="w-7 h-7 rounded-md bg-zinc-950 dark:bg-white text-white dark:text-zinc-950 flex items-center justify-center text-xs font-black">
+                  M
+                </span>
+                <div>
+                  <span className="text-sm font-black text-zinc-950 dark:text-white tracking-tight block leading-none">MARAKI</span>
+                  <span className="text-[10px] font-medium text-zinc-500 block">Operations Schedule</span>
+                </div>
               </div>
-              <div className="h-6 w-[2px] bg-[#6C5DD3]/30 rounded-full hidden sm:block"></div>
             </div>
 
             {/* NAV MENU ITEMS */}
-            <nav className="space-y-2">
-              {/* Dashboard */}
+            <nav className="space-y-1">
               <button
                 type="button"
                 onClick={() => onNavigateTab && onNavigateTab('home')}
-                className="w-full flex items-center gap-3.5 px-4 py-3 rounded-2xl text-xs sm:text-sm font-bold text-slate-500 hover:text-slate-900 hover:bg-purple-50/50 transition-all group"
+                className="w-full flex items-center gap-3 px-3 py-2 rounded-md text-xs font-medium text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors"
               >
-                <LayoutGrid className="w-4 h-4 text-slate-400 group-hover:text-[#6C5DD3] transition-colors" />
+                <LayoutGrid className="w-4 h-4" />
                 <span>Dashboard</span>
               </button>
 
-              {/* Schedule (ACTIVE PURPLE PILL) */}
               <button
                 type="button"
-                className="w-full flex items-center gap-3.5 px-4 py-3 rounded-2xl text-xs sm:text-sm font-black bg-[#6C5DD3] text-white shadow-lg shadow-[#6C5DD3]/30 transition-all scale-[1.02]"
+                className="w-full flex items-center gap-3 px-3 py-2 rounded-md text-xs font-semibold bg-zinc-950 dark:bg-white text-white dark:text-zinc-950 transition-colors"
               >
-                <Calendar className="w-4 h-4 text-white" />
-                <span>Schedule</span>
+                <Calendar className="w-4 h-4" />
+                <span>Full Schedule</span>
               </button>
 
-              {/* Classroom / Kitchen */}
               <button
                 type="button"
                 onClick={() => onOpenKitchen && onOpenKitchen()}
-                className="w-full flex items-center gap-3.5 px-4 py-3 rounded-2xl text-xs sm:text-sm font-bold text-slate-500 hover:text-slate-900 hover:bg-purple-50/50 transition-all group"
+                className="w-full flex items-center gap-3 px-3 py-2 rounded-md text-xs font-medium text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors"
               >
-                <GraduationCap className="w-4 h-4 text-slate-400 group-hover:text-[#6C5DD3] transition-colors" />
-                <span>Classroom</span>
+                <Utensils className="w-4 h-4" />
+                <span>Kitchen POS</span>
               </button>
 
-              {/* Setting */}
               <button
                 type="button"
                 onClick={() => onOpenSettings && onOpenSettings()}
-                className="w-full flex items-center gap-3.5 px-4 py-3 rounded-2xl text-xs sm:text-sm font-bold text-slate-500 hover:text-slate-900 hover:bg-purple-50/50 transition-all group"
+                className="w-full flex items-center gap-3 px-3 py-2 rounded-md text-xs font-medium text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors"
               >
-                <Settings className="w-4 h-4 text-slate-400 group-hover:text-[#6C5DD3] transition-colors" />
-                <span>Setting</span>
+                <Settings className="w-4 h-4" />
+                <span>Settings</span>
               </button>
             </nav>
           </div>
 
-          {/* LOG OUT BUTTON AT BOTTOM */}
-          <div className="pt-6 border-t border-purple-50 mt-6">
+          <div className="pt-4 border-t border-zinc-200 dark:border-zinc-800 mt-4">
             <button
               type="button"
               onClick={() => {
@@ -301,7 +298,7 @@ export default function ScheduleCalendarRemindMe({
                   window.location.reload();
                 }
               }}
-              className="flex items-center gap-3 px-4 py-2.5 rounded-2xl text-xs sm:text-sm font-bold text-slate-500 hover:text-rose-600 hover:bg-rose-50/50 transition-all w-full"
+              className="flex items-center gap-2.5 px-3 py-2 rounded-md text-xs font-medium text-zinc-500 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition-colors w-full"
             >
               <LogOut className="w-4 h-4" />
               <span>Log out</span>
@@ -310,63 +307,51 @@ export default function ScheduleCalendarRemindMe({
         </aside>
 
         {/* ============================================================== */}
-        {/* 2. CENTER & RIGHT WORKSPACE (FLEXIBLE WORK AREA)               */}
+        {/* 2. CENTER & RIGHT WORKSPACE                                    */}
         {/* ============================================================== */}
-        <div className="flex-1 flex flex-col xl:flex-row overflow-hidden bg-white">
+        <div className="flex-1 flex flex-col xl:flex-row bg-white dark:bg-zinc-900">
           
           {/* MAIN CALENDAR COLUMN */}
-          <main className="flex-1 p-4 sm:p-7 md:p-8 space-y-6 overflow-y-auto">
+          <main className="flex-1 p-4 sm:p-6 space-y-5">
             
-            {/* TOP GREETING & SEARCH BAR */}
-            <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4">
+            {/* TOP HEADER & SEARCH BAR */}
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
               <div>
-                <h1 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">
-                  Hello, Angkasa
+                <h1 className="text-lg sm:text-xl font-semibold text-zinc-950 dark:text-white tracking-tight">
+                  Schedule &amp; Shift Calendar
                 </h1>
-                <p className="text-xs text-slate-400 font-bold mt-0.5">
-                  You are doing greate. Keep practicing !
+                <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
+                  Full monthly view of shift obligations, purchases, reminders, and daily sales
                 </p>
               </div>
 
-              {/* Search Bar with Purple Circular Search Button */}
-              <div className="flex items-center gap-3">
+              <div className="flex items-center gap-2">
                 <div className="relative flex items-center w-full sm:w-64">
                   <input
                     type="text"
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
-                    placeholder="Search event, activities..."
-                    className="w-full bg-[#FAF9FD] border border-purple-100 rounded-full pl-4 pr-11 py-2 text-xs font-bold text-slate-800 placeholder:text-slate-300 outline-none focus:border-[#6C5DD3] transition-colors"
+                    placeholder="Search events, bills, shifts..."
+                    className="w-full h-9 bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-md pl-3 pr-9 text-xs text-zinc-900 dark:text-white placeholder:text-zinc-400 outline-none focus:border-zinc-950 dark:focus:border-white transition-colors"
                   />
-                  <button
-                    type="button"
-                    className="absolute right-1 w-7 h-7 rounded-full bg-[#6C5DD3] text-white flex items-center justify-center hover:bg-[#5B4DBF] transition-all shadow-md shadow-[#6C5DD3]/30"
-                  >
-                    <Search className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-
-                {/* Profile Avatar */}
-                <div className="w-9 h-9 rounded-full overflow-hidden border-2 border-purple-100 shadow-sm shrink-0 bg-purple-100 flex items-center justify-center text-sm font-black text-[#6C5DD3]">
-                  👑
+                  <Search className="w-3.5 h-3.5 text-zinc-400 absolute right-3 pointer-events-none" />
                 </div>
               </div>
             </div>
 
-            {/* CONTROLS ROW: [Month | Week | Day]  +  Month Title < >  +  + Add */}
-            <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4 pt-2">
+            {/* CONTROLS ROW: [Month | Week | Day]  +  Month Title  +  + Add */}
+            <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
               
-              {/* Segmented Controls: Month | Week | Day */}
-              <div className="flex items-center bg-[#F4F0FD] p-1 rounded-2xl self-start">
+              <div className="flex items-center bg-zinc-100 dark:bg-zinc-800 p-1 rounded-md border border-zinc-200 dark:border-zinc-700">
                 {['Month', 'Week', 'Day'].map((m) => (
                   <button
                     key={m}
                     type="button"
                     onClick={() => setViewMode(m.toLowerCase())}
-                    className={`px-4 py-1.5 rounded-xl text-xs font-black transition-all ${
+                    className={`px-3 py-1 rounded text-xs font-medium transition-colors ${
                       viewMode === m.toLowerCase()
-                        ? 'bg-[#6C5DD3] text-white shadow-md shadow-[#6C5DD3]/25'
-                        : 'text-slate-500 hover:text-slate-800'
+                        ? 'bg-zinc-950 dark:bg-white text-white dark:text-zinc-950'
+                        : 'text-zinc-600 dark:text-zinc-300 hover:text-zinc-950 dark:hover:text-white'
                     }`}
                   >
                     {m}
@@ -374,58 +359,37 @@ export default function ScheduleCalendarRemindMe({
                 ))}
               </div>
 
-              {/* Month Title & Nav Arrows */}
-              <div className="flex items-center gap-3 self-center sm:self-auto text-center sm:text-left">
+              <div className="flex items-center gap-2">
                 <div>
-                  <h2 className="text-base sm:text-lg font-black text-slate-900 tracking-tight leading-tight">
-                    January 2022
+                  <h2 className="text-sm sm:text-base font-semibold text-zinc-950 dark:text-white leading-tight">
+                    ኅዳር 2019 ዓ.ም
                   </h2>
-                  <span className="text-[10px] text-purple-600 font-bold block">
-                    ኅዳር 2019 ዓ.ም (November 2026)
+                  <span className="text-[11px] text-zinc-500 dark:text-zinc-400 block">
+                    Nov 10 – Dec 9, 2026 (Full 30 Days)
                   </span>
-                </div>
-                <div className="flex items-center gap-1">
-                  <button
-                    type="button"
-                    onClick={() => alert('Previous month')}
-                    className="w-7 h-7 rounded-full bg-[#F4F0FD] hover:bg-purple-100 text-slate-700 flex items-center justify-center transition-all active:scale-95"
-                  >
-                    <ChevronLeft className="w-4 h-4 text-slate-600" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => alert('Next month')}
-                    className="w-7 h-7 rounded-full bg-[#F4F0FD] hover:bg-purple-100 text-slate-700 flex items-center justify-center transition-all active:scale-95"
-                  >
-                    <ChevronRight className="w-4 h-4 text-slate-600" />
-                  </button>
                 </div>
               </div>
 
-              {/* + Add Button */}
-              <div className="self-end sm:self-auto">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setIsRightPanelOpen(true);
-                    setEventTitle('');
-                  }}
-                  className="px-5 py-2 rounded-2xl bg-[#6C5DD3] hover:bg-[#5B4DBF] text-white text-xs font-black flex items-center gap-1.5 shadow-md shadow-[#6C5DD3]/30 transition-all active:scale-95"
-                >
-                  <Plus className="w-3.5 h-3.5 stroke-[3]" />
-                  <span>+ Add</span>
-                </button>
-              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setIsRightPanelOpen(true);
+                  setEventTitle('');
+                }}
+                className="px-3.5 h-9 rounded-md bg-zinc-950 dark:bg-white hover:bg-zinc-800 dark:hover:bg-zinc-200 text-white dark:text-zinc-950 text-xs font-medium flex items-center gap-1.5 transition-colors"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>Add Event</span>
+              </button>
 
             </div>
 
             {/* ============================================================ */}
-            {/* 3. CALENDAR GRID (7 COLUMNS SUN TO SAT)                      */}
+            {/* 3. FULL CALENDAR GRID (ALL 35 CELLS VISIBLE, NO TRUNCATION)  */}
             {/* ============================================================ */}
-            <div className="border border-purple-50 rounded-3xl overflow-hidden shadow-xs">
+            <div className="border border-zinc-200 dark:border-zinc-800 rounded-md overflow-hidden">
               
-              {/* 7 Days of Week Header */}
-              <div className="grid grid-cols-7 text-center py-3 bg-[#FAF9FD] border-b border-purple-50 font-bold text-xs text-slate-400">
+              <div className="grid grid-cols-7 text-center py-2.5 bg-zinc-50 dark:bg-zinc-800/70 border-b border-zinc-200 dark:border-zinc-800 font-medium text-xs text-zinc-500 dark:text-zinc-400">
                 <div>Sun</div>
                 <div>Mon</div>
                 <div>Tue</div>
@@ -435,19 +399,17 @@ export default function ScheduleCalendarRemindMe({
                 <div>Sat</div>
               </div>
 
-              {/* 35 Calendar Cells Grid */}
-              <div className="grid grid-cols-7 auto-rows-fr divide-x divide-y divide-purple-50/80 bg-white">
+              <div className="grid grid-cols-7 auto-rows-fr divide-x divide-y divide-zinc-200 dark:divide-zinc-800 bg-white dark:bg-zinc-900">
                 {calendarGrid.map((cell, idx) => {
                   const isSelected = selectedDate === cell.isoDate && cell.isCurrentMonth;
-                  const isDay21 = cell.dayNum === 21 && cell.isCurrentMonth; // The highlighted date in the user's reference mockup!
 
                   if (!cell.isCurrentMonth) {
                     return (
                       <div
                         key={idx}
-                        className="min-h-[90px] sm:min-h-[115px] p-2 bg-[#FAF9FD]/40 text-slate-300 text-xs font-bold select-none"
+                        className="min-h-[88px] sm:min-h-[105px] p-2 bg-zinc-50/50 dark:bg-zinc-950/40 text-zinc-300 dark:text-zinc-600 text-xs font-medium select-none"
                       >
-                        <span className="text-[11px] block text-right pr-1">{cell.dayNum}</span>
+                        <span className="text-[11px] block text-right pr-1 tabular-nums">{cell.dayNum}</span>
                       </div>
                     );
                   }
@@ -459,81 +421,71 @@ export default function ScheduleCalendarRemindMe({
                         setSelectedDate(cell.isoDate);
                         setIsRightPanelOpen(true);
                       }}
-                      className={`min-h-[90px] sm:min-h-[115px] p-1.5 sm:p-2 transition-all cursor-pointer flex flex-col justify-between group hover:bg-[#FAF9FD] ${
-                        isSelected ? 'bg-purple-50/40 ring-2 ring-inset ring-[#6C5DD3]' : 'bg-white'
+                      className={`min-h-[88px] sm:min-h-[105px] p-1.5 sm:p-2 transition-colors cursor-pointer flex flex-col justify-between group hover:bg-zinc-50 dark:hover:bg-zinc-800/50 ${
+                        isSelected ? 'bg-zinc-100/80 dark:bg-zinc-800/80 ring-2 ring-inset ring-zinc-950 dark:ring-white' : ''
                       }`}
                     >
-                      {/* Cell Header with Date Number */}
                       <div className="flex items-center justify-end">
                         <span
-                          className={`text-xs font-bold w-6 h-6 rounded-full flex items-center justify-center transition-all ${
-                            isSelected || isDay21
-                              ? 'bg-[#6C5DD3] text-white font-black shadow-md shadow-[#6C5DD3]/30 scale-105'
-                              : 'text-slate-700 group-hover:text-[#6C5DD3]'
+                          className={`text-xs font-semibold w-6 h-6 rounded-md flex items-center justify-center tabular-nums transition-colors ${
+                            isSelected
+                              ? 'bg-zinc-950 dark:bg-white text-white dark:text-zinc-950'
+                              : 'text-zinc-700 dark:text-zinc-300'
                           }`}
                         >
                           {cell.dayNum}
                         </span>
                       </div>
 
-                      {/* Event Chips inside the cell (Pastel styling matching RemindMe) */}
                       <div className="space-y-1 mt-1">
-                        
-                        {/* Custom Reminders */}
                         {cell.reminders.map((rem) => (
                           <div
                             key={rem.id}
-                            className={`px-1.5 py-0.5 rounded-lg border text-[10px] font-bold truncate transition-all shadow-2xs ${getChipStyle(rem.color)}`}
+                            className={`px-1.5 py-0.5 rounded border text-[10px] font-medium truncate ${getChipStyle(rem.color)}`}
                             title={`${rem.title} (${rem.fromTime})`}
                           >
                             <span className="truncate">{rem.title}</span>
                           </div>
                         ))}
 
-                        {/* Scheduled Obligations (Rent, Bills, Salaries) */}
                         {cell.bills.map((b) => (
                           <div
                             key={b.id}
-                            className="px-1.5 py-0.5 rounded-lg border text-[10px] font-bold truncate bg-[#FEFCE8] border-[#FEF08A] text-[#854D0E]"
+                            className="px-1.5 py-0.5 rounded border text-[10px] font-medium truncate bg-amber-50 dark:bg-amber-950/30 border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-300"
                             title={`${b.name} (${b.amount} ETB)`}
                           >
                             <span className="truncate">{b.name}</span>
                           </div>
                         ))}
 
-                        {/* Fruit Purchases */}
                         {cell.purchases.map((p) => (
                           <div
                             key={p.id}
-                            className="px-1.5 py-0.5 rounded-lg border text-[10px] font-bold truncate bg-[#FFF3EA] border-[#FFE2CF] text-[#9A3412]"
+                            className="px-1.5 py-0.5 rounded border text-[10px] font-medium truncate bg-zinc-100 dark:bg-zinc-800 border-zinc-200 dark:border-zinc-700 text-zinc-800 dark:text-zinc-200"
                             title={`${p.itemName} (${p.estimatedTotal} ETB)`}
                           >
                             <span className="truncate">🍏 {p.itemName}</span>
                           </div>
                         ))}
 
-                        {/* Staff Salaries */}
                         {cell.salaries.length > 0 && (
                           <div
-                            className="px-1.5 py-0.5 rounded-lg border text-[10px] font-bold truncate bg-[#FDF2F8] border-[#FECDD3] text-[#9F1239]"
+                            className="px-1.5 py-0.5 rounded border text-[10px] font-medium truncate bg-rose-50 dark:bg-rose-950/30 border-rose-200 dark:border-rose-800 text-rose-800 dark:text-rose-300"
                             title="Staff Salaries"
                           >
                             <span className="truncate">👥 ደመወዝ</span>
                           </div>
                         )}
 
-                        {/* POS Sales (if any) */}
                         {cell.daySales > 0 && (
                           <div
-                            className="px-1.5 py-0.5 rounded-lg border text-[10px] font-bold truncate bg-[#ECFDF5] border-[#A7F3D0] text-[#065F46]"
+                            className="px-1.5 py-0.5 rounded border text-[10px] font-semibold truncate tabular-nums bg-emerald-50 dark:bg-emerald-950/30 border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300"
                             title={`Sales: +${cell.daySales} ETB`}
                           >
-                            <span className="truncate">+${cell.daySales.toLocaleString()}</span>
+                            <span className="truncate">+{cell.daySales.toLocaleString()} ETB</span>
                           </div>
                         )}
-
                       </div>
-
                     </div>
                   );
                 })}
@@ -547,45 +499,44 @@ export default function ScheduleCalendarRemindMe({
           {/* 3. RIGHT PANEL (EVENT/REMINDER CREATOR & MINI CALENDAR)        */}
           {/* ============================================================== */}
           {isRightPanelOpen && (
-            <aside className="w-full xl:w-80 bg-[#FAF9FD] p-5 sm:p-6 border-t xl:border-t-0 xl:border-l border-purple-100 flex flex-col justify-between space-y-5 animate-in slide-in-from-right duration-200">
+            <aside className="w-full xl:w-80 bg-zinc-50 dark:bg-zinc-900/80 p-5 border-t xl:border-t-0 xl:border-l border-zinc-200 dark:border-zinc-800 flex flex-col justify-between space-y-5">
               
-              <div className="space-y-5">
+              <div className="space-y-4">
                 
-                {/* Top Purple Accent Progress Line & Dismiss (X) */}
-                <div className="flex items-center gap-2">
-                  <div className="flex-1 h-2 rounded-full bg-[#6C5DD3]"></div>
+                <div className="flex items-center justify-between pb-2 border-b border-zinc-200 dark:border-zinc-800">
+                  <span className="text-xs font-semibold text-zinc-950 dark:text-white">New Event / Reminder</span>
                   <button
                     type="button"
                     onClick={() => setIsRightPanelOpen(false)}
-                    className="w-6 h-6 rounded-full bg-rose-100 hover:bg-rose-200 text-rose-600 flex items-center justify-center transition-all"
+                    className="w-6 h-6 rounded-md bg-zinc-200 dark:bg-zinc-800 hover:bg-zinc-300 dark:hover:bg-zinc-700 text-zinc-700 dark:text-zinc-300 flex items-center justify-center transition-colors"
                     title="Close Panel"
                   >
                     <X className="w-3.5 h-3.5" />
                   </button>
                 </div>
 
-                {/* For Selector: [ Remainders ]  [ Event ]  [ + ] */}
+                {/* For Selector */}
                 <div className="space-y-1.5">
-                  <span className="text-[11px] font-bold text-slate-400 block">For</span>
-                  <div className="flex items-center gap-2">
+                  <span className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400 block">Type</span>
+                  <div className="flex items-center gap-1.5">
                     <button
                       type="button"
                       onClick={() => setEventType('Remainders')}
-                      className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all ${
+                      className={`px-3 py-1.5 rounded-md text-xs font-medium border transition-colors ${
                         eventType === 'Remainders'
-                          ? 'bg-[#EAE4FB] text-[#6C5DD3] border border-purple-200'
-                          : 'bg-white text-slate-600 border border-slate-200 hover:border-purple-200'
+                          ? 'bg-zinc-950 dark:bg-white text-white dark:text-zinc-950 border-zinc-950 dark:border-white'
+                          : 'bg-white dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300 border-zinc-200 dark:border-zinc-700'
                       }`}
                     >
-                      Remainders
+                      Reminders
                     </button>
                     <button
                       type="button"
                       onClick={() => setEventType('Event')}
-                      className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all ${
+                      className={`px-3 py-1.5 rounded-md text-xs font-medium border transition-colors ${
                         eventType === 'Event'
-                          ? 'bg-[#EAE4FB] text-[#6C5DD3] border border-purple-200'
-                          : 'bg-white text-slate-600 border border-slate-200 hover:border-purple-200'
+                          ? 'bg-zinc-950 dark:bg-white text-white dark:text-zinc-950 border-zinc-950 dark:border-white'
+                          : 'bg-white dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300 border-zinc-200 dark:border-zinc-700'
                       }`}
                     >
                       Event
@@ -596,7 +547,7 @@ export default function ScheduleCalendarRemindMe({
                         const custom = prompt('Enter custom tag name:');
                         if (custom) setEventType(custom);
                       }}
-                      className="px-2.5 py-1.5 rounded-xl text-xs font-bold border border-dashed border-slate-300 text-slate-400 hover:border-[#6C5DD3] hover:text-[#6C5DD3] transition-all"
+                      className="px-2.5 py-1.5 rounded-md text-xs font-medium border border-dashed border-zinc-300 dark:border-zinc-700 text-zinc-500 hover:text-zinc-900 dark:hover:text-white transition-colors"
                     >
                       +
                     </button>
@@ -604,27 +555,26 @@ export default function ScheduleCalendarRemindMe({
                 </div>
 
                 {/* Title Input */}
-                <div className="space-y-1.5">
-                  <span className="text-[11px] font-bold text-slate-400 block">Title</span>
+                <div className="space-y-1">
+                  <span className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400 block">Title</span>
                   <input
                     type="text"
                     value={eventTitle}
                     onChange={(e) => setEventTitle(e.target.value)}
                     placeholder="Enter event or reminder title..."
-                    className="w-full bg-white border border-slate-200 rounded-xl px-3.5 py-2 text-xs font-bold text-slate-800 placeholder:text-slate-300 outline-none focus:border-[#6C5DD3] transition-colors shadow-2xs"
+                    className="w-full h-9 bg-white dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-md px-3 text-xs text-zinc-900 dark:text-white placeholder:text-zinc-400 outline-none focus:border-zinc-950 dark:focus:border-white"
                   />
                 </div>
 
                 {/* Time and Date Section */}
                 <div className="space-y-2">
-                  <span className="text-[11px] font-bold text-slate-400 block">Time and Date</span>
+                  <span className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400 block">Time and Date</span>
                   
-                  {/* From & To Chips */}
                   <div className="flex items-center gap-2">
-                    <div className="flex-1 bg-white border border-slate-200 rounded-xl p-2 flex items-center justify-between text-xs">
+                    <div className="flex-1 bg-white dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-md p-2 flex items-center justify-between text-xs">
                       <div>
-                        <span className="text-[9px] text-slate-400 block font-bold">From</span>
-                        <span className="font-bold text-slate-700">{fromTime}</span>
+                        <span className="text-[9px] text-zinc-400 block">From</span>
+                        <span className="font-medium text-zinc-800 dark:text-zinc-200">{fromTime}</span>
                       </div>
                       <button
                         type="button"
@@ -632,16 +582,16 @@ export default function ScheduleCalendarRemindMe({
                           const t = prompt('Set From Time:', fromTime);
                           if (t) setFromTime(t);
                         }}
-                        className="text-slate-400 hover:text-slate-600 text-xs"
+                        className="text-zinc-400 hover:text-zinc-700 dark:hover:text-white text-xs"
                       >
                         ×
                       </button>
                     </div>
 
-                    <div className="flex-1 bg-white border border-slate-200 rounded-xl p-2 flex items-center justify-between text-xs">
+                    <div className="flex-1 bg-white dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-md p-2 flex items-center justify-between text-xs">
                       <div>
-                        <span className="text-[9px] text-slate-400 block font-bold">To</span>
-                        <span className="font-bold text-slate-700">{toTime}</span>
+                        <span className="text-[9px] text-zinc-400 block">To</span>
+                        <span className="font-medium text-zinc-800 dark:text-zinc-200">{toTime}</span>
                       </div>
                       <button
                         type="button"
@@ -649,30 +599,26 @@ export default function ScheduleCalendarRemindMe({
                           const t = prompt('Set To Time:', '02.00 pm');
                           if (t) setToTime(t);
                         }}
-                        className="text-slate-400 hover:text-slate-600 text-xs"
+                        className="text-zinc-400 hover:text-zinc-700 dark:hover:text-white text-xs"
                       >
                         ×
                       </button>
                     </div>
                   </div>
 
-                  {/* INTERACTIVE MINI CALENDAR PICKER (EXACT REPLICA FROM REFERENCE) */}
-                  <div className="bg-white border border-purple-50 rounded-2xl p-3 shadow-xs space-y-1">
-                    
-                    {/* Mini Calendar Weekday Header */}
-                    <div className="grid grid-cols-7 text-center font-bold text-[10px] text-slate-400 py-1">
+                  {/* FULL INTERACTIVE MINI CALENDAR (NON-SCROLLABLE, ALL DAYS VISIBLE) */}
+                  <div className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-md p-3 space-y-1">
+                    <div className="grid grid-cols-7 text-center font-medium text-[10px] text-zinc-400 py-1">
                       <div>Su</div><div>Mo</div><div>Tu</div><div>We</div><div>Th</div><div>Fr</div><div>Sa</div>
                     </div>
 
-                    {/* Mini Calendar 35 Cells */}
                     <div className="grid grid-cols-7 text-center text-[11px]">
                       {calendarGrid.map((cell, mIdx) => {
                         const isMiniSelected = selectedDate === cell.isoDate && cell.isCurrentMonth;
-                        const isMiniDay21 = cell.dayNum === 21 && cell.isCurrentMonth;
 
                         if (!cell.isCurrentMonth) {
                           return (
-                            <span key={mIdx} className="text-slate-300 py-1">
+                            <span key={mIdx} className="text-zinc-300 dark:text-zinc-600 py-1 tabular-nums">
                               {cell.dayNum}
                             </span>
                           );
@@ -683,10 +629,10 @@ export default function ScheduleCalendarRemindMe({
                             key={mIdx}
                             type="button"
                             onClick={() => setSelectedDate(cell.isoDate)}
-                            className={`py-1 rounded-full text-[11px] font-bold flex items-center justify-center transition-all ${
-                              isMiniSelected || isMiniDay21
-                                ? 'bg-[#6C5DD3] text-white font-black shadow-md shadow-[#6C5DD3]/30'
-                                : 'text-slate-700 hover:bg-purple-50'
+                            className={`py-1 rounded-md text-[11px] font-medium tabular-nums flex items-center justify-center transition-colors ${
+                              isMiniSelected
+                                ? 'bg-zinc-950 dark:bg-white text-white dark:text-zinc-950 font-semibold'
+                                : 'text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800'
                             }`}
                           >
                             {cell.dayNum}
@@ -694,60 +640,57 @@ export default function ScheduleCalendarRemindMe({
                         );
                       })}
                     </div>
-
                   </div>
 
                 </div>
 
                 {/* Location Input */}
-                <div className="space-y-1.5">
-                  <span className="text-[11px] font-bold text-slate-400 block">Location</span>
+                <div className="space-y-1">
+                  <span className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400 block">Location</span>
                   <input
                     type="text"
                     value={eventLocation}
                     onChange={(e) => setEventLocation(e.target.value)}
-                    placeholder="Enter location / room..."
-                    className="w-full bg-white border border-slate-200 rounded-xl px-3.5 py-2 text-xs font-bold text-slate-800 placeholder:text-slate-300 outline-none focus:border-[#6C5DD3] transition-colors shadow-2xs"
+                    placeholder="Enter location / station..."
+                    className="w-full h-9 bg-white dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-md px-3 text-xs text-zinc-900 dark:text-white placeholder:text-zinc-400 outline-none focus:border-zinc-950 dark:focus:border-white"
                   />
                 </div>
 
-                {/* Submit Reminder Button */}
                 <button
                   type="button"
                   onClick={handleAddReminder}
-                  className="w-full py-2.5 rounded-xl bg-[#6C5DD3] hover:bg-[#5B4DBF] text-white text-xs font-black shadow-md shadow-[#6C5DD3]/30 transition-all active:scale-95"
+                  className="w-full h-10 rounded-md bg-zinc-950 dark:bg-white hover:bg-zinc-800 dark:hover:bg-zinc-200 text-white dark:text-zinc-950 text-xs font-semibold transition-colors"
                 >
                   + Add Event / Reminder
                 </button>
 
               </div>
 
-              {/* SELECTED DATE SUMMARY & AUDIT LIST */}
-              <div className="pt-4 border-t border-purple-100 space-y-2">
+              {/* SELECTED DATE FULL SCHEDULE & AUDIT LIST (NO TRUNCATION) */}
+              <div className="pt-4 border-t border-zinc-200 dark:border-zinc-800 space-y-2">
                 <div className="flex items-center justify-between text-xs">
-                  <span className="font-black text-slate-800">
+                  <span className="font-semibold text-zinc-950 dark:text-white">
                     {ethDateObj.formatted}
                   </span>
-                  <span className="text-[10px] text-slate-400 font-bold">
+                  <span className="text-[10px] text-zinc-500 font-medium tabular-nums">
                     {selectedDayCell.reminders.length + selectedDayCell.bills.length + selectedDayCell.purchases.length} Items
                   </span>
                 </div>
 
-                {/* Itemized List for Selected Day */}
-                <div className="max-h-40 overflow-y-auto space-y-1.5 pr-1 text-xs">
+                <div className="space-y-1.5 text-xs">
                   {selectedDayCell.reminders.map((rem) => (
                     <div
                       key={rem.id}
-                      className="p-2 rounded-xl bg-white border border-purple-100 flex items-center justify-between gap-2 shadow-2xs"
+                      className="p-2 rounded-md bg-white dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 flex items-center justify-between gap-2"
                     >
-                      <div className="truncate">
-                        <span className="font-bold text-slate-800 block truncate">{rem.title}</span>
-                        <span className="text-[10px] text-slate-400 font-bold block">{rem.fromTime} • {rem.location}</span>
+                      <div className="min-w-0">
+                        <span className="font-medium text-zinc-900 dark:text-white block truncate">{rem.title}</span>
+                        <span className="text-[10px] text-zinc-500 block">{rem.fromTime} • {rem.location}</span>
                       </div>
                       <button
                         type="button"
                         onClick={() => handleDeleteReminder(rem.id)}
-                        className="text-slate-300 hover:text-rose-500 p-1"
+                        className="text-zinc-400 hover:text-rose-600 p-1 shrink-0"
                         title="Delete reminder"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
@@ -758,16 +701,16 @@ export default function ScheduleCalendarRemindMe({
                   {selectedDayCell.bills.map((b) => (
                     <div
                       key={b.id}
-                      className="p-2 rounded-xl bg-[#FEFCE8] border border-[#FEF08A] flex items-center justify-between gap-2"
+                      className="p-2 rounded-md bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 flex items-center justify-between gap-2"
                     >
-                      <div className="truncate">
-                        <span className="font-bold text-[#854D0E] block truncate">🏢 {b.name}</span>
-                        <span className="text-[10px] text-amber-700 block">{b.amount} ETB</span>
+                      <div className="min-w-0">
+                        <span className="font-medium text-amber-900 dark:text-amber-200 block truncate">🏢 {b.name}</span>
+                        <span className="text-[10px] text-amber-700 dark:text-amber-400 block tabular-nums">{b.amount} ETB</span>
                       </div>
                       <button
                         type="button"
                         onClick={() => onInitiatePayment && onInitiatePayment('bill', b, b.amount)}
-                        className="text-[10px] font-black text-emerald-700 hover:underline"
+                        className="text-[10px] font-semibold text-emerald-700 dark:text-emerald-400 hover:underline shrink-0"
                       >
                         Pay →
                       </button>
@@ -775,7 +718,7 @@ export default function ScheduleCalendarRemindMe({
                   ))}
 
                   {selectedDayCell.reminders.length === 0 && selectedDayCell.bills.length === 0 && (
-                    <div className="text-center py-4 text-slate-400 text-[11px] font-bold">
+                    <div className="text-center py-3 text-zinc-400 text-[11px]">
                       No events logged for this date.
                     </div>
                   )}
