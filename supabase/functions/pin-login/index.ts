@@ -44,7 +44,7 @@ Deno.serve(async (req) => {
 
     const supabaseUrl = Deno.env.get('SUPABASE_URL') ?? '';
     const secretKey = Deno.env.get('SUPABASE_SECRET_KEY') ?? Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '';
-    const jwtSecret = Deno.env.get('SUPABASE_JWT_SECRET') ?? '';
+    const jwtSecret = Deno.env.get('JWT_SECRET') ?? Deno.env.get('SUPABASE_JWT_SECRET') ?? '';
 
     if (!supabaseUrl || !secretKey || !jwtSecret) {
       return new Response(JSON.stringify({ ok: false, error: 'SERVER_MISCONFIGURED' }), {
