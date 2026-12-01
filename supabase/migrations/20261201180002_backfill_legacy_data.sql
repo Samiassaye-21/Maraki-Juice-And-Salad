@@ -29,9 +29,9 @@ BEGIN
   ON CONFLICT (id) DO NOTHING;
 
   INSERT INTO public.staff_credentials (staff_id, pin_hash) VALUES
-    ('staff-chef', crypt(v_chef_pin, gen_salt('bf'))),
-    ('staff-recon', crypt(v_recon_pin, gen_salt('bf'))),
-    ('staff-owner', crypt(v_owner_pin, gen_salt('bf')))
+    ('staff-chef', extensions.crypt(v_chef_pin, extensions.gen_salt('bf'))),
+    ('staff-recon', extensions.crypt(v_recon_pin, extensions.gen_salt('bf'))),
+    ('staff-owner', extensions.crypt(v_owner_pin, extensions.gen_salt('bf')))
   ON CONFLICT (staff_id) DO NOTHING;
 END;
 $$;

@@ -565,7 +565,7 @@ BEGIN
     );
   END IF;
 
-  IF v_rec.pin_hash = crypt(COALESCE(p_pin, ''), v_rec.pin_hash) THEN
+  IF v_rec.pin_hash = extensions.crypt(COALESCE(p_pin, ''), v_rec.pin_hash) THEN
     UPDATE public.staff_credentials
     SET failed_attempts = 0, locked_until = NULL, updated_at = NOW()
     WHERE staff_id = v_rec.id;
