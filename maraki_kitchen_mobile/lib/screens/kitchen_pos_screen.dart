@@ -1006,7 +1006,7 @@ class _KitchenPosScreenState extends State<KitchenPosScreen> {
                           children: [
                             Expanded(
                               child: _SummaryCard(
-                                label: 'Orders',
+                                label: widget.isAmharic ? 'ትዕዛዞች' : 'Orders',
                                 value: '${todayOrders.length}',
                                 isDark: isDark,
                               ),
@@ -1014,7 +1014,7 @@ class _KitchenPosScreenState extends State<KitchenPosScreen> {
                             const SizedBox(width: 8),
                             Expanded(
                               child: _SummaryCard(
-                                label: 'Boxes Used',
+                                label: widget.isAmharic ? 'የወጡ ቦክሶች' : 'Boxes Used',
                                 value: '${boxStatus.takeawayBoxesUsed}',
                                 isDark: isDark,
                               ),
@@ -1022,7 +1022,7 @@ class _KitchenPosScreenState extends State<KitchenPosScreen> {
                             const SizedBox(width: 8),
                             Expanded(
                               child: _SummaryCard(
-                                label: 'Sales',
+                                label: widget.isAmharic ? 'ሽያጭ' : 'Sales',
                                 value: '${formatEtb(todayOrders.fold<double>(0, (s, o) => s + o.totalAmount))} ETB',
                                 isDark: isDark,
                               ),
@@ -1118,7 +1118,9 @@ class _KitchenPosScreenState extends State<KitchenPosScreen> {
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
                                   Text(
-                                    '$cartQty item(s) • View Order',
+                                    widget.isAmharic
+                                        ? '$cartQty ምግብ(ቦች) • ትዕዛዝ እይ'
+                                        : '$cartQty item(s) • View Order',
                                     style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: const Color(0xFF059669)),
                                   ),
                                   const Icon(Icons.keyboard_arrow_up_rounded, size: 16, color: Color(0xFF059669)),

@@ -400,36 +400,48 @@ Future<EthiopianDate?> showEthiopianDatePickerModal({
                 onChanged: (v) => setState(() => monthId = v ?? monthId),
               ),
               const SizedBox(height: 10),
-              Row(
-                children: [
-                  Expanded(
-                    child: DropdownButtonFormField<int>(
-                      value: day,
-                      decoration: InputDecoration(
-                        labelText: 'ቀን (Day)',
-                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+              DropdownButtonFormField<int>(
+                value: year,
+                decoration: InputDecoration(
+                  labelText: 'ዓመት (Year)',
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                ),
+                items: [year - 1, year, year + 1]
+                    .map((y) => DropdownMenuItem(value: y, child: Text('$y')))
+                    .toList(),
+                onChanged: (v) => setState(() => year = v ?? year),
+              ),
+              const SizedBox(height: 10),
+              GridView.count(
+                crossAxisCount: 6,
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                mainAxisSpacing: 4,
+                crossAxisSpacing: 4,
+                childAspectRatio: 1.25,
+                children: List.generate(mObj.maxDays, (i) => i + 1).map((d) {
+                  final sel = day == d;
+                  return InkWell(
+                    onTap: () => setState(() => day = d),
+                    borderRadius: BorderRadius.circular(8),
+                    child: Container(
+                      decoration: BoxDecoration(
+                        color: sel ? const Color(0xFF059669) : Colors.grey.withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(8),
                       ),
-                      items: List.generate(mObj.maxDays, (i) => i + 1)
-                          .map((d) => DropdownMenuItem(value: d, child: Text('$d')))
-                          .toList(),
-                      onChanged: (v) => setState(() => day = v ?? day),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: DropdownButtonFormField<int>(
-                      value: year,
-                      decoration: InputDecoration(
-                        labelText: 'ዓመት (Year)',
-                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                      child: Center(
+                        child: Text(
+                          '$d',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w900,
+                            color: sel ? Colors.white : null,
+                          ),
+                        ),
                       ),
-                      items: [year - 1, year, year + 1]
-                          .map((y) => DropdownMenuItem(value: y, child: Text('$y')))
-                          .toList(),
-                      onChanged: (v) => setState(() => year = v ?? year),
                     ),
-                  ),
-                ],
+                  );
+                }).toList(),
               ),
             ],
           ),
@@ -510,9 +522,9 @@ Future<Map<String, dynamic>?> showCheckoutWizardModal({
                 children: [
                   Text(
                     step == 1
-                        ? '1/3 • Service Type'
+                        ? (isAmharic ? '1/3 • የአገልግሎት ዓይነት' : '1/3 • Service Type')
                         : step == 2
-                            ? '2/3 • Shift & Channel'
+                            ? (isAmharic ? '2/3 • ፈረቃ እና መስመር' : '2/3 • Shift & Channel')
                             : '3/3 • ${t.selectWaiter}',
                     style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900),
                   ),
@@ -624,7 +636,7 @@ Future<Map<String, dynamic>?> showCheckoutWizardModal({
                   if (step > 1)
                     OutlinedButton(
                       onPressed: () => setState(() => step--),
-                      child: const Text('Back'),
+                      child: Text(isAmharic ? 'ተመለስ' : 'Back'),
                     ),
                   if (step > 1) const SizedBox(width: 10),
                   Expanded(
@@ -648,7 +660,7 @@ Future<Map<String, dynamic>?> showCheckoutWizardModal({
                         }
                       },
                       child: Text(
-                        step < 3 ? 'Next' : t.submitOrder,
+                        step < 3 ? (isAmharic ? 'ቀጣይ' : 'Next') : t.submitOrder,
                         style: const TextStyle(fontWeight: FontWeight.w900),
                       ),
                     ),

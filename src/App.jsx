@@ -5064,7 +5064,7 @@ export default function App() {
                   ቀን {modalDay}
                 </span>
               </div>
-              <div className="grid grid-cols-6 gap-1.5 max-h-36 overflow-y-auto p-1 bg-slate-50/60 rounded-2xl border border-slate-100">
+              <div className="grid grid-cols-6 gap-1 p-1.5 bg-slate-50/60 rounded-2xl border border-slate-100">
                 {Array.from({ length: Number(modalMonthId) === 13 ? 6 : 30 }, (_, i) => i + 1).map(dayNum => {
                   const isSelected = Number(modalDay) === dayNum;
                   return (
@@ -5072,7 +5072,7 @@ export default function App() {
                       key={dayNum}
                       type="button"
                       onClick={() => setModalDay(dayNum)}
-                      className={`py-2 rounded-xl text-xs font-black transition-all ${
+                      className={`py-1.5 rounded-xl text-xs font-black transition-all ${
                         isSelected
                           ? 'bg-emerald-600 text-white shadow-md scale-105'
                           : 'bg-white hover:bg-emerald-50 text-slate-800 border border-slate-200'
