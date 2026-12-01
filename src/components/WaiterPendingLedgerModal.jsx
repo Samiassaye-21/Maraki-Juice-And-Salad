@@ -1,34 +1,15 @@
 import React, { useState, useMemo } from 'react';
-import { 
-  X, 
-  Check, 
-  CheckCircle2, 
-  Clock, 
-  DollarSign, 
-  Filter, 
-  Search, 
-  Plus, 
-  Minus, 
-  Trash2, 
-  Printer, 
-  Download, 
-  User, 
-  ArrowRight, 
-  Sparkles, 
-  AlertTriangle, 
-  FileText, 
-  ChevronDown,
-  RotateCcw,
-  Receipt
-} from 'lucide-react';
-import { toEthiopianDateString } from './BusinessManagement';
-import { DEFAULT_JUICE_PRICE, DEFAULT_RECONCILIATION_DISHES } from './ShiftReconciliation';
+import { Plus, Search } from 'lucide-react';
+import { toEthiopianDateString } from '../utils/ethiopianDate';
+import { DEFAULT_JUICE_PRICE, DEFAULT_RECONCILIATION_DISHES } from '../data/reconciliationDefaults';
 import {
   getWaiterPendingSummary,
   consolidateWaiterDebt,
-  summarizeDebtItemCounts,
   getDishBoxType
 } from '../utils/reconciliationHelpers';
+import { dbService } from '../lib/supabaseClient';
+import Drawer from './ui/Drawer';
+import ConfirmButton from './ui/ConfirmButton';
 
 export const DEFAULT_WAITERS_LIST = [
   'አቤል (Waiter Abel)',
@@ -56,128 +37,68 @@ export default function WaiterPendingLedgerModal({
     const saved = Number(localStorage.getItem('maraki_standard_juice_price'));
     return saved > 0 ? saved : DEFAULT_JUICE_PRICE;
   }, [standardJuicePrice]);
-  const [waiterFilter, setWaiterFilter] = useState('all');
-  const [statusFilter, setStatusFilter] = useState('pending'); // 'all' | 'pending' | 'completed'
-  const [itemTypeFilter, setItemTypeFilter] = useState('all'); // 'all' | 'food' | 'juice'
-  const [searchQuery, setSearchQuery] = useState('');
-  
-  const menuFoodItems = useMemo(() => {
-    return (foodMenu || []).filter(item => getDishBoxType(item) !== 'cup');
-  }, [foodMenu]);
 
+  const [waiterFilter, setWaiterFilter] = useState('all');
+  const [statusFilter, setStatusFilter] = useState('pending');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [showAddForm, setShowAddForm] = useState(false);
+
+  const menuFoodItems = useMemo(
+    () => (foodMenu || []).filter(item => getDishBoxType(item) !== 'cup'),
+    [foodMenu]
+  );
   const menuJuiceItems = useMemo(() => {
     const juices = (foodMenu || []).filter(item => getDishBoxType(item) === 'cup');
     if (juices.length > 0) return juices;
-    return [
-      {
-        id: 'juice-cup',
-        name: 'መደበኛ ጁስ',
-        englishName: 'Juice Cup',
-        price: effectiveJuicePrice,
-        itemType: 'juice',
-        containerType: 'cup'
-      }
-    ];
+    return [{ id: 'juice-cup', name: 'መደበኛ ጁስ', englishName: 'Juice Cup', price: effectiveJuicePrice, itemType: 'juice', containerType: 'cup' }];
   }, [foodMenu, effectiveJuicePrice]);
 
-  // New Manual Debt Modal State
-  const [showAddForm, setShowAddForm] = useState(false);
-  const [newWaiter, setNewWaiter] = useState(DEFAULT_WAITERS_LIST[0]);
-  const [newItemType, setNewItemType] = useState('food'); // 'food' | 'juice'
+  const [newWaiter, setNewWaiter] = useState(() => {
+    const first = waitersList[0];
+    return typeof first === 'string' ? first : (first?.fullName || DEFAULT_WAITERS_LIST[0]);
+  });
+  const [newItemType, setNewItemType] = useState('food');
   const [newDishId, setNewDishId] = useState('');
   const [newUnits, setNewUnits] = useState(1);
   const [newCustomPrice, setNewCustomPrice] = useState(0);
   const [newShift, setNewShift] = useState('Day');
-  const [newDate, setNewDate] = useState(() => new Date().toISOString().split('T')[0]);
+  const [newDate, setNewDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [newNotes, setNewNotes] = useState('');
 
-  // Active item list for current tab (Food vs Juice from Menu)
-  const activeMenuOptions = newItemType === 'juice' ? menuJuiceItems : menuFoodItems;
+  const availableItems = newItemType === 'juice' ? menuJuiceItems : menuFoodItems;
+  const selectedDish = availableItems.find(d => d.id === newDishId) || availableItems[0];
 
-  // Selected menu item helper
-  const selectedDish = useMemo(() => {
-    if (!newDishId) return null;
-    return activeMenuOptions.find(d => d.id === newDishId) || null;
-  }, [newDishId, activeMenuOptions]);
-
-  // Handle switching between Food and Juice tabs cleanly
-  const handleItemTypeSwitch = (nextType) => {
-    setNewItemType(nextType);
-    setNewDishId('');
-    setNewCustomPrice(nextType === 'juice' ? effectiveJuicePrice : 0);
-  };
-
-  // Handle menu item change to update price from menu
-  const handleDishChange = (dishId) => {
-    setNewDishId(dishId);
-    const dish = activeMenuOptions.find(d => d.id === dishId);
-    if (dish) {
-      setNewCustomPrice(Number(dish.price) || (newItemType === 'juice' ? effectiveJuicePrice : 0));
-    } else {
-      setNewCustomPrice(newItemType === 'juice' ? effectiveJuicePrice : 0);
-    }
-  };
-
-  // Metrics Calculations (accurately counts Food & Juice even inside consolidated debts)
   const metrics = useMemo(() => {
-    const active = pendingDebts.filter(d => d.status === 'pending');
-    const completed = pendingDebts.filter(d => d.status === 'completed');
-
-    const totalPendingAmount = active.reduce((sum, d) => sum + (Number(d.remainingAmount) || 0), 0);
-    const totalRecoveredAmount = completed.reduce((sum, d) => sum + (Number(d.totalAmount) || 0), 0);
-
-    let activeFoodUnits = 0;
-    let activeJuiceUnits = 0;
-    active.forEach(d => {
-      const counts = summarizeDebtItemCounts(d);
-      activeFoodUnits += counts.foodUnits;
-      activeJuiceUnits += counts.juiceUnits;
+    let activeAmount = 0;
+    let activeCount = 0;
+    let settledAmount = 0;
+    pendingDebts.forEach(d => {
+      if (d.status === 'pending') {
+        activeAmount += Number(d.remainingAmount || 0);
+        activeCount += 1;
+      } else {
+        settledAmount += Number(d.totalAmount || 0);
+      }
     });
-
-    const uniqueWaitersWithDebt = new Set(active.map(d => d.waiterName)).size;
-
-    return {
-      activeCount: active.length,
-      completedCount: completed.length,
-      totalPendingAmount,
-      totalRecoveredAmount,
-      activeFoodUnits,
-      activeJuiceUnits,
-      uniqueWaitersWithDebt
-    };
+    return { activeAmount, activeCount, settledAmount };
   }, [pendingDebts]);
 
-  // Filtered debts list
   const filteredDebts = useMemo(() => {
     return pendingDebts.filter(debt => {
-      // Status filter
       if (statusFilter !== 'all' && debt.status !== statusFilter) return false;
-      
-      // Waiter filter
       if (waiterFilter !== 'all' && debt.waiterName !== waiterFilter) return false;
-      
-      // Item type filter
-      if (itemTypeFilter !== 'all' && debt.itemType !== itemTypeFilter) return false;
-      
-      // Search query (waiter name, dish name, shift, date)
       if (searchQuery.trim()) {
         const q = searchQuery.toLowerCase();
-        const matchesName = (debt.waiterName || '').toLowerCase().includes(q);
-        const matchesDish = (debt.dishName || '').toLowerCase().includes(q);
-        const matchesDate = (debt.date || '').toLowerCase().includes(q);
-        if (!matchesName && !matchesDish && !matchesDate) return false;
+        const hay = `${debt.waiterName || ''} ${debt.dishName || ''} ${debt.date || ''}`.toLowerCase();
+        if (!hay.includes(q)) return false;
       }
-      
       return true;
     });
-  }, [pendingDebts, waiterFilter, statusFilter, itemTypeFilter, searchQuery]);
+  }, [pendingDebts, waiterFilter, statusFilter, searchQuery]);
 
-  // Unique list of waiters who have debts
   const availableWaiters = useMemo(() => {
     const set = new Set();
-    pendingDebts.forEach(d => {
-      if (d.waiterName) set.add(d.waiterName);
-    });
+    pendingDebts.forEach(d => d.waiterName && set.add(d.waiterName));
     waitersList.forEach(w => {
       const name = typeof w === 'string' ? w : (w.fullName || w.amharic);
       if (name) set.add(name);
@@ -185,24 +106,9 @@ export default function WaiterPendingLedgerModal({
     return Array.from(set);
   }, [pendingDebts, waitersList]);
 
-  // ACTION: Add New Manual Debt (consolidates into existing pending entry for that waiter + shift)
-  const selectedWaiterExistingSummary = useMemo(() => {
-    return getWaiterPendingSummary(pendingDebts, newWaiter, newShift);
-  }, [pendingDebts, newWaiter, newShift]);
-
-  const draftNewDebtTotal = useMemo(() => {
-    const units = Math.max(1, Number(newUnits) || 1);
-    const fallbackPrice = newItemType === 'juice' ? effectiveJuicePrice : 0;
-    const unitPrice = Number(newCustomPrice || selectedDish?.price || fallbackPrice);
-    return units * unitPrice;
-  }, [newUnits, newItemType, effectiveJuicePrice, newCustomPrice, selectedDish]);
-
   const handleCreateManualDebt = (e) => {
     e.preventDefault();
-    if (!selectedDish) {
-      window.alert(newItemType === 'juice' ? 'Please choose a Juice item from the menu.' : 'Please choose a Food dish from the menu.');
-      return;
-    }
+    if (!selectedDish) return;
     const units = Math.max(1, Number(newUnits) || 1);
     const unitPrice = Number(newCustomPrice || selectedDish.price || (newItemType === 'juice' ? effectiveJuicePrice : 0));
     const total = units * unitPrice;
@@ -215,7 +121,7 @@ export default function WaiterPendingLedgerModal({
       dishName: selectedDish.englishName && selectedDish.englishName !== selectedDish.name
         ? `${selectedDish.name} (${selectedDish.englishName})`
         : selectedDish.name,
-      unitPrice: unitPrice,
+      unitPrice,
       totalUnits: units,
       remainingUnits: units,
       totalAmount: total,
@@ -227,8 +133,7 @@ export default function WaiterPendingLedgerModal({
       notes: newNotes.trim()
     };
 
-    const updated = consolidateWaiterDebt(pendingDebts, newTicket);
-    onUpdateDebts(updated);
+    onUpdateDebts(consolidateWaiterDebt(pendingDebts, newTicket));
     setShowAddForm(false);
     setNewDishId('');
     setNewCustomPrice(0);
@@ -236,671 +141,292 @@ export default function WaiterPendingLedgerModal({
     setNewUnits(1);
   };
 
-  // ACTION: Mark Fully Settled (Paid)
-  const handleSettleFull = (debtId) => {
-    const updated = pendingDebts.map(d => {
-      if (d.id === debtId) {
-        return {
-          ...d,
-          remainingUnits: 0,
-          remainingAmount: 0,
-          status: 'completed',
-          settledAt: new Date().toISOString()
-        };
-      }
-      return d;
-    });
+  const handleSettleFull = (debt) => {
+    const updated = pendingDebts.map(d =>
+      d.id === debt.id
+        ? { ...d, remainingUnits: 0, remainingAmount: 0, status: 'completed', settledAt: new Date().toISOString() }
+        : d
+    );
     onUpdateDebts(updated);
+    if (debt.accountId) {
+      dbService.settleAdariRpc(debt.accountId, Math.round(Number(debt.remainingAmount || 0) * 100), 'Cash');
+    }
+    onSelectForRecovery?.(debt);
   };
 
-  // ACTION: Settle 1 or more units
-  const handlePartialSettle = (debtId, count = 1) => {
+  const handlePartialSettle = (debt, count = 1) => {
+    const settledAmount = Math.min(Number(debt.remainingAmount || 0), count * Number(debt.unitPrice || 0));
     const updated = pendingDebts.map(d => {
-      if (d.id === debtId) {
-        const nextUnits = Math.max(0, d.remainingUnits - count);
-        const nextAmount = nextUnits * d.unitPrice;
-        return {
-          ...d,
-          remainingUnits: nextUnits,
-          remainingAmount: nextAmount,
-          status: nextUnits === 0 ? 'completed' : 'pending',
-          settledAt: nextUnits === 0 ? new Date().toISOString() : d.settledAt
-        };
-      }
-      return d;
+      if (d.id !== debt.id) return d;
+      const nextUnits = Math.max(0, d.remainingUnits - count);
+      const nextAmount = nextUnits * d.unitPrice;
+      return {
+        ...d,
+        remainingUnits: nextUnits,
+        remainingAmount: nextAmount,
+        status: nextUnits === 0 ? 'completed' : 'pending',
+        settledAt: nextUnits === 0 ? new Date().toISOString() : d.settledAt
+      };
     });
     onUpdateDebts(updated);
-  };
-
-  // ACTION: Reopen a settled debt
-  const handleReopenDebt = (debtId) => {
-    const updated = pendingDebts.map(d => {
-      if (d.id === debtId) {
-        return {
-          ...d,
-          remainingUnits: d.totalUnits,
-          remainingAmount: d.totalAmount,
-          status: 'pending',
-          settledAt: null
-        };
-      }
-      return d;
-    });
-    onUpdateDebts(updated);
-  };
-
-  // ACTION: Void / Delete Debt
-  const handleDeleteDebt = (debtId) => {
-    if (window.confirm('ይህ የአስተናጋጅ ዕዳ መዝገብ እንዲሰረዝ እርግጠኛ ነዎት? (Delete this debt record?)')) {
-      const updated = pendingDebts.filter(d => d.id !== debtId);
-      onUpdateDebts(updated);
+    if (debt.accountId && settledAmount > 0) {
+      dbService.settleAdariRpc(debt.accountId, Math.round(settledAmount * 100), 'Cash');
     }
   };
 
-  // ACTION: Print / Export Debts Summary
-  const handlePrintLedger = () => {
-    window.print();
+  const handleReopenDebt = (debtId) => {
+    onUpdateDebts(
+      pendingDebts.map(d =>
+        d.id === debtId
+          ? { ...d, remainingUnits: d.totalUnits, remainingAmount: d.totalAmount, status: 'pending', settledAt: null }
+          : d
+      )
+    );
   };
 
-  if (!isOpen) return null;
+  const handleDeleteDebt = (debtId) => {
+    onUpdateDebts(pendingDebts.filter(d => d.id !== debtId));
+  };
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-md flex items-center justify-center p-3 sm:p-5 overflow-y-auto animate-in fade-in">
-      <div className="bg-white border border-emerald-100 rounded-3xl w-full max-w-5xl max-h-[92vh] flex flex-col shadow-2xl shadow-emerald-950/20 text-slate-800 overflow-hidden font-sans">
-        
-        {/* ============================================================== */}
-        {/* MODAL HEADER                                                  */}
-        {/* ============================================================== */}
-        <div className="p-4 sm:p-6 border-b border-emerald-100 flex items-center justify-between gap-4 bg-gradient-to-r from-emerald-600 via-teal-600 to-emerald-700 text-white shadow-sm">
-          <div className="flex items-center gap-3">
-            <div className="w-12 h-12 rounded-2xl bg-white/20 text-white border border-white/30 flex items-center justify-center text-2xl shadow-inner">
-              📋
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h2 className="text-base sm:text-lg font-black text-white drop-shadow-xs">
-                  የአስተናጋጆች ዕዳ መዝገብና ክትትል (Waiter Pending Debts Ledger)
-                </h2>
-                <span className="text-[10px] font-black px-2.5 py-0.5 rounded-full bg-white text-emerald-900 shadow-xs">
-                  {metrics.activeCount} ሳይከፈል የቀረ
-                </span>
-              </div>
-              <p className="text-xs text-emerald-100 font-bold mt-0.5">
-                ከቀደምት ፈረቃዎች በአስተናጋጆች የተወሰዱ ያልተከፈሉ ምግቦችና ጁሶች ሙሉ መቆጣጠሪያ
-              </p>
+    <Drawer
+      open={Boolean(isOpen)}
+      onClose={onClose}
+      title="Waiter Pending Ledger (Adari)"
+      subtitle={`${metrics.activeCount} unpaid • ${metrics.activeAmount.toLocaleString()} ETB outstanding`}
+      widthClass="max-w-[680px]"
+    >
+      <div className="space-y-4">
+        {/* 3-Column Hairline Metrics */}
+        <div className="bg-white border border-zinc-200 rounded-md grid grid-cols-3 divide-x divide-zinc-200">
+          <div className="p-3">
+            <div className="text-[11px] font-medium uppercase tracking-wider text-zinc-500">Unpaid</div>
+            <div className={`text-lg font-semibold tabular-nums mt-0.5 ${metrics.activeAmount > 0 ? 'text-[#DC2626]' : 'text-zinc-950'}`}>
+              {metrics.activeAmount.toLocaleString()} <span className="text-[11px] font-normal text-zinc-400">ETB</span>
             </div>
           </div>
-
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={handlePrintLedger}
-              className="p-2.5 bg-white/20 hover:bg-white/30 text-white border border-white/25 rounded-xl transition-all shadow-xs active:scale-95"
-              title="አትም (Print Summary)"
-            >
-              <Printer className="w-4 h-4" />
-            </button>
-            <button
-              type="button"
-              onClick={onClose}
-              className="p-2.5 bg-black/20 hover:bg-black/30 text-emerald-100 hover:text-white border border-white/15 rounded-xl transition-all active:scale-95"
-              title="ዝጋ"
-            >
-              <X className="w-5 h-5" />
-            </button>
+          <div className="p-3">
+            <div className="text-[11px] font-medium uppercase tracking-wider text-zinc-500">Open Accounts</div>
+            <div className="text-lg font-semibold tabular-nums mt-0.5 text-zinc-950">{metrics.activeCount}</div>
+          </div>
+          <div className="p-3">
+            <div className="text-[11px] font-medium uppercase tracking-wider text-zinc-500">Settled</div>
+            <div className="text-lg font-semibold tabular-nums mt-0.5 text-zinc-950">
+              {metrics.settledAmount.toLocaleString()} <span className="text-[11px] font-normal text-zinc-400">ETB</span>
+            </div>
           </div>
         </div>
 
-        {/* ============================================================== */}
-        {/* TOP METRICS SUMMARY CARDS                                      */}
-        {/* ============================================================== */}
-        <div className="p-4 sm:p-6 bg-slate-50 border-b border-emerald-100/70 grid grid-cols-2 sm:grid-cols-4 gap-3">
-          
-          {/* Card 1: Total Active Pending ETB */}
-          <div className="bg-white p-3.5 rounded-2xl border border-slate-200/80 shadow-2xs">
-            <div className="flex items-center justify-between text-slate-500 text-xs font-bold mb-1">
-              <span>ያልተሰበሰበ ጠቅላላ ዕዳ</span>
-              <span className="text-amber-500">⏳</span>
-            </div>
-            <div className="text-lg sm:text-xl font-black text-slate-900">
-              {metrics.totalPendingAmount.toLocaleString()} <span className="text-xs font-bold text-slate-500">ETB</span>
-            </div>
-            <span className="text-[10px] text-slate-400 font-bold block mt-1">
-              {metrics.uniqueWaitersWithDebt} ባለዕዳ አስተናጋጆች
-            </span>
-          </div>
-
-          {/* Card 2: Food Boxes Pending */}
-          <div className="bg-white p-3.5 rounded-2xl border border-slate-200/80 shadow-2xs">
-            <div className="flex items-center justify-between text-slate-500 text-xs font-bold mb-1">
-              <span>ያልተከፈሉ ምግቦች</span>
-              <span className="text-emerald-600">🍱</span>
-            </div>
-            <div className="text-lg sm:text-xl font-black text-emerald-900">
-              {metrics.activeFoodUnits} <span className="text-xs font-bold text-slate-500">ቦክስ ምግብ</span>
-            </div>
-            <span className="text-[10px] text-slate-400 font-bold block mt-1">
-              በአስተናጋጆች እጅ የቀረ
-            </span>
-          </div>
-
-          {/* Card 3: Juice Cups Pending */}
-          <div className="bg-white p-3.5 rounded-2xl border border-slate-200/80 shadow-2xs">
-            <div className="flex items-center justify-between text-slate-500 text-xs font-bold mb-1">
-              <span>ያልተከፈሉ ጁሶች</span>
-              <span className="text-emerald-600">🥤</span>
-            </div>
-            <div className="text-lg sm:text-xl font-black text-emerald-900">
-              {metrics.activeJuiceUnits} <span className="text-xs font-bold text-slate-500">ኩባያ ጁስ</span>
-            </div>
-            <span className="text-[10px] text-slate-400 font-bold block mt-1">
-              {(metrics.activeJuiceUnits * effectiveJuicePrice).toLocaleString()} ETB
-            </span>
-          </div>
-
-          {/* Card 4: Settled / Completed */}
-          <div className="bg-white p-3.5 rounded-2xl border border-slate-200/80 shadow-2xs">
-            <div className="flex items-center justify-between text-slate-500 text-xs font-bold mb-1">
-              <span>የተመለሰ / የተከፈለ</span>
-              <span className="text-emerald-600">✔</span>
-            </div>
-            <div className="text-lg sm:text-xl font-black text-emerald-800">
-              {metrics.totalRecoveredAmount.toLocaleString()} <span className="text-xs font-bold text-slate-500">ETB</span>
-            </div>
-            <span className="text-[10px] text-slate-400 font-bold block mt-1">
-              {metrics.completedCount} የተዘጉ ቲኬቶች
-            </span>
-          </div>
-
-        </div>
-
-        {/* ============================================================== */}
-        {/* FILTER CONTROLS & ADD BUTTON                                   */}
-        {/* ============================================================== */}
-        <div className="p-4 bg-white border-b border-slate-200 space-y-3">
-          
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            
-            {/* Status Tabs: [ ⏳ ሳይከፈል የቀረ ] [ ✔ የተከፈለ ] [ ሁሉም ] */}
-            <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-2xl border border-slate-200">
-              <button
-                type="button"
-                onClick={() => setStatusFilter('pending')}
-                className={`px-3 py-1.5 rounded-xl text-xs font-black transition-all flex items-center gap-1.5 ${
-                  statusFilter === 'pending'
-                    ? 'bg-emerald-600 text-white shadow-sm'
-                    : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                <Clock className="w-3.5 h-3.5" />
-                <span>ያልተከፈለ ({metrics.activeCount})</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setStatusFilter('completed')}
-                className={`px-3 py-1.5 rounded-xl text-xs font-black transition-all flex items-center gap-1.5 ${
-                  statusFilter === 'completed'
-                    ? 'bg-emerald-100 text-emerald-900 shadow-2xs font-black'
-                    : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-700" />
-                <span>የተከፈለ ({metrics.completedCount})</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setStatusFilter('all')}
-                className={`px-3 py-1.5 rounded-xl text-xs font-black transition-all ${
-                  statusFilter === 'all'
-                    ? 'bg-white text-slate-900 shadow-2xs'
-                    : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                ሁሉም ({pendingDebts.length})
-              </button>
-            </div>
-
-            {/* Right: + Add Manual Debt Button */}
-            <button
-              type="button"
-              onClick={() => setShowAddForm(prev => !prev)}
-              className="px-3.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-black flex items-center gap-1.5 shadow-sm transition-all active:scale-95"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              <span>{showAddForm ? 'ቅጹን ዝጋ (Close Form)' : '+ አዲስ ዕዳ መዝግብ (Add Debt)'}</span>
-            </button>
-
-          </div>
-
-          {/* Sub Filters Row: Waiter Selector & Search */}
-          <div className="flex flex-wrap items-center gap-3">
-            
-            {/* Filter by Waiter */}
-            <div className="flex items-center gap-1.5 bg-slate-50 px-3 py-1.5 rounded-xl border border-slate-200 text-xs">
-              <User className="w-3.5 h-3.5 text-slate-500" />
-              <select
-                value={waiterFilter}
-                onChange={(e) => setWaiterFilter(e.target.value)}
-                className="bg-transparent text-slate-800 font-bold outline-none cursor-pointer"
-              >
-                <option value="all">ሁሉም አስተናጋጆች (All Waiters)</option>
-                {availableWaiters.map(w => (
-                  <option key={w} value={w} className="bg-white text-slate-900">
-                    {w}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            {/* Filter by Item Type */}
-            <div className="flex items-center gap-1.5 bg-slate-50 px-3 py-1.5 rounded-xl border border-slate-200 text-xs">
-              <Filter className="w-3.5 h-3.5 text-slate-500" />
-              <select
-                value={itemTypeFilter}
-                onChange={(e) => setItemTypeFilter(e.target.value)}
-                className="bg-transparent text-slate-800 font-bold outline-none cursor-pointer"
-              >
-                <option value="all">ሁሉም አይነቶች (All Items)</option>
-                <option value="food" className="bg-white text-slate-900">🍱 ምግብ ብቻ (Food Only)</option>
-                <option value="juice" className="bg-white text-slate-900">🥤 ጁስ ብቻ (Juice Only)</option>
-              </select>
-            </div>
-
-            {/* Search Box */}
-            <div className="flex-1 min-w-[200px] flex items-center gap-2 bg-slate-50 px-3 py-1.5 rounded-xl border border-slate-200">
-              <Search className="w-3.5 h-3.5 text-slate-400" />
+        {/* Filter & Add Bar */}
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="relative w-44">
+              <Search className="w-3.5 h-3.5 text-zinc-400 absolute left-2.5 top-2.5" strokeWidth={1.5} />
               <input
                 type="text"
-                placeholder="በአስተናጋጅ ስም ወይም ምግብ ፈልግ..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="bg-transparent text-xs font-bold text-slate-800 placeholder-slate-400 outline-none w-full"
+                placeholder="Search waiter or item..."
+                className="w-full h-8 pl-8 pr-2.5 rounded-md border border-zinc-200 text-xs outline-none focus:border-zinc-950"
               />
-              {searchQuery && (
-                <button type="button" onClick={() => setSearchQuery('')} className="text-slate-400 hover:text-slate-800">
-                  <X className="w-3.5 h-3.5" />
-                </button>
-              )}
             </div>
 
+            <select
+              value={waiterFilter}
+              onChange={(e) => setWaiterFilter(e.target.value)}
+              className="h-8 px-2 rounded-md border border-zinc-200 text-xs bg-white outline-none focus:border-zinc-950"
+            >
+              <option value="all">All Waiters</option>
+              {availableWaiters.map(w => (
+                <option key={w} value={w}>{w}</option>
+              ))}
+            </select>
+
+            <div className="inline-flex bg-zinc-100 p-0.5 rounded-md border border-zinc-200">
+              {['pending', 'completed', 'all'].map(st => (
+                <button
+                  key={st}
+                  type="button"
+                  onClick={() => setStatusFilter(st)}
+                  className={`h-7 px-2.5 rounded text-xs font-medium capitalize ${
+                    statusFilter === st ? 'bg-white text-zinc-950 border border-zinc-200' : 'text-zinc-600'
+                  }`}
+                >
+                  {st}
+                </button>
+              ))}
+            </div>
           </div>
 
+          <button
+            type="button"
+            onClick={() => setShowAddForm(!showAddForm)}
+            className="h-8 px-3 rounded-md bg-zinc-950 hover:bg-zinc-800 text-white text-xs font-medium inline-flex items-center gap-1"
+          >
+            <Plus className="w-3.5 h-3.5" strokeWidth={1.5} />
+            <span>Add Entry</span>
+          </button>
         </div>
 
-        {/* ============================================================== */}
-        {/* ADD MANUAL DEBT ACCORDION FORM                                 */}
-        {/* ============================================================== */}
+        {/* Inline Add Form */}
         {showAddForm && (
-          <form onSubmit={handleCreateManualDebt} className="p-4 sm:p-5 bg-emerald-50/50 border-b border-emerald-200 animate-in slide-in-from-top-2 space-y-4">
-            <div className="flex items-center justify-between border-b border-emerald-200/60 pb-2">
-              <span className="text-xs font-black text-emerald-900 flex items-center gap-2">
-                <Sparkles className="w-4 h-4 text-emerald-700" />
-                <span>አዲስ የአስተናጋጅ ዕዳ መመዝገቢያ ቅጽ (Direct Manual Debt Entry)</span>
-              </span>
-              <span className="text-[11px] text-slate-500 font-bold">
-                እዳው በቀጥታ ወደ መዝገቡ ገብቶ በፈረቃ ሂሳብ መመለስ ይችላል
-              </span>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3 text-xs">
-              
-              {/* Waiter Name & Shift */}
+          <form onSubmit={handleCreateManualDebt} className="p-3.5 bg-neutral-50 border border-zinc-200 rounded-md space-y-3">
+            <div className="grid grid-cols-2 gap-2.5">
               <div>
-                <label className="text-slate-700 font-black block mb-1">ባለዕዳ አስተናጋጅ (Waiter) & Shift:</label>
-                <div className="space-y-1.5">
-                  <select
-                    value={newWaiter}
-                    onChange={(e) => setNewWaiter(e.target.value)}
-                    className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-slate-900 font-bold outline-none focus:border-emerald-500"
-                  >
-                    {availableWaiters.map(w => (
-                      <option key={w} value={w}>{w}</option>
-                    ))}
-                  </select>
-                  <div className="flex items-center gap-1 bg-white p-1 rounded-xl border border-slate-200">
-                    <button
-                      type="button"
-                      onClick={() => setNewShift('Day')}
-                      className={`flex-1 py-1 rounded-lg font-black text-[11px] transition-colors ${
-                        newShift === 'Day' ? 'bg-emerald-600 text-white' : 'text-slate-600'
-                      }`}
-                    >
-                      ☀️ Day Shift
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setNewShift('Night')}
-                      className={`flex-1 py-1 rounded-lg font-black text-[11px] transition-colors ${
-                        newShift === 'Night' ? 'bg-emerald-600 text-white' : 'text-slate-600'
-                      }`}
-                    >
-                      🌙 Night Shift
-                    </button>
-                  </div>
-                </div>
-              </div>
-
-              {/* Item Type: Food or Juice */}
-              <div>
-                <label className="text-slate-700 font-black block mb-1">የዕቃው አይነት (Item Type):</label>
-                <div className="flex items-center gap-1 bg-white p-1 rounded-xl border border-slate-200">
-                  <button
-                    type="button"
-                    onClick={() => handleItemTypeSwitch('food')}
-                    className={`flex-1 py-1.5 rounded-lg font-black text-[11px] transition-colors ${
-                      newItemType === 'food' ? 'bg-emerald-600 text-white' : 'text-slate-600 hover:text-slate-900'
-                    }`}
-                  >
-                    🍱 ምግብ (Food)
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleItemTypeSwitch('juice')}
-                    className={`flex-1 py-1.5 rounded-lg font-black text-[11px] transition-colors ${
-                      newItemType === 'juice' ? 'bg-emerald-600 text-white' : 'text-slate-600 hover:text-slate-900'
-                    }`}
-                  >
-                    🥤 ጁስ (Juice)
-                  </button>
-                </div>
-              </div>
-
-              {/* Dish or Juice Selection directly from Live Menu */}
-              <div>
-                <label className="text-slate-700 font-black block mb-1">
-                  {newItemType === 'food' ? 'Select Food from Menu:' : 'Select Juice from Menu:'}
-                </label>
+                <label className="block text-[11px] font-medium text-zinc-600 mb-1">Waiter</label>
                 <select
-                  required
-                  value={newDishId}
-                  onChange={(e) => handleDishChange(e.target.value)}
-                  className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-slate-900 font-bold outline-none focus:border-emerald-500"
+                  value={newWaiter}
+                  onChange={(e) => setNewWaiter(e.target.value)}
+                  className="w-full h-8 px-2 rounded-md border border-zinc-200 bg-white text-xs"
                 >
-                  <option value="">
-                    {newItemType === 'food' ? '-- Choose Food Dish from Menu --' : '-- Choose Juice from Menu --'}
-                  </option>
-                  {activeMenuOptions.map(d => (
-                    <option key={d.id} value={d.id}>
-                      {d.name}{d.englishName && d.englishName !== d.name ? ` (${d.englishName})` : ''} — {d.price} ETB
-                    </option>
+                  {availableWaiters.map(w => <option key={w} value={w}>{w}</option>)}
+                </select>
+              </div>
+              <div>
+                <label className="block text-[11px] font-medium text-zinc-600 mb-1">Type</label>
+                <select
+                  value={newItemType}
+                  onChange={(e) => { setNewItemType(e.target.value); setNewDishId(''); }}
+                  className="w-full h-8 px-2 rounded-md border border-zinc-200 bg-white text-xs"
+                >
+                  <option value="food">Food</option>
+                  <option value="juice">Juice</option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-[11px] font-medium text-zinc-600 mb-1">Item</label>
+                <select
+                  value={selectedDish?.id || ''}
+                  onChange={(e) => setNewDishId(e.target.value)}
+                  className="w-full h-8 px-2 rounded-md border border-zinc-200 bg-white text-xs"
+                >
+                  {availableItems.map(d => (
+                    <option key={d.id} value={d.id}>{d.name} ({d.price} ETB)</option>
                   ))}
                 </select>
               </div>
-
-              {/* Units & Total */}
-              <div>
-                <label className="text-slate-700 font-black block mb-1">ብዛት (Quantity Units):</label>
-                <div className="flex items-center gap-2">
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label className="block text-[11px] font-medium text-zinc-600 mb-1">Qty</label>
                   <input
                     type="number"
                     min="1"
                     value={newUnits}
                     onChange={(e) => setNewUnits(e.target.value)}
-                    className="w-20 bg-white border border-slate-200 rounded-xl px-3 py-2 text-slate-900 font-black text-sm outline-none focus:border-emerald-500 text-center"
+                    className="w-full h-8 px-2 rounded-md border border-zinc-200 bg-white text-xs tabular-nums"
                   />
-                  <div className="flex-1 bg-white border border-slate-200 rounded-xl px-3 py-2 text-right">
-                    <span className="text-[10px] text-slate-500 block font-bold">ጠቅላላ ሂሳብ፡</span>
-                    <span className="text-xs font-black text-emerald-800">
-                      {draftNewDebtTotal.toLocaleString()} ETB
-                    </span>
-                  </div>
+                </div>
+                <div>
+                  <label className="block text-[11px] font-medium text-zinc-600 mb-1">Shift</label>
+                  <select
+                    value={newShift}
+                    onChange={(e) => setNewShift(e.target.value)}
+                    className="w-full h-8 px-2 rounded-md border border-zinc-200 bg-white text-xs"
+                  >
+                    <option value="Day">Day</option>
+                    <option value="Night">Night</option>
+                  </select>
                 </div>
               </div>
-
             </div>
-
-            {selectedWaiterExistingSummary.totalExistingAmount > 0 && (
-              <div className="p-3 rounded-2xl bg-amber-50 border border-amber-200 flex flex-wrap items-center justify-between gap-3 text-xs">
-                <div className="space-y-0.5">
-                  <span className="font-black text-amber-900 block">
-                    ⏳ Existing Debit Found for {newWaiter} ({newShift} Shift) — Adding Onto Existing Record
-                  </span>
-                  <span className="text-[11px] font-bold text-amber-800 block">
-                    Previous: <strong>{selectedWaiterExistingSummary.totalExistingAmount.toLocaleString()} ETB</strong>
-                    {' '}(🍱 {selectedWaiterExistingSummary.existingFoodUnits} food • 🥤 {selectedWaiterExistingSummary.existingJuiceUnits} juice) •
-                    + New Added: <strong>+{draftNewDebtTotal.toLocaleString()} ETB</strong>
-                  </span>
-                </div>
-                <div className="px-3.5 py-1.5 rounded-xl bg-white border border-amber-300 text-right">
-                  <span className="text-[10px] font-bold text-slate-500 block">Combined Total Balance</span>
-                  <span className="text-sm font-black text-emerald-800">
-                    {(selectedWaiterExistingSummary.totalExistingAmount + draftNewDebtTotal).toLocaleString()} ETB
-                  </span>
-                </div>
-              </div>
-            )}
-
-            <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
-              <input
-                type="text"
-                placeholder="ተጨማሪ ማስታወሻ ወይም ምክንያት (Optional notes)..."
-                value={newNotes}
-                onChange={(e) => setNewNotes(e.target.value)}
-                className="flex-1 min-w-[250px] bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-900 placeholder-slate-400 outline-none focus:border-emerald-500"
-              />
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => setShowAddForm(false)}
-                  className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-black"
-                >
-                  ተመለስ
+            <div className="flex items-center justify-between pt-1">
+              <span className="text-xs text-zinc-500 tabular-nums">
+                Waiter existing unpaid: {getWaiterPendingSummary(pendingDebts, newWaiter, newShift).totalAmount.toLocaleString()} ETB
+              </span>
+              <div className="flex gap-2">
+                <button type="button" onClick={() => setShowAddForm(false)} className="h-8 px-3 rounded-md border border-zinc-200 bg-white text-xs">
+                  Cancel
                 </button>
-                <button
-                  type="submit"
-                  className="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-black shadow-sm flex items-center gap-1.5 active:scale-95"
-                >
-                  <Plus className="w-3.5 h-3.5" />
-                  <span>ዕዳውን መዝግብ (Save Ticket)</span>
+                <button type="submit" className="h-8 px-3 rounded-md bg-zinc-950 text-white text-xs font-medium">
+                  Save Debt
                 </button>
               </div>
             </div>
           </form>
         )}
 
-        {/* ============================================================== */}
-        {/* MAIN DEBTS LIST BODY                                           */}
-        {/* ============================================================== */}
-        <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-3 bg-[#FDFBF7]">
-          {filteredDebts.length === 0 ? (
-            <div className="p-8 text-center bg-white rounded-3xl border border-slate-200 space-y-3 shadow-xs">
-              <div className="w-14 h-14 mx-auto rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center text-3xl">
-                ✓
-              </div>
-              <div>
-                <h4 className="text-sm font-black text-slate-900">
-                  ምንም ያልተገኘ የአስተናጋጅ ዕዳ መዝገብ የለም (No Debt Records Found)
-                </h4>
-                <p className="text-xs text-slate-500 font-bold mt-1">
-                  የተመረጠውን ማጣሪያ ይቀይሩ ወይም አዲስ ዕዳ ለመመዝገብ ከላይ ያለውን ቁልፍ ይጫኑ።
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => {
-                  setStatusFilter('all');
-                  setWaiterFilter('all');
-                  setItemTypeFilter('all');
-                  setSearchQuery('');
-                }}
-                className="px-4 py-2 bg-slate-100 hover:bg-emerald-50 text-emerald-800 border border-slate-200 rounded-xl text-xs font-black"
-              >
-                ማጣሪያዎችን አጥፋ (Reset Filters)
-              </button>
-            </div>
-          ) : (
-            filteredDebts.map(debt => {
-              const isPending = debt.status === 'pending';
-              const isFood = debt.itemType === 'food';
-              const counts = summarizeDebtItemCounts(debt);
-              const showFoodCount = isPending ? counts.foodUnits : counts.totalFoodUnits;
-              const showJuiceCount = isPending ? counts.juiceUnits : counts.totalJuiceUnits;
-
-              return (
-                <div
-                  key={debt.id}
-                  className={`p-4 rounded-2xl border transition-all flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 ${
-                    isPending
-                      ? 'bg-white border-emerald-200/80 hover:border-emerald-400 shadow-xs'
-                      : 'bg-slate-50/80 border-slate-200 opacity-75'
-                  }`}
-                >
-                  
-                  {/* Left: Waiter & Item Details */}
-                  <div className="flex items-start gap-3">
-                    <div className={`w-10 h-10 rounded-xl flex items-center justify-center text-lg font-black shrink-0 ${
-                      debt.itemType === 'consolidated'
-                        ? 'bg-amber-100 text-amber-800 border border-amber-200'
-                        : isFood
-                          ? 'bg-emerald-100 text-emerald-800 border border-emerald-200'
-                          : 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                    }`}>
-                      {debt.itemType === 'consolidated' ? '📑' : isFood ? '🍱' : '🥤'}
-                    </div>
-
-                    <div className="space-y-1">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="font-black text-sm text-slate-900">
-                          {debt.waiterName}
-                        </span>
-                        <span className={`text-[10px] font-black px-2 py-0.5 rounded-full ${
-                          isPending 
-                            ? 'bg-amber-100 text-amber-900 border border-amber-300' 
-                            : 'bg-emerald-100 text-emerald-900 border border-emerald-300'
-                        }`}>
-                          {isPending ? '⏳ ሳይከፈል የቀረ (Pending)' : '✔ ተከፍሏል (Completed)'}
-                        </span>
-                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 border border-slate-200">
-                          {debt.shift || 'Day'} ፈረቃ
-                        </span>
-                      </div>
-
-                      <p className="text-xs text-slate-800 font-bold">
-                        {counts.itemsText || debt.dishName}
-                      </p>
-
-                      <div className="flex flex-wrap items-center gap-2 text-[11px] text-slate-500">
-                        <span className="px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-800 font-black border border-emerald-200/80">
-                          🍱 {showFoodCount} Food
-                        </span>
-                        <span className="px-2 py-0.5 rounded-md bg-sky-50 text-sky-800 font-black border border-sky-200/80">
-                          🥤 {showJuiceCount} Juice
-                        </span>
-                        <span>•</span>
-                        <span>ቀን፡ {toEthiopianDateString(debt.date)} ({debt.date})</span>
-                        {Number(debt.unitPrice) > 1 && (
-                          <>
-                            <span>•</span>
-                            <span>ዋጋ፡ {debt.unitPrice} ETB / unit</span>
-                          </>
-                        )}
-                        {debt.notes && (
-                          <>
-                            <span>•</span>
-                            <span className="text-amber-700 italic">"{debt.notes}"</span>
-                          </>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Right: Quantities, Amounts & Action Buttons */}
-                  <div className="flex flex-wrap items-center gap-3 w-full sm:w-auto justify-between sm:justify-end border-t sm:border-t-0 pt-2 sm:pt-0 border-slate-200">
-                    
-                    {/* Units & Remaining Amount */}
-                    <div className="text-right">
-                      <div className="text-xs font-black text-slate-900">
-                        🍱 {showFoodCount} • 🥤 {showJuiceCount}
-                      </div>
-                      <div className="text-sm font-black text-emerald-900">
-                        {debt.remainingAmount.toLocaleString()} <span className="text-[10px] text-slate-500">ETB</span>
-                      </div>
-                      {debt.remainingAmount < debt.totalAmount && isPending && (
-                        <span className="text-[10px] text-slate-400 line-through block">
-                          ጠቅላላ፡ {debt.totalAmount.toLocaleString()} ETB
-                        </span>
-                      )}
-                    </div>
-
-                    {/* Action Buttons */}
-                    <div className="flex items-center gap-1.5">
-                      {isPending ? (
-                        <>
-                          {/* Settle in Full */}
-                          <button
-                            type="button"
-                            onClick={() => handleSettleFull(debt.id)}
-                            className="px-3 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-black flex items-center gap-1 shadow-sm transition-all active:scale-95"
-                            title="ሙሉውን ተከፍሏል ብለህ መዝግብ"
-                          >
-                            <Check className="w-3.5 h-3.5" />
-                            <span>ተከፍሏል</span>
-                          </button>
-
-                          {/* Partial Settle 1 unit (or 50 ETB when consolidated) */}
-                          {debt.remainingUnits > 1 && (
+        {/* Ledger Table */}
+        <div className="bg-white border border-zinc-200 rounded-md overflow-hidden">
+          <table className="erp-table">
+            <thead>
+              <tr>
+                <th className="text-left">Waiter / Item</th>
+                <th className="text-left">Date</th>
+                <th className="text-right">Units</th>
+                <th className="text-right">Balance</th>
+                <th className="text-right">Action</th>
+              </tr>
+            </thead>
+            <tbody>
+              {filteredDebts.length === 0 ? (
+                <tr>
+                  <td colSpan={5} className="text-center py-10 text-zinc-500">
+                    No unpaid Adari accounts.
+                  </td>
+                </tr>
+              ) : (
+                filteredDebts.map(debt => {
+                  const isPaid = debt.status !== 'pending';
+                  return (
+                    <tr key={debt.id}>
+                      <td>
+                        <div className="font-medium text-zinc-950">{debt.waiterName}</div>
+                        <div className="text-[11px] text-zinc-500">{debt.dishName}</div>
+                      </td>
+                      <td className="text-zinc-600 tabular-nums text-xs">
+                        {toEthiopianDateString(`${debt.date}T12:00:00`) || debt.date}
+                      </td>
+                      <td className="text-right tabular-nums text-zinc-600">
+                        {debt.remainingUnits}/{debt.totalUnits}
+                      </td>
+                      <td className={`text-right font-medium tabular-nums ${isPaid ? 'text-[#15803D]' : 'text-[#DC2626]'}`}>
+                        {Number(debt.remainingAmount || 0).toLocaleString()} <span className="text-[11px] font-normal text-zinc-400">ETB</span>
+                      </td>
+                      <td className="text-right">
+                        <div className="inline-flex items-center gap-1">
+                          {!isPaid ? (
+                            <>
+                              {debt.remainingUnits > 1 && (
+                                <button
+                                  type="button"
+                                  onClick={() => handlePartialSettle(debt, 1)}
+                                  className="h-7 px-2 rounded border border-zinc-200 text-[11px] font-medium text-zinc-700 hover:bg-zinc-100"
+                                >
+                                  -1
+                                </button>
+                              )}
+                              <button
+                                type="button"
+                                onClick={() => handleSettleFull(debt)}
+                                className="h-7 px-2.5 rounded bg-zinc-950 text-white text-[11px] font-medium hover:bg-zinc-800"
+                              >
+                                Settle
+                              </button>
+                            </>
+                          ) : (
                             <button
                               type="button"
-                              onClick={() => handlePartialSettle(debt.id, Number(debt.unitPrice) === 1 ? Math.min(50, debt.remainingUnits) : 1)}
-                              className="px-2.5 py-2 bg-slate-100 hover:bg-emerald-50 text-emerald-900 border border-slate-200 rounded-xl text-xs font-black transition-all"
-                              title="ከፊል ክፍያ ተቀበል"
+                              onClick={() => handleReopenDebt(debt.id)}
+                              className="h-7 px-2 rounded border border-zinc-200 text-[11px] font-medium text-zinc-600 hover:bg-zinc-100"
                             >
-                              {Number(debt.unitPrice) === 1 ? `-${Math.min(50, debt.remainingUnits)} ETB` : `-1 ${isFood ? 'ቦክስ' : 'ኩባያ'}`}
+                              Reopen
                             </button>
                           )}
-                        </>
-                      ) : (
-                        /* Re-open settled debt */
-                        <button
-                          type="button"
-                          onClick={() => handleReopenDebt(debt.id)}
-                          className="px-2.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-bold flex items-center gap-1 border border-slate-200"
-                          title="እንደገና ክፈት"
-                        >
-                          <RotateCcw className="w-3.5 h-3.5" />
-                          <span>እንደገና ክፈት</span>
-                        </button>
-                      )}
-
-                      {/* Void / Delete Ticket */}
-                      <button
-                        type="button"
-                        onClick={() => handleDeleteDebt(debt.id)}
-                        className="p-2 bg-slate-50 hover:bg-rose-50 text-slate-400 hover:text-rose-600 rounded-xl border border-slate-200 hover:border-rose-200 transition-all"
-                        title="ሰርዝ (Delete)"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
-
-                  </div>
-
-                </div>
-              );
-            })
-          )}
+                          <ConfirmButton
+                            label="Delete"
+                            confirmLabel="Confirm"
+                            onConfirm={() => handleDeleteDebt(debt.id)}
+                          />
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
+            </tbody>
+          </table>
         </div>
-
-        {/* ============================================================== */}
-        {/* MODAL FOOTER                                                  */}
-        {/* ============================================================== */}
-        <div className="p-4 bg-slate-50 border-t border-slate-200 flex flex-wrap items-center justify-between gap-3 text-xs">
-          <div className="flex items-center gap-2 text-slate-600 font-bold">
-            <span className="text-emerald-700">💡 ማሳሰቢያ፡</span>
-            <span>በፈረቃ መዝጊያ ወቅት (Shift Reconciliation) በክፍል 4 የተመረጡት ዕዳዎች በቀጥታ ወደ ካዝና ጥሬ ገንዘብ (Cash Drawer) ይደመራሉ።</span>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="px-5 py-2 bg-slate-200 hover:bg-slate-300 text-slate-800 rounded-xl font-black text-xs transition-all shadow-xs"
-          >
-            ዝጋ (Close Ledger)
-          </button>
-        </div>
-
       </div>
-    </div>
+    </Drawer>
   );
 }

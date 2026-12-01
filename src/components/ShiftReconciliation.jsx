@@ -52,30 +52,8 @@ import {
 import { formatEtb, isFoodItemForBeu, computeBeuPrice, roundPricePrecision } from '../utils/beuHelpers';
 import { dbService, isSupabaseConfigured } from '../lib/supabaseClient';
 
-// Standard Maraki price per juice cup
-export const DEFAULT_JUICE_PRICE = 170;
-
-// Food Menu list for box assignment (incorporating authentic Maraki items & manual example dishes)
-export const DEFAULT_RECONCILIATION_DISHES = [
-  { id: 'sb', name: 'ስፔሻል በርገር', englishName: 'Special Burger', category: 'Sandwiches', price: 250 },
-  { id: 'cs', name: 'ክለብ ሳንድዊች', englishName: 'Club Sandwich', category: 'Sandwiches', price: 200 },
-  { id: 'm1', name: 'ማራኪ ኮምቦ ሳላድ', englishName: 'Maraki Combo Salad', category: 'Salad', price: 430 },
-  { id: 'm2', name: 'ሳላድ', englishName: 'Salad', category: 'Salad', price: 320 },
-  { id: 'm3', name: 'ፓስታ በሳላድ', englishName: 'Pasta with Salad', category: 'Pasta & Rice', price: 320 },
-  { id: 'm4', name: 'ሩዝ በሳላድ', englishName: 'Rice with Salad', category: 'Pasta & Rice', price: 320 },
-  { id: 'm5', name: 'ፓስታ በአትክልት', englishName: 'Pasta with Vegetables', category: 'Pasta & Rice', price: 320 },
-  { id: 'm6', name: 'ሩዝ በአትክልት', englishName: 'Rice with Vegetables', category: 'Pasta & Rice', price: 320 },
-  { id: 'm7', name: 'ፓስታ በእንቁላል', englishName: 'Pasta with Egg', category: 'Pasta & Rice', price: 320 },
-  { id: 'm8', name: 'ሩዝ በእንቁላል', englishName: 'Rice with Egg', category: 'Pasta & Rice', price: 320 },
-  { id: 'm9', name: 'እንቁላል ፍርፍር', englishName: 'Egg Firfir', category: 'Eggs & Firfir', price: 230 },
-  { id: 'm10', name: 'እንቁላል ስልስ', englishName: 'Egg Sils', category: 'Eggs & Firfir', price: 230 },
-  { id: 'm11', name: 'እንቁላል ሳንድዊች', englishName: 'Egg Sandwich', category: 'Sandwiches', price: 120 },
-  { id: 'm12', name: 'አትክልት ሳንድዊች', englishName: 'Vegetable Sandwich', category: 'Sandwiches', price: 100 },
-  { id: 'm13', name: 'ፍሩት ፓንች', englishName: 'Fruit Punch', category: 'Salad', price: 320 },
-  { id: 'm14', name: 'ፍርፍር', englishName: 'Firfir', category: 'Eggs & Firfir', price: 200 },
-  { id: 'm15', name: 'ፓስታ በስጎ', englishName: 'Pasta with Sugo', category: 'Pasta & Rice', price: 200 },
-  { id: 'm16', name: 'ቴስቲሶያ', englishName: 'Tasty Soya', category: 'Eggs & Firfir', price: 200 }
-];
+import { DEFAULT_JUICE_PRICE, DEFAULT_RECONCILIATION_DISHES } from '../data/reconciliationDefaults';
+export { DEFAULT_JUICE_PRICE, DEFAULT_RECONCILIATION_DISHES };
 
 export const EXPENSE_CATEGORIES = [
   'Fruit & Veg (ፍራፍሬና አትክልት)',
@@ -1416,7 +1394,7 @@ function loadActiveShiftSelector() {
   const handleUnlockClosedShift = () => {
     if (!currentSavedSettlement) return;
     const ownerPass = localStorage.getItem('maraki_owner_password') || '1234';
-    const entered = window.prompt('🔒 This shift is closed. Enter Owner Password to unlock & edit:');
+    const entered = window.prompt(' This shift is closed. Enter Owner Password to unlock & edit:');
     if (entered === ownerPass) {
       setUnlockedShiftIds(prev => ({ ...prev, [currentSavedSettlement.id]: true }));
     } else if (entered !== null) {
@@ -1429,7 +1407,7 @@ function loadActiveShiftSelector() {
 
     if (chefComparison.hasMismatch) {
       const proceed = window.confirm(
-        `🚨 RED ALARM: Takeaway Food Boxes entered (${chefComparison.incomeSheetTotal}) do NOT match Chef Sent Takeaway Food Boxes (${chefComparison.chefTakeawayBoxes}).\n\n` +
+        ` RED ALARM: Takeaway Food Boxes entered (${chefComparison.incomeSheetTotal}) do NOT match Chef Sent Takeaway Food Boxes (${chefComparison.chefTakeawayBoxes}).\n\n` +
         `Click OK to SAVE ANYWAY and send a RED MISMATCH ALARM to the Owner Dashboard, or Cancel to review and fix it first.`
       );
       if (!proceed) return;
@@ -1496,6 +1474,24 @@ function loadActiveShiftSelector() {
     dbService.saveAppState(`maraki_cups_carry_${selectedDate}_${selectedShift}`, Number(cupsLeft) || 0);
     dbService.saveAppState(`maraki_boxes_carry_${selectedDate}_${selectedShift}`, Number(boxesLeft) || 0);
     dbService.upsertPackagingAudit(newRecord);
+    dbService.closeShiftRpc(
+      `${selectedDate}-${String(selectedShift || 'Day').toLowerCase()}`,
+      {
+        grossJuiceRevenue,
+        totalFoodRevenue,
+        totalGrossSales,
+        totalBankTransfers,
+        totalDailyExpenses,
+        physicalCashInDrawer
+      },
+      {
+        cupsGiven: Number(cupsGiven) || 0,
+        cupsLeft: Number(cupsLeft) || 0,
+        boxesGiven: Number(boxesGiven) || 0,
+        boxesLeft: Number(boxesLeft) || 0
+      },
+      ''
+    );
 
     // Update Settlements History & re-lock if unlocked
     setSettlementsHistory(prev => {
@@ -1605,7 +1601,7 @@ function loadActiveShiftSelector() {
       setSelectedDate(target.date);
       setSelectedShift(target.shift);
       setAdvanceNotice(
-        `🔒 Previous shift closed & saved! Switched to ${target.shift} Shift (${target.date}) with carried-over Cups & Boxes only.`
+        ` Previous shift closed & saved! Switched to ${target.shift} Shift (${target.date}) with carried-over Cups & Boxes only.`
       );
       setTimeout(() => setAdvanceNotice(''), 6000);
     } else {
@@ -1635,17 +1631,17 @@ function loadActiveShiftSelector() {
   };
 
   return (
-    <div className={embeddedMode ? 'bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-100 pb-24 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden font-sans antialiased' : 'min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-100 pb-28 selection:bg-emerald-600 selection:text-white font-sans antialiased'}>
+    <div className={embeddedMode ? 'bg-zinc-50  text-zinc-800  pb-24 rounded-lg border border-zinc-200   overflow-hidden font-sans antialiased' : 'min-h-screen bg-zinc-50  text-zinc-800  pb-28 selection:bg-zinc-950 selection:text-white font-sans antialiased'}>
       
       {/* ============================================================== */}
       {/* 1. TOP HEADER & SHIFT / DATE NAVIGATION                        */}
       {/* ============================================================== */}
-      <header className={`bg-white/95 dark:bg-slate-900/95 backdrop-blur-md text-slate-900 dark:text-white border-b border-slate-200 dark:border-slate-800 ${embeddedMode ? 'rounded-t-3xl' : 'sticky top-0 z-40'} shadow-sm`}>
+      <header className={`bg-white/95   text-zinc-900  border-b border-zinc-200  ${embeddedMode ? 'rounded-t-3xl' : 'sticky top-0 z-40'} `}>
         <div className="max-w-6xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
           
           {/* Brand & Manual Module Indicator */}
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-emerald-600 text-white flex items-center justify-center shadow-md shadow-emerald-600/20">
+            <div className="w-10 h-10 rounded-md bg-zinc-950 text-white flex items-center justify-center  ">
               <ClipboardCheck className="w-5 h-5" />
             </div>
             <div>
@@ -1653,11 +1649,11 @@ function loadActiveShiftSelector() {
                 <h1 className="font-black text-base sm:text-lg tracking-tight">
                   DAILY INCOME SHEET
                 </h1>
-                <span className="text-[10px] font-black uppercase tracking-wider bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/25 px-2 py-0.5 rounded-full">
+                <span className="text-[10px] font-black uppercase tracking-wider bg-zinc-200/15 text-zinc-950  border border-zinc-200/25 px-2 py-0.5 rounded-full">
                   የፈረቃ ገቢ ማጠቃለያ
                 </span>
               </div>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400 font-bold">
+              <p className="text-[11px] text-zinc-500  font-bold">
                 Anti-Skimming Settlement Engine & Drawer Cash Lock
               </p>
             </div>
@@ -1670,12 +1666,12 @@ function loadActiveShiftSelector() {
             <button
               type="button"
               onClick={() => setShowPendingLedgerModal(true)}
-              className="px-2.5 py-1.5 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 rounded-xl text-xs font-black flex items-center gap-1.5 border border-slate-200 dark:border-slate-700 transition-all shadow-xs active:scale-95"
+              className="px-2.5 py-1.5 bg-zinc-100  hover:bg-zinc-200  text-zinc-700  rounded-md text-xs font-black flex items-center gap-1.5 border border-zinc-200  transition-all  active:scale-95"
               title="Waiter Pending Debts Ledger"
             >
-              <Clock className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+              <Clock className="w-3.5 h-3.5 text-zinc-950 " />
               <span className="hidden sm:inline">Waiter Debts</span>
-              <span className="text-[10px] bg-emerald-600 px-1.5 py-0.2 rounded-full text-white">
+              <span className="text-[10px] bg-zinc-950 px-1.5 py-0.2 rounded-full text-white">
                 {recoveryShiftStats.allCount}
               </span>
             </button>
@@ -1683,12 +1679,12 @@ function loadActiveShiftSelector() {
             <button
               type="button"
               onClick={() => setShowHistoryModal(true)}
-              className="px-2.5 py-1.5 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 rounded-xl text-xs font-black flex items-center gap-1 border border-slate-200 dark:border-slate-700 transition-all shadow-xs"
+              className="px-2.5 py-1.5 bg-zinc-100  hover:bg-zinc-200  text-zinc-700  rounded-md text-xs font-black flex items-center gap-1 border border-zinc-200  transition-all "
               title="Shift Settlements History"
             >
-              <History className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+              <History className="w-3.5 h-3.5 text-zinc-950 " />
               <span className="hidden sm:inline">Shift History</span>
-              <span className="text-[10px] bg-emerald-600 px-1.5 py-0.2 rounded-full text-white">
+              <span className="text-[10px] bg-zinc-950 px-1.5 py-0.2 rounded-full text-white">
                 {settlementsHistory.length}
               </span>
             </button>
@@ -1697,10 +1693,10 @@ function loadActiveShiftSelector() {
               <button
                 type="button"
                 onClick={onToggleTheme}
-                className="p-2 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 rounded-xl border border-slate-200 dark:border-slate-700 transition-all"
+                className="p-2 bg-zinc-100  hover:bg-zinc-200  text-zinc-700  rounded-md border border-zinc-200  transition-all"
                 title={theme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
               >
-                {theme === 'dark' ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4 text-slate-600" />}
+                {theme === 'dark' ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4 text-zinc-600" />}
               </button>
             )}
 
@@ -1708,7 +1704,7 @@ function loadActiveShiftSelector() {
               <button
                 type="button"
                 onClick={onBackToPortal}
-                className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-black flex items-center gap-1.5 shadow-sm transition-all"
+                className="px-3 py-1.5 bg-zinc-950 hover:bg-zinc-800 text-white rounded-md text-xs font-black flex items-center gap-1.5  transition-all"
                 title="Logout"
               >
                 <LogOut className="w-3.5 h-3.5" />
@@ -1719,8 +1715,8 @@ function loadActiveShiftSelector() {
 
         </div>
 
-        {/* Date Navigator & Shift Toggle (☀️ Day vs 🌙 Night) */}
-        <div className="bg-white/95 backdrop-blur-md border-b border-emerald-100 px-4 py-2 text-slate-800">
+        {/* Date Navigator & Shift Toggle ( Day vs  Night) */}
+        <div className="bg-white/95  border-b border-zinc-200 px-4 py-2 text-zinc-800">
           <div className="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-3">
             
             {/* Ethiopian Date Navigator */}
@@ -1728,22 +1724,22 @@ function loadActiveShiftSelector() {
               <button
                 type="button"
                 onClick={() => handleShiftDate(-1)}
-                className="p-1.5 bg-slate-100 hover:bg-emerald-50 rounded-xl text-slate-700 transition-colors"
+                className="p-1.5 bg-zinc-100 hover:bg-zinc-100 rounded-md text-zinc-700 transition-colors"
                 title="Previous Day"
               >
                 <ChevronLeft className="w-4 h-4" />
               </button>
 
-              <div className="flex items-center gap-2 px-3 py-1 bg-emerald-50 border border-emerald-200 rounded-2xl text-xs font-black text-emerald-900">
-                <Calendar className="w-3.5 h-3.5 text-emerald-700" />
+              <div className="flex items-center gap-2 px-3 py-1 bg-zinc-100 border border-zinc-200 rounded-md text-xs font-black text-zinc-950">
+                <Calendar className="w-3.5 h-3.5 text-zinc-950" />
                 <span>{toEthiopianDateString(selectedDate)}</span>
-                <span className="text-[10px] text-slate-400 font-bold">({selectedDate})</span>
+                <span className="text-[10px] text-zinc-400 font-bold">({selectedDate})</span>
               </div>
 
               <button
                 type="button"
                 onClick={() => handleShiftDate(1)}
-                className="p-1.5 bg-slate-100 hover:bg-emerald-50 rounded-xl text-slate-700 transition-colors"
+                className="p-1.5 bg-zinc-100 hover:bg-zinc-100 rounded-md text-zinc-700 transition-colors"
                 title="Next Day"
               >
                 <ChevronRight className="w-4 h-4" />
@@ -1752,38 +1748,38 @@ function loadActiveShiftSelector() {
               <button
                 type="button"
                 onClick={() => setSelectedDate(toLocalIsoDate(new Date()))}
-                className="px-2.5 py-1 bg-slate-100 hover:bg-emerald-50 text-[11px] font-bold text-slate-700 rounded-xl transition-colors"
+                className="px-2.5 py-1 bg-zinc-100 hover:bg-zinc-100 text-[11px] font-bold text-zinc-700 rounded-md transition-colors"
               >
                 Today
               </button>
             </div>
 
-            {/* Shift Filter: ( ☀️ Day ) [ 🌙 Night ] */}
-            <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-2xl border border-slate-200">
+            {/* Shift Filter: (  Day ) [  Night ] */}
+            <div className="flex items-center gap-1 bg-zinc-100 p-1 rounded-md border border-zinc-200">
               <button
                 type="button"
                 onClick={() => setSelectedShift('Day')}
-                className={`px-3 py-1.5 rounded-xl text-xs font-black transition-all flex items-center gap-1.5 ${
+                className={`px-3 py-1.5 rounded-md text-xs font-black transition-all flex items-center gap-1.5 ${
                   selectedShift === 'Day'
-                    ? 'bg-emerald-600 text-white shadow-md shadow-emerald-600/20'
-                    : 'text-slate-600 hover:text-slate-900'
+                    ? 'bg-zinc-950 text-white  '
+                    : 'text-zinc-600 hover:text-zinc-900'
                 }`}
               >
                 <Sun className="w-3.5 h-3.5" />
-                <span>☀️ Day (ቀን ፈረቃ)</span>
+                <span> Day (ቀን ፈረቃ)</span>
               </button>
 
               <button
                 type="button"
                 onClick={() => setSelectedShift('Night')}
-                className={`px-3 py-1.5 rounded-xl text-xs font-black transition-all flex items-center gap-1.5 ${
+                className={`px-3 py-1.5 rounded-md text-xs font-black transition-all flex items-center gap-1.5 ${
                   selectedShift === 'Night'
-                    ? 'bg-emerald-600 text-white shadow-md shadow-emerald-600/20'
-                    : 'text-slate-600 hover:text-slate-900'
+                    ? 'bg-zinc-950 text-white  '
+                    : 'text-zinc-600 hover:text-zinc-900'
                 }`}
               >
                 <Moon className="w-3.5 h-3.5" />
-                <span>🌙 Night (ማታ ፈረቃ)</span>
+                <span> Night (ማታ ፈረቃ)</span>
               </button>
             </div>
 
@@ -1794,24 +1790,24 @@ function loadActiveShiftSelector() {
       {/* Save Success / Auto-Advance Notice Banners */}
       {advanceNotice && (
         <div className="max-w-6xl mx-auto px-4 mt-3">
-          <div className="bg-emerald-50 border-2 border-emerald-400 text-emerald-950 px-4 py-3 rounded-2xl text-xs font-black flex items-center justify-between gap-2 shadow-sm">
+          <div className="bg-zinc-100 border-2 border-zinc-200 text-zinc-950 px-4 py-3 rounded-md text-xs font-black flex items-center justify-between gap-2 ">
             <span>{advanceNotice}</span>
-            <button type="button" onClick={() => setAdvanceNotice('')} className="text-emerald-700 hover:text-emerald-950">✕</button>
+            <button type="button" onClick={() => setAdvanceNotice('')} className="text-zinc-950 hover:text-zinc-950"></button>
           </div>
         </div>
       )}
 
       {saveSuccessBanner && (
         <div className="max-w-6xl mx-auto px-4 mt-3">
-          <div className="bg-emerald-950/90 border border-emerald-500/40 text-emerald-300 px-4 py-2.5 rounded-2xl text-xs font-black flex items-center justify-between shadow-lg animate-in fade-in">
+          <div className="bg-zinc-950/90 border border-zinc-200/40 text-zinc-400 px-4 py-2.5 rounded-md text-xs font-black flex items-center justify-between  animate-in fade-in">
             <span className="flex items-center gap-2">
-              <CheckCircle2 className="w-4 h-4 text-emerald-400" />
+              <CheckCircle2 className="w-4 h-4 text-zinc-700" />
               <span>የፈረቃው ሂሳብ ሙሉ በሙሉ ተዘግቶ በሲስተሙ ተመዝግቧል! (Shift Settlement Saved & Closed)</span>
             </span>
             <button 
               type="button"
               onClick={() => { setIsPostSaveSlip(false); setActivePrintTicket(settlementsHistory[0]); }}
-              className="underline text-emerald-200 hover:text-white"
+              className="underline text-zinc-400 hover:text-white"
             >
               View Slip
             </button>
@@ -1822,16 +1818,16 @@ function loadActiveShiftSelector() {
       {/* Closed Shift Lock Banner */}
       {isShiftClosed && currentSavedSettlement && (
         <div className="max-w-6xl mx-auto px-4 mt-3">
-          <div className="bg-white dark:bg-slate-900 text-slate-900 dark:text-white px-4 py-3.5 rounded-2xl border border-emerald-200 dark:border-emerald-500/30 shadow-sm flex flex-wrap items-center justify-between gap-3">
+          <div className="bg-white  text-zinc-900  px-4 py-3.5 rounded-md border border-zinc-200   flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2.5">
-              <span className="w-8 h-8 rounded-xl bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 flex items-center justify-center">
+              <span className="w-8 h-8 rounded-md bg-zinc-200/15 text-zinc-950  flex items-center justify-center">
                 <Lock className="w-4 h-4" />
               </span>
               <div>
                 <p className="text-xs sm:text-sm font-black">
                   {selectedShift} Shift ({selectedDate}) Is Closed & Saved
                 </p>
-                <p className="text-[11px] text-slate-500 dark:text-slate-300 font-bold">
+                <p className="text-[11px] text-zinc-500  font-bold">
                   Drawer Cash: {currentSavedSettlement.physicalCashInDrawer?.toLocaleString()} ETB • Carry-over saved for next shift
                 </p>
               </div>
@@ -1840,7 +1836,7 @@ function loadActiveShiftSelector() {
               <button
                 type="button"
                 onClick={() => { setIsPostSaveSlip(false); setActivePrintTicket(currentSavedSettlement); }}
-                className="px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-white/10 hover:bg-slate-200 dark:hover:bg-white/20 text-slate-800 dark:text-white text-xs font-black"
+                className="px-3 py-1.5 rounded-md bg-zinc-100  hover:bg-zinc-200  text-zinc-800  text-xs font-black"
               >
                 View / Share Slip
               </button>
@@ -1851,16 +1847,16 @@ function loadActiveShiftSelector() {
                   setSelectedDate(next.date);
                   setSelectedShift(next.shift);
                 }}
-                className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black"
+                className="px-3 py-1.5 rounded-md bg-zinc-950 hover:bg-zinc-800 text-white text-xs font-black"
               >
                 Next Open Shift →
               </button>
               <button
                 type="button"
                 onClick={handleUnlockClosedShift}
-                className="px-3 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 text-amber-200 border border-amber-400/30 text-xs font-black"
+                className="px-3 py-1.5 rounded-md bg-amber-500/20 hover:bg-amber-500/30 text-amber-200 border border-amber-400/30 text-xs font-black"
               >
-                🔓 Owner Unlock
+                 Owner Unlock
               </button>
             </div>
           </div>
@@ -1871,25 +1867,25 @@ function loadActiveShiftSelector() {
       <main className="max-w-6xl mx-auto px-4 py-6 space-y-6">
 
         {/* ============================================================== */}
-        {/* CARD 1: 🥤 JUICE CUPS (170 ETB / cup) & beU Delivery            */}
+        {/* CARD 1:  JUICE CUPS (170 ETB / cup) & beU Delivery            */}
         {/* ============================================================== */}
-        <section className="bg-white rounded-3xl p-5 sm:p-6 border border-emerald-100 shadow-md shadow-emerald-900/5 space-y-4 text-slate-800">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-emerald-100/70 pb-3">
+        <section className="bg-white rounded-lg p-5 sm:p-6 border border-zinc-200   space-y-4 text-zinc-800">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-200/70 pb-3">
             <div className="flex items-center gap-2.5">
-              <span className="w-8 h-8 rounded-xl bg-emerald-100 text-emerald-800 flex items-center justify-center text-lg">
-                🥤
+              <span className="w-8 h-8 rounded-md bg-zinc-100 text-zinc-950 flex items-center justify-center text-lg">
+                
               </span>
               <div>
-                <h2 className="text-sm sm:text-base font-black text-slate-900">
+                <h2 className="text-sm sm:text-base font-black text-zinc-900">
                   1. JUICE CUPS INVENTORY & beU DELIVERY
                 </h2>
-                <p className="text-[11px] text-slate-500 font-bold">
+                <p className="text-[11px] text-zinc-500 font-bold">
                   Juice cups audit and beU digital order deductions (Standard: {effectiveJuicePrice} ETB / cup)
                   {onSwitchToOwnerPrices && (
                     <button
                       type="button"
                       onClick={onSwitchToOwnerPrices}
-                      className="ml-2 text-emerald-700 hover:underline font-black"
+                      className="ml-2 text-zinc-950 hover:underline font-black"
                     >
                       [Edit Price]
                     </button>
@@ -1898,8 +1894,8 @@ function loadActiveShiftSelector() {
               </div>
             </div>
             {carryOverInfo.carriedCups !== null && (
-              <span className="text-[11px] font-black text-emerald-800 bg-emerald-100/80 border border-emerald-300 px-2.5 py-1 rounded-xl">
-                🔄 Carried from {carryOverInfo.prevShift} ({carryOverInfo.prevDate}): {carryOverInfo.carriedCups} cups
+              <span className="text-[11px] font-black text-zinc-950 bg-zinc-100/80 border border-zinc-200 px-2.5 py-1 rounded-md">
+                 Carried from {carryOverInfo.prevShift} ({carryOverInfo.prevDate}): {carryOverInfo.carriedCups} cups
               </span>
             )}
           </div>
@@ -1907,16 +1903,16 @@ function loadActiveShiftSelector() {
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             
             {/* Cups Given */}
-            <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200/80 space-y-1.5">
+            <div className="bg-zinc-50 p-4 rounded-md border border-zinc-200/80 space-y-1.5">
               <div className="flex items-center justify-between">
-                <label className="text-xs font-black text-slate-700 block">
+                <label className="text-xs font-black text-zinc-700 block">
                   Cups Given (የተሰጡ ኩባያዎች)
                 </label>
                 {!isShiftClosed && (
                   <button
                     type="button"
                     onClick={() => openAddPackModal('cups')}
-                    className="px-2.5 py-1 rounded-xl bg-emerald-100 hover:bg-emerald-600 text-emerald-800 hover:text-white border border-emerald-200 text-[11px] font-black flex items-center gap-1 shadow-2xs transition-all active:scale-95"
+                    className="px-2.5 py-1 rounded-md bg-zinc-100 hover:bg-zinc-950 text-zinc-950 hover:text-white border border-zinc-200 text-[11px] font-black flex items-center gap-1  transition-all active:scale-95"
                   >
                     <Plus className="w-3 h-3 stroke-[3]" />
                     <span>Add Pack</span>
@@ -1929,17 +1925,17 @@ function loadActiveShiftSelector() {
                 disabled={isShiftClosed}
                 value={cupsGiven}
                 onChange={(e) => setCupsGiven(e.target.value)}
-                className="w-full bg-white border border-slate-200 focus:border-emerald-500 rounded-xl px-3.5 py-2 text-lg font-black text-slate-900 outline-none focus:ring-2 focus:ring-emerald-500/10 disabled:bg-slate-100"
+                className="w-full bg-white border border-zinc-200 focus:border-zinc-200 rounded-md px-3.5 py-2 text-lg font-black text-zinc-900 outline-none focus:ring-2 focus:ring-zinc-500/10 disabled:bg-zinc-100"
                 placeholder="Enter count"
               />
-              <span className="text-[10px] text-slate-400 font-bold block">
+              <span className="text-[10px] text-zinc-400 font-bold block">
                 Total plastic cups issued for shift
               </span>
             </div>
 
             {/* Cups Left */}
-            <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200/80 space-y-1.5">
-              <label className="text-xs font-black text-slate-700 block">
+            <div className="bg-zinc-50 p-4 rounded-md border border-zinc-200/80 space-y-1.5">
+              <label className="text-xs font-black text-zinc-700 block">
                 Cups Left (የተረፉ ኩባያዎች)
               </label>
               <input
@@ -1948,19 +1944,19 @@ function loadActiveShiftSelector() {
                 disabled={isShiftClosed}
                 value={cupsLeft}
                 onChange={(e) => setCupsLeft(e.target.value)}
-                className="w-full bg-white border border-slate-200 focus:border-emerald-500 rounded-xl px-3.5 py-2 text-lg font-black text-slate-900 outline-none focus:ring-2 focus:ring-emerald-500/10 disabled:bg-slate-100"
+                className="w-full bg-white border border-zinc-200 focus:border-zinc-200 rounded-md px-3.5 py-2 text-lg font-black text-zinc-900 outline-none focus:ring-2 focus:ring-zinc-500/10 disabled:bg-zinc-100"
                 placeholder="Enter count"
               />
-              <span className="text-[10px] text-slate-400 font-bold block">
+              <span className="text-[10px] text-zinc-400 font-bold block">
                 Remaining unsold on shelf (carries over next shift)
               </span>
             </div>
 
             {/* beU Delivery Cups */}
-            <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200/80 space-y-1.5">
-              <label className="text-xs font-black text-slate-700 block flex items-center justify-between">
+            <div className="bg-zinc-50 p-4 rounded-md border border-zinc-200/80 space-y-1.5">
+              <label className="text-xs font-black text-zinc-700 block flex items-center justify-between">
                 <span>beU Delivery (በቢዩ የተላኩ)</span>
-                <span className="text-emerald-700 text-[10px] font-black">Bank Credit</span>
+                <span className="text-zinc-950 text-[10px] font-black">Bank Credit</span>
               </label>
               <input
                 type="number"
@@ -1968,10 +1964,10 @@ function loadActiveShiftSelector() {
                 disabled={isShiftClosed}
                 value={beuDeliveryCups}
                 onChange={(e) => setBeuDeliveryCups(e.target.value)}
-                className="w-full bg-white border border-slate-200 focus:border-emerald-500 rounded-xl px-3.5 py-2 text-lg font-black text-slate-900 outline-none focus:ring-2 focus:ring-emerald-500/10 disabled:bg-slate-100"
+                className="w-full bg-white border border-zinc-200 focus:border-zinc-200 rounded-md px-3.5 py-2 text-lg font-black text-zinc-900 outline-none focus:ring-2 focus:ring-zinc-500/10 disabled:bg-zinc-100"
                 placeholder="0"
               />
-              <span className="text-[10px] text-slate-400 font-bold block">
+              <span className="text-[10px] text-zinc-400 font-bold block">
                 Deposited directly to company bank account
               </span>
             </div>
@@ -1979,19 +1975,19 @@ function loadActiveShiftSelector() {
           </div>
 
           {/* Section 1 Output Calculation Bar */}
-          <div className="bg-emerald-50/70 rounded-2xl p-3.5 border border-emerald-200/60 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-700">
+          <div className="bg-zinc-100/70 rounded-md p-3.5 border border-zinc-200/60 flex flex-wrap items-center justify-between gap-3 text-xs text-zinc-700">
             <div className="flex items-center gap-2">
-              <span className="font-black text-slate-900">
-                Total Sold: <span className="text-emerald-800 font-black">{juiceSold} cups</span>
+              <span className="font-black text-zinc-900">
+                Total Sold: <span className="text-zinc-950 font-black">{juiceSold} cups</span>
               </span>
-              <span className="text-slate-400">•</span>
-              <span className="text-slate-600 font-bold">
+              <span className="text-zinc-400">•</span>
+              <span className="text-zinc-600 font-bold">
                 ({inStoreJuiceSold} in-house + {Number(beuDeliveryCups || 0)} beU)
               </span>
             </div>
             <div className="flex items-center gap-4">
-              <span className="text-slate-700">
-                Gross Juice Sales: <strong className="text-slate-900 text-sm font-black">{grossJuiceRevenue.toLocaleString()} ETB</strong>
+              <span className="text-zinc-700">
+                Gross Juice Sales: <strong className="text-zinc-900 text-sm font-black">{grossJuiceRevenue.toLocaleString()} ETB</strong>
               </span>
               <span className="text-rose-600 font-bold">
                 (beU Deduction: -{beuDeliveryDeduction.toLocaleString()} ETB)
@@ -2000,33 +1996,33 @@ function loadActiveShiftSelector() {
           </div>
 
           {chefSummary.chefJuiceCups > 0 && (
-            <div className={`rounded-2xl p-3.5 border flex flex-wrap items-center justify-between gap-2 text-xs ${
+            <div className={`rounded-md p-3.5 border flex flex-wrap items-center justify-between gap-2 text-xs ${
               hasCupsEntered && juiceSold !== chefSummary.chefJuiceCups
                 ? 'bg-amber-50 border-amber-300 text-amber-950'
-                : 'bg-sky-50/70 border-sky-200 text-sky-950'
+                : 'bg-zinc-100/70 border-zinc-200 text-zinc-950'
             }`}>
               <div className="space-y-0.5">
                 <div className="font-black flex items-center gap-1.5">
-                  <span>🥤 Chef POS Juice Orders (Takeaway + Home):</span>
-                  <span className="text-sky-800">{chefSummary.chefJuiceCups} cups ({Number(chefSummary.chefJuiceRevenue || 0).toLocaleString()} ETB)</span>
+                  <span> Chef POS Juice Orders (Takeaway + Home):</span>
+                  <span className="text-zinc-950">{chefSummary.chefJuiceCups} cups ({Number(chefSummary.chefJuiceRevenue || 0).toLocaleString()} ETB)</span>
                   {chefSummary.beuJuiceCups > 0 && (
-                    <span className="text-[10px] px-2 py-0.5 rounded-full bg-teal-100 text-teal-800 font-black">
+                    <span className="text-[10px] px-2 py-0.5 rounded-full bg-zinc-100 text-zinc-950 font-black">
                       includes {chefSummary.beuJuiceCups} beU cups
                     </span>
                   )}
                 </div>
-                <div className="text-[11px] font-bold text-slate-600">
+                <div className="text-[11px] font-bold text-zinc-600">
                   {Object.values(chefSummary.juiceCounts || {}).map(j => `${j.qty}× ${j.name}`).join(' • ')}
                 </div>
               </div>
               {hasCupsEntered && (
-                <span className={`px-2.5 py-1 rounded-xl text-[11px] font-black border ${
+                <span className={`px-2.5 py-1 rounded-md text-[11px] font-black border ${
                   juiceSold === chefSummary.chefJuiceCups
-                    ? 'bg-emerald-100 text-emerald-800 border-emerald-300'
+                    ? 'bg-zinc-100 text-zinc-950 border-zinc-200'
                     : 'bg-amber-100 text-amber-900 border-amber-300'
                 }`}>
                   {juiceSold === chefSummary.chefJuiceCups
-                    ? `✔ Matches Physical Cups (${juiceSold})`
+                    ? ` Matches Physical Cups (${juiceSold})`
                     : `Physical: ${juiceSold} cups vs Chef POS: ${chefSummary.chefJuiceCups} cups`}
                 </span>
               )}
@@ -2035,26 +2031,26 @@ function loadActiveShiftSelector() {
         </section>
 
         {/* ============================================================== */}
-        {/* CARD 2: 🍱 FOOD BOX RECONCILIATION ("Anti-Skimming Engine")     */}
+        {/* CARD 2:  FOOD BOX RECONCILIATION ("Anti-Skimming Engine")     */}
         {/* ============================================================== */}
-        <section className="bg-white rounded-3xl p-5 sm:p-6 border border-emerald-100 shadow-md shadow-emerald-900/5 space-y-4 text-slate-800">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-emerald-100/70 pb-3">
+        <section className="bg-white rounded-lg p-5 sm:p-6 border border-zinc-200   space-y-4 text-zinc-800">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-200/70 pb-3">
             <div className="flex items-center gap-2.5">
-              <span className="w-8 h-8 rounded-xl bg-emerald-100 text-emerald-800 flex items-center justify-center text-lg">
-                🍱
+              <span className="w-8 h-8 rounded-md bg-zinc-100 text-zinc-950 flex items-center justify-center text-lg">
+                
               </span>
               <div>
-                <h2 className="text-sm sm:text-base font-black text-slate-900">
+                <h2 className="text-sm sm:text-base font-black text-zinc-900">
                   2. FOOD BOX RECONCILIATION
                 </h2>
-                <p className="text-[11px] text-slate-500 font-bold">
+                <p className="text-[11px] text-zinc-500 font-bold">
                   Chef POS orders fetched from database and verified against physical takeaway boxes
                 </p>
               </div>
             </div>
             {carryOverInfo.carriedBoxes !== null && (
-              <span className="text-[11px] font-black text-emerald-800 bg-emerald-100/80 border border-emerald-300 px-2.5 py-1 rounded-xl">
-                🔄 Carried from {carryOverInfo.prevShift} ({carryOverInfo.prevDate}): {carryOverInfo.carriedBoxes} boxes
+              <span className="text-[11px] font-black text-zinc-950 bg-zinc-100/80 border border-zinc-200 px-2.5 py-1 rounded-md">
+                 Carried from {carryOverInfo.prevShift} ({carryOverInfo.prevDate}): {carryOverInfo.carriedBoxes} boxes
               </span>
             )}
           </div>
@@ -2062,16 +2058,16 @@ function loadActiveShiftSelector() {
           {/* Boxes Given, Boxes Left, Target Food Sold */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             
-            <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200/80 space-y-1.5">
+            <div className="bg-zinc-50 p-4 rounded-md border border-zinc-200/80 space-y-1.5">
               <div className="flex items-center justify-between">
-                <label className="text-xs font-black text-slate-700 block">
+                <label className="text-xs font-black text-zinc-700 block">
                   Boxes Given (የተሰጡ ቦክሶች)
                 </label>
                 {!isShiftClosed && (
                   <button
                     type="button"
                     onClick={() => openAddPackModal('boxes')}
-                    className="px-2.5 py-1 rounded-xl bg-emerald-100 hover:bg-emerald-600 text-emerald-800 hover:text-white border border-emerald-200 text-[11px] font-black flex items-center gap-1 shadow-2xs transition-all active:scale-95"
+                    className="px-2.5 py-1 rounded-md bg-zinc-100 hover:bg-zinc-950 text-zinc-950 hover:text-white border border-zinc-200 text-[11px] font-black flex items-center gap-1  transition-all active:scale-95"
                   >
                     <Plus className="w-3 h-3 stroke-[3]" />
                     <span>Add Pack</span>
@@ -2084,16 +2080,16 @@ function loadActiveShiftSelector() {
                 disabled={isShiftClosed}
                 value={boxesGiven}
                 onChange={(e) => setBoxesGiven(e.target.value)}
-                className="w-full bg-white border border-slate-200 focus:border-emerald-500 rounded-xl px-3.5 py-2 text-lg font-black text-slate-900 outline-none focus:ring-2 focus:ring-emerald-500/10 disabled:bg-slate-100"
+                className="w-full bg-white border border-zinc-200 focus:border-zinc-200 rounded-md px-3.5 py-2 text-lg font-black text-zinc-900 outline-none focus:ring-2 focus:ring-zinc-500/10 disabled:bg-zinc-100"
                 placeholder="Enter count"
               />
-              <span className="text-[10px] text-slate-400 font-bold block">
+              <span className="text-[10px] text-zinc-400 font-bold block">
                 Empty takeaway boxes issued to kitchen
               </span>
             </div>
 
-            <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200/80 space-y-1.5">
-              <label className="text-xs font-black text-slate-700 block">
+            <div className="bg-zinc-50 p-4 rounded-md border border-zinc-200/80 space-y-1.5">
+              <label className="text-xs font-black text-zinc-700 block">
                 Boxes Left (የተረፉ ቦክሶች)
               </label>
               <input
@@ -2102,22 +2098,22 @@ function loadActiveShiftSelector() {
                 disabled={isShiftClosed}
                 value={boxesLeft}
                 onChange={(e) => setBoxesLeft(e.target.value)}
-                className="w-full bg-white border border-slate-200 focus:border-emerald-500 rounded-xl px-3.5 py-2 text-lg font-black text-slate-900 outline-none focus:ring-2 focus:ring-emerald-500/10 disabled:bg-slate-100"
+                className="w-full bg-white border border-zinc-200 focus:border-zinc-200 rounded-md px-3.5 py-2 text-lg font-black text-zinc-900 outline-none focus:ring-2 focus:ring-zinc-500/10 disabled:bg-zinc-100"
                 placeholder="Enter count"
               />
-              <span className="text-[10px] text-slate-400 font-bold block">
+              <span className="text-[10px] text-zinc-400 font-bold block">
                 Remaining unused boxes (carries over next shift)
               </span>
             </div>
 
-            <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200/80 space-y-1.5">
-              <label className="text-xs font-black text-slate-700 block">
+            <div className="bg-zinc-50 p-4 rounded-md border border-zinc-200/80 space-y-1.5">
+              <label className="text-xs font-black text-zinc-700 block">
                 Target Food Sold (የሚጠበቅ ምግብ ሽያጭ)
               </label>
-              <div className="w-full bg-emerald-100/60 border border-emerald-300 rounded-xl px-3.5 py-2 text-lg font-black text-emerald-900">
-                {targetFoodSold} <span className="text-xs text-emerald-700 font-bold">boxes</span>
+              <div className="w-full bg-zinc-100/60 border border-zinc-200 rounded-md px-3.5 py-2 text-lg font-black text-zinc-950">
+                {targetFoodSold} <span className="text-xs text-zinc-950 font-bold">boxes</span>
               </div>
-              <span className="text-[10px] text-slate-400 font-bold block">
+              <span className="text-[10px] text-zinc-400 font-bold block">
                 {hasBoxesEntered ? 'Boxes Given - Boxes Left = Dishes served' : 'Enter Boxes Given & Left to calculate'}
               </span>
             </div>
@@ -2125,17 +2121,17 @@ function loadActiveShiftSelector() {
           </div>
 
           {/* DAILY CHEF BOXES IN HAND & TAKEAWAY vs HOME ORDERS SUMMARY */}
-          <div className={`rounded-2xl p-4 border transition-all space-y-3 ${
+          <div className={`rounded-md p-4 border transition-all space-y-3 ${
             chefDailyBoxStatus.hasMismatch
               ? 'bg-rose-50/70 border-rose-300'
-              : 'bg-emerald-50/40 border-emerald-200'
+              : 'bg-zinc-100/40 border-zinc-200'
           }`}>
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <h3 className="text-xs sm:text-sm font-black text-slate-900">
-                  👩‍🍳 Daily Chef Box Ledger ({selectedDate})
+                <h3 className="text-xs sm:text-sm font-black text-zinc-900">
+                  ‍ Daily Chef Box Ledger ({selectedDate})
                 </h3>
-                <p className="text-[11px] font-bold text-slate-500">
+                <p className="text-[11px] font-bold text-zinc-500">
                   Day before + Boxes received today = Total available vs Takeaway orders &amp; Home (dine-in) orders
                 </p>
               </div>
@@ -2146,7 +2142,7 @@ function loadActiveShiftSelector() {
                     setBoxesGiven(String(chefDailyBoxStatus.totalAvailableToday));
                     setBoxesLeft(String(chefDailyBoxStatus.boxesLeftInHand));
                   }}
-                  className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-black shadow-2xs transition-all"
+                  className="px-3 py-1.5 rounded-md bg-zinc-950 hover:bg-zinc-800 text-white text-[11px] font-black  transition-all"
                 >
                   Apply Chef Box Count ({chefDailyBoxStatus.totalAvailableToday} → {chefDailyBoxStatus.boxesLeftInHand} left)
                 </button>
@@ -2154,32 +2150,32 @@ function loadActiveShiftSelector() {
             </div>
 
             <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 text-xs">
-              <div className="bg-white p-2.5 rounded-xl border border-slate-200">
-                <span className="text-[10px] font-bold text-slate-500 block">Day Before / Start</span>
-                <strong className="text-sm font-black text-slate-900">{chefDailyBoxStatus.openingBoxes} boxes</strong>
+              <div className="bg-white p-2.5 rounded-md border border-zinc-200">
+                <span className="text-[10px] font-bold text-zinc-500 block">Day Before / Start</span>
+                <strong className="text-sm font-black text-zinc-900">{chefDailyBoxStatus.openingBoxes} boxes</strong>
               </div>
-              <div className="bg-white p-2.5 rounded-xl border border-slate-200">
-                <span className="text-[10px] font-bold text-slate-500 block">Received Today</span>
-                <strong className="text-sm font-black text-emerald-700">+{chefDailyBoxStatus.receivedTodayTotal} boxes</strong>
+              <div className="bg-white p-2.5 rounded-md border border-zinc-200">
+                <span className="text-[10px] font-bold text-zinc-500 block">Received Today</span>
+                <strong className="text-sm font-black text-zinc-950">+{chefDailyBoxStatus.receivedTodayTotal} boxes</strong>
               </div>
-              <div className="bg-white p-2.5 rounded-xl border border-slate-200">
-                <span className="text-[10px] font-bold text-slate-500 block">Total Available</span>
-                <strong className="text-sm font-black text-slate-900">{chefDailyBoxStatus.totalAvailableToday} boxes</strong>
+              <div className="bg-white p-2.5 rounded-md border border-zinc-200">
+                <span className="text-[10px] font-bold text-zinc-500 block">Total Available</span>
+                <strong className="text-sm font-black text-zinc-900">{chefDailyBoxStatus.totalAvailableToday} boxes</strong>
               </div>
-              <div className="bg-white p-2.5 rounded-xl border border-slate-200">
-                <span className="text-[10px] font-bold text-slate-500 block">Takeaway Orders</span>
-                <strong className="text-sm font-black text-slate-900">
+              <div className="bg-white p-2.5 rounded-md border border-zinc-200">
+                <span className="text-[10px] font-bold text-zinc-500 block">Takeaway Orders</span>
+                <strong className="text-sm font-black text-zinc-900">
                   {chefDailyBoxStatus.takeawayOrdersCount} ({chefDailyBoxStatus.takeawayBoxesUsed} boxes)
                 </strong>
               </div>
-              <div className="bg-white p-2.5 rounded-xl border border-slate-200">
-                <span className="text-[10px] font-bold text-slate-500 block">Home Orders</span>
-                <strong className="text-sm font-black text-slate-700">{chefDailyBoxStatus.homeOrdersCount} (0 boxes)</strong>
+              <div className="bg-white p-2.5 rounded-md border border-zinc-200">
+                <span className="text-[10px] font-bold text-zinc-500 block">Home Orders</span>
+                <strong className="text-sm font-black text-zinc-700">{chefDailyBoxStatus.homeOrdersCount} (0 boxes)</strong>
               </div>
-              <div className={`p-2.5 rounded-xl border ${
+              <div className={`p-2.5 rounded-md border ${
                 chefDailyBoxStatus.hasMismatch
                   ? 'bg-rose-100 border-rose-300 text-rose-900'
-                  : 'bg-emerald-100/70 border-emerald-300 text-emerald-950'
+                  : 'bg-zinc-100/70 border-zinc-200 text-zinc-950'
               }`}>
                 <span className="text-[10px] font-bold block">Left in Chef&apos;s Hand</span>
                 <strong className="text-sm font-black">{chefDailyBoxStatus.boxesLeftInHand} boxes</strong>
@@ -2187,30 +2183,30 @@ function loadActiveShiftSelector() {
             </div>
 
             {chefDailyBoxStatus.hasMismatch && (
-              <div className="bg-rose-100 border border-rose-300 rounded-xl px-3 py-2 text-[11px] font-black text-rose-900">
-                🚨 Expected Takeaway Orders ({chefDailyBoxStatus.takeawayBoxesUsed} boxes) exceed Chef&apos;s declared + received boxes ({chefDailyBoxStatus.totalAvailableToday}) by {chefDailyBoxStatus.mismatchCount} box(es)!
+              <div className="bg-rose-100 border border-rose-300 rounded-md px-3 py-2 text-[11px] font-black text-rose-900">
+                 Expected Takeaway Orders ({chefDailyBoxStatus.takeawayBoxesUsed} boxes) exceed Chef&apos;s declared + received boxes ({chefDailyBoxStatus.totalAvailableToday}) by {chefDailyBoxStatus.mismatchCount} box(es)!
               </div>
             )}
           </div>
 
           {/* LIVE CHEF SENT ORDERS CROSS-CHECK BAR */}
-          <div className={`rounded-2xl p-4 border-2 transition-all ${
+          <div className={`rounded-md p-4 border-2 transition-all ${
             !chefComparison.hasChefOrders
-              ? 'bg-slate-50 border-slate-200 text-slate-700'
+              ? 'bg-zinc-50 border-zinc-200 text-zinc-700'
               : !hasBoxesEntered
-                ? 'bg-emerald-50/70 border-emerald-300 text-emerald-950'
+                ? 'bg-zinc-100/70 border-zinc-200 text-zinc-950'
                 : chefComparison.hasMismatch
-                  ? 'bg-rose-50 border-rose-500 text-rose-950 shadow-md shadow-rose-500/15'
-                  : 'bg-emerald-50/80 border-emerald-400 text-emerald-950'
+                  ? 'bg-rose-50 border-rose-500 text-rose-950  shadow-rose-500/15'
+                  : 'bg-zinc-100/80 border-zinc-200 text-zinc-950'
           }`}>
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-2.5">
-                <span className={`w-9 h-9 rounded-xl flex items-center justify-center text-lg font-black ${
+                <span className={`w-9 h-9 rounded-md flex items-center justify-center text-lg font-black ${
                   !chefComparison.hasChefOrders
-                    ? 'bg-slate-200 text-slate-600'
+                    ? 'bg-zinc-200 text-zinc-600'
                     : hasBoxesEntered && chefComparison.hasMismatch
                       ? 'bg-rose-600 text-white animate-pulse'
-                      : 'bg-emerald-600 text-white'
+                      : 'bg-zinc-950 text-white'
                 }`}>
                   {hasBoxesEntered && chefComparison.hasMismatch ? <BellRing className="w-5 h-5" /> : chefComparison.hasChefOrders ? <CheckCircle2 className="w-5 h-5" /> : <ClipboardCheck className="w-5 h-5" />}
                 </span>
@@ -2221,8 +2217,8 @@ function loadActiveShiftSelector() {
                       : !hasBoxesEntered
                         ? `Chef Orders Loaded from Database: ${chefSummary.totalOrders} order(s) (${chefComparison.chefTakeawayBoxes} Takeaway Food boxes)`
                         : chefComparison.hasMismatch
-                          ? '🚨 Mismatch: Takeaway Box Dishes Do Not Match Chef Takeaway Food'
-                          : '✅ Chef Takeaway Food Matched Physical Boxes & Sheet'}
+                          ? ' Mismatch: Takeaway Box Dishes Do Not Match Chef Takeaway Food'
+                          : ' Chef Takeaway Food Matched Physical Boxes & Sheet'}
                   </h3>
                   <p className="text-[11px] font-bold opacity-80 mt-0.5">
                     {chefComparison.hasChefOrders ? (
@@ -2237,7 +2233,7 @@ function loadActiveShiftSelector() {
                     {!chefComparison.hasChefOrders && latestAvailableOrderHint && (
                       <div className="mt-1.5 flex flex-wrap items-center gap-2">
                         <span className="text-[11px] font-black text-amber-800 bg-amber-100/90 border border-amber-300 px-2.5 py-1 rounded-lg">
-                          ⚠️ {latestAvailableOrderHint.count} DB order(s) found on {latestAvailableOrderHint.date} ({latestAvailableOrderHint.shift} Shift)
+                           {latestAvailableOrderHint.count} DB order(s) found on {latestAvailableOrderHint.date} ({latestAvailableOrderHint.shift} Shift)
                         </span>
                         <button
                           type="button"
@@ -2245,7 +2241,7 @@ function loadActiveShiftSelector() {
                             setSelectedDate(latestAvailableOrderHint.date);
                             setSelectedShift(latestAvailableOrderHint.shift);
                           }}
-                          className="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-black shadow-2xs transition-all"
+                          className="px-2.5 py-1 rounded-lg bg-zinc-950 hover:bg-zinc-800 text-white text-[11px] font-black  transition-all"
                         >
                           Jump to {latestAvailableOrderHint.date} ({latestAvailableOrderHint.shift})
                         </button>
@@ -2260,7 +2256,7 @@ function loadActiveShiftSelector() {
                   type="button"
                   onClick={fetchOrdersDirectlyFromDb}
                   disabled={isSyncingDbOrders}
-                  className="px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-black flex items-center gap-1.5 transition-all shadow-2xs active:scale-95 disabled:opacity-60"
+                  className="px-3 py-1.5 rounded-md bg-zinc-900 hover:bg-zinc-800 text-white text-[11px] font-black flex items-center gap-1.5 transition-all  active:scale-95 disabled:opacity-60"
                   title="Fetch latest Chef POS orders directly from database"
                 >
                   <RefreshCw className={`w-3.5 h-3.5 ${isSyncingDbOrders ? 'animate-spin' : ''}`} />
@@ -2270,10 +2266,10 @@ function loadActiveShiftSelector() {
                   <button
                     type="button"
                     onClick={handleLoadFromChefOrders}
-                    className="px-3 py-1.5 rounded-xl bg-white hover:bg-emerald-50 text-emerald-800 border border-emerald-300 text-[11px] font-black transition-all shadow-2xs active:scale-95"
+                    className="px-3 py-1.5 rounded-md bg-white hover:bg-zinc-100 text-zinc-950 border border-zinc-200 text-[11px] font-black transition-all  active:scale-95"
                     title="Auto-fill Takeaway Food Boxes from Chef Orders (excludes Juices & Home Plates)"
                   >
-                    {hasManualFoodOverride ? `Reset to Takeaway Boxes (${chefComparison.chefTakeawayBoxes})` : `⚡ Takeaway Auto-Loaded (${chefComparison.chefTakeawayBoxes})`}
+                    {hasManualFoodOverride ? `Reset to Takeaway Boxes (${chefComparison.chefTakeawayBoxes})` : ` Takeaway Auto-Loaded (${chefComparison.chefTakeawayBoxes})`}
                   </button>
                 )}
               </div>
@@ -2281,10 +2277,10 @@ function loadActiveShiftSelector() {
 
             {/* Real Chef Orders Display Directly Inside Section 2 */}
             {chefSummary.matchedOrders.length > 0 && (
-              <div className="mt-3 pt-3 border-t border-emerald-200/70 space-y-2">
-                <div className="flex items-center justify-between text-[11px] font-black text-slate-700">
-                  <span>📋 Chef Sent Orders for {selectedDate} ({selectedShift} Shift):</span>
-                  <span className="text-emerald-700">{chefSummary.matchedOrders.length} order(s) fetched</span>
+              <div className="mt-3 pt-3 border-t border-zinc-200/70 space-y-2">
+                <div className="flex items-center justify-between text-[11px] font-black text-zinc-700">
+                  <span> Chef Sent Orders for {selectedDate} ({selectedShift} Shift):</span>
+                  <span className="text-zinc-950">{chefSummary.matchedOrders.length} order(s) fetched</span>
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-2 max-h-48 overflow-y-auto pr-0.5">
                   {chefSummary.matchedOrders.map((ord) => {
@@ -2308,36 +2304,36 @@ function loadActiveShiftSelector() {
                     if (ordFoodQty > 0) containerParts.push(isHomeOrd ? `${ordFoodQty} plate` : `${ordFoodQty} box`);
                     if (ordJuiceQty > 0) containerParts.push(`${ordJuiceQty} cup`);
                     return (
-                      <div key={ord.id} className="bg-white rounded-xl p-2.5 border border-slate-200 flex items-start justify-between gap-2 text-xs shadow-2xs">
+                      <div key={ord.id} className="bg-white rounded-md p-2.5 border border-zinc-200 flex items-start justify-between gap-2 text-xs ">
                         <div className="min-w-0 space-y-0.5">
                           <div className="flex flex-wrap items-center gap-1.5">
-                            <span className="font-mono font-black text-slate-900">#{String(ord.id).slice(-6).toUpperCase()}</span>
-                            <span className="text-[10px] text-slate-400 font-bold">{ord.timestamp || ''}</span>
+                            <span className="font-mono font-black text-zinc-900">#{String(ord.id).slice(-6).toUpperCase()}</span>
+                            <span className="text-[10px] text-zinc-400 font-bold">{ord.timestamp || ''}</span>
                             <span className={`text-[10px] px-1.5 py-0.5 rounded-md font-black ${
                               isBeuOrd
-                                ? 'bg-teal-50 text-teal-800 border border-teal-200'
+                                ? 'bg-zinc-100 text-zinc-950 border border-zinc-200'
                                 : isHomeOrd
                                   ? 'bg-amber-50 text-amber-800 border border-amber-200'
-                                  : 'bg-emerald-50 text-emerald-800 border border-emerald-200'
+                                  : 'bg-zinc-100 text-zinc-950 border border-zinc-200'
                             }`}>
-                              {isBeuOrd ? '🛵 BEU' : isHomeOrd ? '🏠 Home' : '📦 Takeaway'}
+                              {isBeuOrd ? ' BEU' : isHomeOrd ? ' Home' : ' Takeaway'}
                             </span>
                             {ord.waiterName && (
-                              <span className="text-[10px] font-bold text-slate-600 truncate">• {ord.waiterName}</span>
+                              <span className="text-[10px] font-bold text-zinc-600 truncate">• {ord.waiterName}</span>
                             )}
                           </div>
-                          <div className="text-[11px] text-slate-700 font-bold truncate">
+                          <div className="text-[11px] text-zinc-700 font-bold truncate">
                             {ordItems.map(i => `${i.qty}× ${i.name}`).join(', ')}
                           </div>
                         </div>
                         <div className="flex items-center gap-2 shrink-0">
-                          <span className="text-[11px] font-black text-emerald-800">
+                          <span className="text-[11px] font-black text-zinc-950">
                             {containerParts.join(' • ') || '0'}
                           </span>
                           <button
                             type="button"
                             onClick={() => openEditChefOrderModal(ord)}
-                            className="px-2 py-1 rounded-lg bg-slate-100 hover:bg-emerald-100 text-slate-700 hover:text-emerald-900 border border-slate-200 text-[10px] font-black flex items-center gap-1 transition-all"
+                            className="px-2 py-1 rounded-lg bg-zinc-100 hover:bg-zinc-100 text-zinc-700 hover:text-zinc-950 border border-zinc-200 text-[10px] font-black flex items-center gap-1 transition-all"
                             title="Edit Shift, Waiter, Service or Dishes for this Chef Order"
                           >
                             <Edit3 className="w-3 h-3" />
@@ -2357,7 +2353,7 @@ function loadActiveShiftSelector() {
                 <p className="text-[11px] font-black text-rose-800 uppercase tracking-wider mb-2">
                   Exact Dish-by-Dish Mismatch Breakdown (Chef vs Income Sheet):
                 </p>
-                <table className="w-full text-left text-xs bg-white rounded-xl overflow-hidden border border-rose-200">
+                <table className="w-full text-left text-xs bg-white rounded-md overflow-hidden border border-rose-200">
                   <thead className="bg-rose-100/80 text-rose-900 font-black">
                     <tr>
                       <th className="py-2 px-3">Dish</th>
@@ -2368,18 +2364,18 @@ function loadActiveShiftSelector() {
                   </thead>
                   <tbody className="divide-y divide-rose-100">
                     {chefComparison.dishDiffs.map(d => (
-                      <tr key={d.id} className="font-bold text-slate-800">
+                      <tr key={d.id} className="font-bold text-zinc-800">
                         <td className="py-2 px-3">
-                          <span className="font-black text-slate-900">{d.name}</span>
-                          {d.englishName && <span className="text-[10px] text-slate-400 ml-1">({d.englishName})</span>}
+                          <span className="font-black text-zinc-900">{d.name}</span>
+                          {d.englishName && <span className="text-[10px] text-zinc-400 ml-1">({d.englishName})</span>}
                         </td>
-                        <td className="py-2 px-3 text-center font-black text-emerald-800">
+                        <td className="py-2 px-3 text-center font-black text-zinc-950">
                           {d.chefQty}
                           {d.chefHomeQty > 0 && (
-                            <span className="text-[10px] text-slate-400 block">({d.chefTakeawayQty} box + {d.chefHomeQty} home)</span>
+                            <span className="text-[10px] text-zinc-400 block">({d.chefTakeawayQty} box + {d.chefHomeQty} home)</span>
                           )}
                         </td>
-                        <td className="py-2 px-3 text-center font-black text-slate-900">{d.incomeQty}</td>
+                        <td className="py-2 px-3 text-center font-black text-zinc-900">{d.incomeQty}</td>
                         <td className="py-2 px-3 text-right font-black text-rose-700">
                           {d.diff > 0 ? `+${d.diff} extra` : `${d.diff} missing`}
                           <span className="text-[10px] block text-rose-500">
@@ -2398,10 +2394,10 @@ function loadActiveShiftSelector() {
           <div className="pt-2 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <span className="text-xs font-black text-slate-800">
+                <span className="text-xs font-black text-zinc-800">
                   Ordered &amp; Assigned Box Dishes (Takeaway Food):
                 </span>
-                <span className="text-[11px] font-black px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-900 border border-emerald-200">
+                <span className="text-[11px] font-black px-2.5 py-0.5 rounded-full bg-zinc-100 text-zinc-950 border border-zinc-200">
                   {orderedAssignedDishes.length} type(s) • {totalAssignedBoxes} boxes • {assignedFoodRevenue.toLocaleString()} ETB
                 </span>
               </div>
@@ -2409,7 +2405,7 @@ function loadActiveShiftSelector() {
                 <button
                   type="button"
                   onClick={() => setShowAddFromMenu(prev => !prev)}
-                  className="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black flex items-center gap-1.5 shadow-sm transition-all active:scale-95"
+                  className="px-3.5 py-1.5 rounded-md bg-zinc-950 hover:bg-zinc-800 text-white text-xs font-black flex items-center gap-1.5  transition-all active:scale-95"
                 >
                   {showAddFromMenu ? <X className="w-3.5 h-3.5" /> : <Plus className="w-3.5 h-3.5 stroke-[3]" />}
                   <span>{showAddFromMenu ? 'Close Menu Picker' : '+ Add from Menu'}</span>
@@ -2419,7 +2415,7 @@ function loadActiveShiftSelector() {
 
             {/* Optional Compact Menu Picker (Opens ONLY when clicking "+ Add from Menu") */}
             {showAddFromMenu && !isShiftClosed && (
-              <div className="p-3.5 rounded-2xl bg-slate-50 border border-emerald-200 space-y-3 animate-in fade-in">
+              <div className="p-3.5 rounded-md bg-zinc-50 border border-zinc-200 space-y-3 animate-in fade-in">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none">
                     {['All', 'Sandwiches', 'Salad', 'Pasta & Rice', 'Eggs & Firfir'].map(cat => (
@@ -2427,24 +2423,24 @@ function loadActiveShiftSelector() {
                         key={cat}
                         type="button"
                         onClick={() => setActiveFoodCategory(cat)}
-                        className={`px-2.5 py-1 rounded-xl text-[11px] font-black transition-all ${
+                        className={`px-2.5 py-1 rounded-md text-[11px] font-black transition-all ${
                           activeFoodCategory === cat
-                            ? 'bg-emerald-600 text-white shadow-sm'
-                            : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-100'
+                            ? 'bg-zinc-950 text-white '
+                            : 'bg-white text-zinc-600 border border-zinc-200 hover:bg-zinc-100'
                         }`}
                       >
-                        {cat === 'All' ? '🌟 All' : cat}
+                        {cat === 'All' ? ' All' : cat}
                       </button>
                     ))}
                   </div>
                   <div className="relative flex-1 min-w-[180px] max-w-xs">
-                    <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-2" />
+                    <Search className="w-3.5 h-3.5 text-zinc-400 absolute left-2.5 top-2" />
                     <input
                       type="text"
                       value={menuAddSearch}
                       onChange={(e) => setMenuAddSearch(e.target.value)}
                       placeholder="Search menu dish..."
-                      className="w-full bg-white border border-slate-200 rounded-xl pl-8 pr-3 py-1.5 text-xs font-bold text-slate-800 outline-none focus:border-emerald-500"
+                      className="w-full bg-white border border-zinc-200 rounded-md pl-8 pr-3 py-1.5 text-xs font-bold text-zinc-800 outline-none focus:border-zinc-200"
                     />
                   </div>
                 </div>
@@ -2457,19 +2453,19 @@ function loadActiveShiftSelector() {
                         key={dish.id}
                         type="button"
                         onClick={() => updateDishQty(dish.id, 1)}
-                        className={`p-2.5 rounded-xl border text-left flex items-center justify-between gap-2 transition-all active:scale-95 ${
+                        className={`p-2.5 rounded-md border text-left flex items-center justify-between gap-2 transition-all active:scale-95 ${
                           currentQty > 0
-                            ? 'bg-emerald-50 border-emerald-500 shadow-2xs'
-                            : 'bg-white border-slate-200 hover:border-emerald-400'
+                            ? 'bg-zinc-100 border-zinc-200 '
+                            : 'bg-white border-zinc-200 hover:border-zinc-200'
                         }`}
                       >
                         <div className="min-w-0">
-                          <p className="text-xs font-black text-slate-900 truncate">{dish.name}</p>
-                          <p className="text-[10px] font-bold text-emerald-700">
+                          <p className="text-xs font-black text-zinc-900 truncate">{dish.name}</p>
+                          <p className="text-[10px] font-bold text-zinc-950">
                             {dish.price} ETB {currentQty > 0 ? `• Added (${currentQty})` : ''}
                           </p>
                         </div>
-                        <span className="px-2 py-1 rounded-lg bg-emerald-600 text-white text-[10px] font-black shrink-0">
+                        <span className="px-2 py-1 rounded-lg bg-zinc-950 text-white text-[10px] font-black shrink-0">
                           + Add
                         </span>
                       </button>
@@ -2481,15 +2477,15 @@ function loadActiveShiftSelector() {
 
             {/* Highlighted Ordered Dishes List (Only Selected / Chef-Ordered Foods) */}
             {orderedAssignedDishes.length === 0 ? (
-              <div className="p-5 rounded-2xl border border-dashed border-slate-300 bg-slate-50/70 text-center space-y-2">
-                <p className="text-xs font-bold text-slate-600">
+              <div className="p-5 rounded-md border border-dashed border-zinc-300 bg-zinc-50/70 text-center space-y-2">
+                <p className="text-xs font-bold text-zinc-600">
                   No food dishes ordered by Chef for this shift yet.
                 </p>
                 {!isShiftClosed && (
                   <button
                     type="button"
                     onClick={() => setShowAddFromMenu(true)}
-                    className="px-3.5 py-1.5 rounded-xl bg-white hover:bg-emerald-50 text-emerald-800 border border-emerald-200 text-xs font-black inline-flex items-center gap-1"
+                    className="px-3.5 py-1.5 rounded-md bg-white hover:bg-zinc-100 text-zinc-950 border border-zinc-200 text-xs font-black inline-flex items-center gap-1"
                   >
                     <Plus className="w-3.5 h-3.5" />
                     <span>Add Dish from Menu</span>
@@ -2503,46 +2499,46 @@ function loadActiveShiftSelector() {
                   return (
                     <div
                       key={dish.id}
-                      className="p-3 rounded-2xl bg-emerald-50/90 border-2 border-emerald-500 ring-2 ring-emerald-500/15 shadow-sm flex items-center justify-between gap-2 transition-all"
+                      className="p-3 rounded-md bg-zinc-100/90 border-2 border-zinc-200 ring-2 ring-zinc-500/15  flex items-center justify-between gap-2 transition-all"
                     >
                       <div className="min-w-0 flex-1 space-y-0.5">
                         <div className="flex items-center gap-1.5">
-                          <p className="text-xs font-black text-slate-900 truncate">
+                          <p className="text-xs font-black text-zinc-900 truncate">
                             {dish.name}
                           </p>
                         </div>
                         <div className="flex flex-wrap items-center gap-1.5">
                           <span className={`text-[9px] font-black px-1.5 py-0.5 rounded-md border ${
                             dish.fromChef
-                              ? 'bg-white text-emerald-800 border-emerald-200'
+                              ? 'bg-white text-zinc-950 border-zinc-200'
                               : 'bg-amber-50 text-amber-800 border-amber-200'
                           }`}>
-                            {dish.fromChef ? '🍳 From Chef' : '➕ Menu Added'}
+                            {dish.fromChef ? ' From Chef' : ' Menu Added'}
                           </span>
-                          <span className="text-[10px] text-emerald-800 font-black">
+                          <span className="text-[10px] text-zinc-950 font-black">
                             {dish.price} × {dish.qty} = {subtotal.toLocaleString()} ETB
                           </span>
                         </div>
                       </div>
 
                       {/* Stepper: [-] Qty [+] */}
-                      <div className="flex items-center gap-1.5 bg-white px-2 py-1 rounded-xl border border-emerald-300 shadow-2xs shrink-0">
+                      <div className="flex items-center gap-1.5 bg-white px-2 py-1 rounded-md border border-zinc-200  shrink-0">
                         <button
                           type="button"
                           disabled={isShiftClosed}
                           onClick={() => updateDishQty(dish.id, -1)}
-                          className="w-6 h-6 rounded-lg bg-slate-100 hover:bg-rose-100 hover:text-rose-700 disabled:opacity-30 text-slate-800 flex items-center justify-center font-black active:scale-90"
+                          className="w-6 h-6 rounded-lg bg-zinc-100 hover:bg-rose-100 hover:text-rose-700 disabled:opacity-30 text-zinc-800 flex items-center justify-center font-black active:scale-90"
                         >
                           <Minus className="w-3 h-3" />
                         </button>
-                        <span className="w-6 text-center text-xs font-black text-emerald-900">
+                        <span className="w-6 text-center text-xs font-black text-zinc-950">
                           {dish.qty}
                         </span>
                         <button
                           type="button"
                           disabled={isShiftClosed}
                           onClick={() => updateDishQty(dish.id, 1)}
-                          className="w-6 h-6 rounded-lg bg-emerald-600 hover:bg-emerald-500 disabled:opacity-30 text-white flex items-center justify-center font-black active:scale-90"
+                          className="w-6 h-6 rounded-lg bg-zinc-950 hover:bg-zinc-800 disabled:opacity-30 text-white flex items-center justify-center font-black active:scale-90"
                         >
                           <Plus className="w-3.5 h-3.5" />
                         </button>
@@ -2556,11 +2552,11 @@ function loadActiveShiftSelector() {
 
           {/* HOME DINE-IN FOOD (PLATES = 0 FOOD BOXES) SUMMARY */}
           {(chefSummary.homeDishes > 0 || chefHomeFoodRevenue > 0) && (
-            <div className="rounded-2xl p-4 bg-amber-50/75 border border-amber-300/80 space-y-2.5">
+            <div className="rounded-md p-4 bg-amber-50/75 border border-amber-300/80 space-y-2.5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
-                  <span className="w-8 h-8 rounded-xl bg-amber-100 text-amber-800 flex items-center justify-center text-base">
-                    🍽️
+                  <span className="w-8 h-8 rounded-md bg-amber-100 text-amber-800 flex items-center justify-center text-base">
+                    
                   </span>
                   <div>
                     <h3 className="text-xs sm:text-sm font-black text-amber-950">
@@ -2573,7 +2569,7 @@ function loadActiveShiftSelector() {
                     </p>
                   </div>
                 </div>
-                <label className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-white border border-amber-300 cursor-pointer text-xs font-black text-amber-950">
+                <label className="flex items-center gap-2 px-3 py-1.5 rounded-md bg-white border border-amber-300 cursor-pointer text-xs font-black text-amber-950">
                   <input
                     type="checkbox"
                     disabled={isShiftClosed}
@@ -2590,51 +2586,51 @@ function loadActiveShiftSelector() {
           {/* PHYSICAL BOX vs ORDERS VERIFICATION SUMMARY */}
           <div className="pt-1">
             {!hasBoxesEntered ? (
-              <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-2 text-slate-700">
+              <div className="bg-zinc-50 border border-zinc-200 rounded-md p-4 flex flex-wrap items-center justify-between gap-2 text-zinc-700">
                 <div className="flex items-center gap-2.5">
-                  <span className="w-8 h-8 rounded-xl bg-emerald-100 text-emerald-800 flex items-center justify-center text-base">
-                    📦
+                  <span className="w-8 h-8 rounded-md bg-zinc-100 text-zinc-950 flex items-center justify-center text-base">
+                    
                   </span>
                   <div>
-                    <h3 className="text-xs sm:text-sm font-black text-slate-900">
+                    <h3 className="text-xs sm:text-sm font-black text-zinc-900">
                       Takeaway Food Boxes Loaded: {totalAssignedBoxes} boxes ({assignedFoodRevenue.toLocaleString()} ETB
                       {includedHomeFoodRevenue > 0 ? ` + ${includedHomeFoodRevenue.toLocaleString()} ETB Home Plates = ${totalFoodRevenue.toLocaleString()} ETB` : ''})
                     </h3>
-                    <p className="text-[11px] text-slate-500 font-bold">
+                    <p className="text-[11px] text-zinc-500 font-bold">
                       Enter "Boxes Given" and "Boxes Left" above to verify physical takeaway boxes before saving the shift
                     </p>
                   </div>
                 </div>
-                <span className="text-xs font-black px-3 py-1 bg-slate-100 text-slate-700 rounded-xl border border-slate-200">
+                <span className="text-xs font-black px-3 py-1 bg-zinc-100 text-zinc-700 rounded-md border border-zinc-200">
                   Waiting for Box Count
                 </span>
               </div>
             ) : isFoodBoxesBalanced ? (
-              <div className="bg-emerald-50 border-2 border-emerald-500/70 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-2 text-emerald-900 animate-in fade-in shadow-xs">
+              <div className="bg-zinc-100 border-2 border-zinc-200/70 rounded-md p-4 flex flex-wrap items-center justify-between gap-2 text-zinc-950 animate-in fade-in ">
                 <div className="flex items-center gap-2.5">
-                  <span className="w-8 h-8 rounded-xl bg-emerald-100 text-emerald-800 flex items-center justify-center text-lg">
-                    ✔
+                  <span className="w-8 h-8 rounded-md bg-zinc-100 text-zinc-950 flex items-center justify-center text-lg">
+                    
                   </span>
                   <div>
-                    <h3 className="text-xs sm:text-sm font-black text-emerald-900">
+                    <h3 className="text-xs sm:text-sm font-black text-zinc-950">
                       Food Boxes Verified: {totalAssignedBoxes} / {targetFoodSold} boxes matched ({totalFoodRevenue.toLocaleString()} ETB Total Food)
                     </h3>
-                    <p className="text-[11px] text-emerald-700 font-bold">
+                    <p className="text-[11px] text-zinc-950 font-bold">
                       {includedHomeFoodRevenue > 0
                         ? `Takeaway Boxes: ${assignedFoodRevenue.toLocaleString()} ETB + Home Plates: ${includedHomeFoodRevenue.toLocaleString()} ETB (0 boxes used)`
                         : 'የኩሽና ቦክስና የተመዘገቡ ምግቦች ሙሉ በሙሉ ተመጣጥነዋል (Ready to Save Shift)'}
                     </p>
                   </div>
                 </div>
-                <span className="text-xs font-black px-3 py-1 bg-emerald-100 text-emerald-800 rounded-xl border border-emerald-300">
-                  MATCHED ✔
+                <span className="text-xs font-black px-3 py-1 bg-zinc-100 text-zinc-950 rounded-md border border-zinc-200">
+                  MATCHED 
                 </span>
               </div>
             ) : isUnderAssigned ? (
-              <div className="bg-amber-50 border-2 border-amber-500/70 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-2 text-amber-900 animate-in fade-in shadow-xs">
+              <div className="bg-amber-50 border-2 border-amber-500/70 rounded-md p-4 flex flex-wrap items-center justify-between gap-2 text-amber-900 animate-in fade-in ">
                 <div className="flex items-center gap-2.5">
-                  <span className="w-8 h-8 rounded-xl bg-amber-100 text-amber-800 flex items-center justify-center text-lg">
-                    ⚠️
+                  <span className="w-8 h-8 rounded-md bg-amber-100 text-amber-800 flex items-center justify-center text-lg">
+                    
                   </span>
                   <div>
                     <h3 className="text-xs sm:text-sm font-black text-amber-900">
@@ -2645,16 +2641,16 @@ function loadActiveShiftSelector() {
                     </p>
                   </div>
                 </div>
-                <span className="text-xs font-black px-3 py-1 bg-amber-100 text-amber-800 rounded-xl border border-amber-300 flex items-center gap-1">
+                <span className="text-xs font-black px-3 py-1 bg-amber-100 text-amber-800 rounded-md border border-amber-300 flex items-center gap-1">
                   <Lock className="w-3.5 h-3.5" />
                   <span>{Math.abs(boxDifference)} Box(es) Missing</span>
                 </span>
               </div>
             ) : (
-              <div className="bg-rose-50 border-2 border-rose-500/70 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-2 text-rose-900 animate-in fade-in shadow-xs">
+              <div className="bg-rose-50 border-2 border-rose-500/70 rounded-md p-4 flex flex-wrap items-center justify-between gap-2 text-rose-900 animate-in fade-in ">
                 <div className="flex items-center gap-2.5">
-                  <span className="w-8 h-8 rounded-xl bg-rose-100 text-rose-800 flex items-center justify-center text-lg">
-                    ⚠️
+                  <span className="w-8 h-8 rounded-md bg-rose-100 text-rose-800 flex items-center justify-center text-lg">
+                    
                   </span>
                   <div>
                     <h3 className="text-xs sm:text-sm font-black text-rose-900">
@@ -2665,7 +2661,7 @@ function loadActiveShiftSelector() {
                     </p>
                   </div>
                 </div>
-                <span className="text-xs font-black px-3 py-1 bg-rose-100 text-rose-800 rounded-xl border border-rose-300 flex items-center gap-1">
+                <span className="text-xs font-black px-3 py-1 bg-rose-100 text-rose-800 rounded-md border border-rose-300 flex items-center gap-1">
                   <Lock className="w-3.5 h-3.5" />
                   <span>Check Box Count (+{boxDifference})</span>
                 </span>
@@ -2678,17 +2674,17 @@ function loadActiveShiftSelector() {
         {/* CARD 3: ⏳ PENDING PAYMENTS (UNPAID WITH WAITERS)               */}
         {/* Multi-Dish Itemized Food & Juice Pending Debts Engine          */}
         {/* ============================================================== */}
-        <section className="bg-white rounded-3xl p-5 sm:p-6 border border-emerald-100 shadow-md shadow-emerald-900/5 space-y-4 text-slate-800">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-emerald-100/70 pb-3">
+        <section className="bg-white rounded-lg p-5 sm:p-6 border border-zinc-200   space-y-4 text-zinc-800">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-200/70 pb-3">
             <div className="flex items-center gap-2.5">
-              <span className="w-8 h-8 rounded-xl bg-emerald-100 text-emerald-800 flex items-center justify-center text-lg">
+              <span className="w-8 h-8 rounded-md bg-zinc-100 text-zinc-950 flex items-center justify-center text-lg">
                 ⏳
               </span>
               <div>
-                <h2 className="text-sm sm:text-base font-black text-slate-900">
+                <h2 className="text-sm sm:text-base font-black text-zinc-900">
                   3. PENDING PAYMENTS (UNPAID WITH WAITERS)
                 </h2>
-                <p className="text-[11px] text-slate-500 font-bold">
+                <p className="text-[11px] text-zinc-500 font-bold">
                   Uncollected food & juice orders held by waitstaff (Itemized Multi-Dish Debts)
                 </p>
               </div>
@@ -2696,11 +2692,11 @@ function loadActiveShiftSelector() {
 
             {/* Quick Live Summary Pills */}
             <div className="flex flex-wrap items-center gap-2">
-              <span className="px-3 py-1 rounded-xl bg-slate-50 border border-slate-200 text-[11px] font-bold text-slate-600">
-                🥤 New Shift Juice: <strong className="text-emerald-700">{totalPendingJuiceCupsCombined} cups</strong> ({pendingJuiceAmount.toLocaleString()} ETB)
+              <span className="px-3 py-1 rounded-md bg-zinc-50 border border-zinc-200 text-[11px] font-bold text-zinc-600">
+                 New Shift Juice: <strong className="text-zinc-950">{totalPendingJuiceCupsCombined} cups</strong> ({pendingJuiceAmount.toLocaleString()} ETB)
               </span>
-              <span className="px-3 py-1 rounded-xl bg-slate-50 border border-slate-200 text-[11px] font-bold text-slate-600">
-                🍱 New Shift Food: <strong className="text-emerald-700">{totalPendingFoodBoxes} boxes</strong> ({totalPendingFoodAmount.toLocaleString()} ETB)
+              <span className="px-3 py-1 rounded-md bg-zinc-50 border border-zinc-200 text-[11px] font-bold text-zinc-600">
+                 New Shift Food: <strong className="text-zinc-950">{totalPendingFoodBoxes} boxes</strong> ({totalPendingFoodAmount.toLocaleString()} ETB)
               </span>
             </div>
           </div>
@@ -2708,22 +2704,22 @@ function loadActiveShiftSelector() {
           {/* Top Row: Waiter Selection & Quick Juice Cups Input */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
             {/* Waiter Name (Defaults to Shift Waiter; freely selectable for any waiter on shift) */}
-            <div className="bg-slate-50 p-3.5 rounded-2xl border border-slate-200/80 space-y-1.5">
+            <div className="bg-zinc-50 p-3.5 rounded-md border border-zinc-200/80 space-y-1.5">
               <div className="flex items-center justify-between gap-2">
-                <label className="text-xs font-black text-slate-700 flex items-center gap-1.5">
+                <label className="text-xs font-black text-zinc-700 flex items-center gap-1.5">
                   <span>Select Waiter (ባለዕዳ አስተናጋጅ) *</span>
-                  <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-black">
-                    {selectedShift === 'Day' ? '☀️ Day Default' : '🌙 Night Default'}
+                  <span className="text-[10px] px-2 py-0.5 rounded-full bg-zinc-100 text-zinc-950 font-black">
+                    {selectedShift === 'Day' ? ' Day Default' : ' Night Default'}
                   </span>
                 </label>
                 {!isShiftClosed && (
                   <button
                     type="button"
                     onClick={handleOpenWaiterOwnerModal}
-                    className="text-[10px] font-black px-2 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-white flex items-center gap-1 shadow-2xs transition-all"
+                    className="text-[10px] font-black px-2 py-1 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-white flex items-center gap-1  transition-all"
                     title="Type custom waiter or change permanent shift default (Owner)"
                   >
-                    <Lock className="w-3 h-3 text-emerald-400" />
+                    <Lock className="w-3 h-3 text-zinc-700" />
                     <span>Default / Custom</span>
                   </button>
                 )}
@@ -2736,7 +2732,7 @@ function loadActiveShiftSelector() {
                     setPendingWaiterName(e.target.value);
                     setWaiterOverrideUnlocked(true);
                   }}
-                  className="w-full bg-white border border-slate-200 focus:border-emerald-500 rounded-xl px-3 py-2 text-xs font-black text-slate-900 outline-none focus:ring-2 focus:ring-emerald-500/15 disabled:bg-slate-100 disabled:text-slate-600 cursor-pointer"
+                  className="w-full bg-white border border-zinc-200 focus:border-zinc-200 rounded-md px-3 py-2 text-xs font-black text-zinc-900 outline-none focus:ring-2 focus:ring-zinc-500/15 disabled:bg-zinc-100 disabled:text-zinc-600 cursor-pointer"
                 >
                   {Array.from(new Set([
                     pendingWaiterName,
@@ -2747,21 +2743,21 @@ function loadActiveShiftSelector() {
                   ))}
                 </select>
               </div>
-              <span className="text-[10px] text-slate-500 font-bold block">
+              <span className="text-[10px] text-zinc-500 font-bold block">
                 1. Pick a Waiter above &rarr; add their unpaid Food/Juice below. 2. To add for another waiter on the same shift, switch the Waiter dropdown and click &quot;Add Item&quot; again!
               </span>
               {(existingWaiterDebitSummary.totalExistingAmount > 0 || selectedWaiterNewSummary.amount > 0) && (
-                <div className="mt-2 p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-[11px] space-y-1.5">
+                <div className="mt-2 p-2.5 rounded-md bg-amber-50 border border-amber-200 text-[11px] space-y-1.5">
                   <div className="flex flex-wrap items-center justify-between gap-1 font-bold text-amber-900">
                     <span>Existing Saved Ledger Debit ({pendingWaiterName}):</span>
                     <span className="font-black">{existingWaiterDebitSummary.totalExistingAmount.toLocaleString()} ETB</span>
                   </div>
                   <div className="flex flex-wrap items-center gap-1.5 text-[10px]">
-                    <span className="px-2 py-0.5 rounded-md bg-white border border-amber-200 font-black text-emerald-800">
-                      🍱 {existingWaiterDebitSummary.existingFoodUnits} Food
+                    <span className="px-2 py-0.5 rounded-md bg-white border border-amber-200 font-black text-zinc-950">
+                       {existingWaiterDebitSummary.existingFoodUnits} Food
                     </span>
-                    <span className="px-2 py-0.5 rounded-md bg-white border border-amber-200 font-black text-sky-800">
-                      🥤 {existingWaiterDebitSummary.existingJuiceUnits} Juice
+                    <span className="px-2 py-0.5 rounded-md bg-white border border-amber-200 font-black text-zinc-950">
+                       {existingWaiterDebitSummary.existingJuiceUnits} Juice
                     </span>
                     {existingWaiterDebitSummary.itemBreakdown.length > 0 && (
                       <span className="text-amber-800 font-bold truncate">
@@ -2775,11 +2771,11 @@ function loadActiveShiftSelector() {
                       <span>+{selectedWaiterNewSummary.amount.toLocaleString()} ETB</span>
                     </div>
                   )}
-                  <div className="flex flex-wrap items-center justify-between gap-1 font-black text-slate-900 pt-1 border-t border-amber-200/80">
+                  <div className="flex flex-wrap items-center justify-between gap-1 font-black text-zinc-900 pt-1 border-t border-amber-200/80">
                     <span>
                       Waiter Total ({existingWaiterDebitSummary.existingFoodUnits + selectedWaiterNewSummary.foodUnits} Food • {existingWaiterDebitSummary.existingJuiceUnits + selectedWaiterNewSummary.juiceUnits} Juice):
                     </span>
-                    <span className="text-emerald-800">
+                    <span className="text-zinc-950">
                       {(existingWaiterDebitSummary.totalExistingAmount + selectedWaiterNewSummary.amount).toLocaleString()} ETB
                     </span>
                   </div>
@@ -2788,8 +2784,8 @@ function loadActiveShiftSelector() {
             </div>
 
             {/* Quick Uncollected Standard Juice Cups */}
-            <div className="bg-slate-50 p-3.5 rounded-2xl border border-slate-200/80 space-y-1">
-              <label className="text-xs font-black text-slate-700 block">
+            <div className="bg-zinc-50 p-3.5 rounded-md border border-zinc-200/80 space-y-1">
+              <label className="text-xs font-black text-zinc-700 block">
                 Quick Standard Juice Cups (Uncollected @ {effectiveJuicePrice} ETB)
               </label>
               <div className="flex items-center gap-2">
@@ -2798,75 +2794,75 @@ function loadActiveShiftSelector() {
                   min="0"
                   value={pendingJuiceCupsInput}
                   onChange={(e) => setPendingJuiceCupsInput(e.target.value)}
-                  className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-black text-emerald-800 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/10"
+                  className="w-full bg-white border border-zinc-200 rounded-md px-3 py-2 text-xs font-black text-zinc-950 outline-none focus:border-zinc-200 focus:ring-2 focus:ring-zinc-500/10"
                   placeholder="0"
                 />
-                <span className="text-xs font-black text-slate-700 whitespace-nowrap bg-white px-3 py-2 rounded-xl border border-slate-200">
+                <span className="text-xs font-black text-zinc-700 whitespace-nowrap bg-white px-3 py-2 rounded-md border border-zinc-200">
                   {((Number(pendingJuiceCupsInput) || 0) * effectiveJuicePrice).toLocaleString()} ETB
                 </span>
                 {Number(pendingJuiceCupsInput) > 0 && (
                   <button
                     type="button"
                     onClick={handleAddQuickCupsToPendingList}
-                    className="px-2.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-black whitespace-nowrap shadow-xs active:scale-95"
+                    className="px-2.5 py-2 rounded-md bg-zinc-950 hover:bg-zinc-800 text-white text-[11px] font-black whitespace-nowrap  active:scale-95"
                     title="Assign these cups to selected waiter so you can switch to another waiter"
                   >
                     + Assign
                   </button>
                 )}
               </div>
-              <span className="text-[10px] text-slate-400 block">
+              <span className="text-[10px] text-zinc-400 block">
                 Applies to {pendingWaiterName} — or click &quot;+ Assign&quot; before switching to another waiter
               </span>
             </div>
           </div>
 
           {/* ITEMIZE NEW SHIFT PENDING FOOD & JUICE (FROM MENU) */}
-          <div className="bg-slate-50/80 p-4 rounded-2xl border border-slate-200/80 space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-2">
+          <div className="bg-zinc-50/80 p-4 rounded-md border border-zinc-200/80 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-200 pb-2">
               <div className="space-y-0.5">
                 <div className="flex items-center gap-2">
-                  <span className="text-sm">➕</span>
-                  <span className="text-xs font-black text-slate-900 uppercase tracking-wider">
+                  <span className="text-sm"></span>
+                  <span className="text-xs font-black text-zinc-900 uppercase tracking-wider">
                     Add New Shift Pending Food or Juice (From Menu)
                   </span>
                 </div>
-                <p className="text-[10px] text-slate-500 font-bold">
+                <p className="text-[10px] text-zinc-500 font-bold">
                   Only add unpaid items from THIS shift here — already-saved debts stay in the Existing Saved Ledger above and won&apos;t double-charge.
                 </p>
               </div>
-              <span className="text-[11px] font-black text-emerald-800 bg-emerald-100/80 border border-emerald-200 px-2.5 py-0.5 rounded-lg">
-                Added Now: 🍱 {totalPendingFoodBoxes} Food • 🥤 {totalPendingMenuJuiceCups} Juice • {(totalPendingFoodAmount + totalPendingMenuJuiceAmount).toLocaleString()} ETB
+              <span className="text-[11px] font-black text-zinc-950 bg-zinc-100/80 border border-zinc-200 px-2.5 py-0.5 rounded-lg">
+                Added Now:  {totalPendingFoodBoxes} Food •  {totalPendingMenuJuiceCups} Juice • {(totalPendingFoodAmount + totalPendingMenuJuiceAmount).toLocaleString()} ETB
               </span>
             </div>
 
             {/* Add Menu Item Line Form (Food OR Juice from Menu) */}
-            <form onSubmit={handleAddPendingFoodItem} className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end bg-white p-3 rounded-xl border border-slate-200 shadow-xs">
+            <form onSubmit={handleAddPendingFoodItem} className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end bg-white p-3 rounded-md border border-zinc-200 ">
               {/* Select Food or Juice from Menu (6 cols) */}
               <div className="sm:col-span-6">
-                <label className="text-[10px] font-black text-slate-500 block mb-1">
+                <label className="text-[10px] font-black text-zinc-500 block mb-1">
                   Select Food or Juice from Menu
                 </label>
                 <select
                   value={selectedPendingDishId}
                   onChange={(e) => setSelectedPendingDishId(e.target.value)}
-                  className="w-full bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs font-bold text-slate-900 outline-none focus:border-emerald-500"
+                  className="w-full bg-zinc-50 border border-zinc-200 rounded-lg px-2.5 py-1.5 text-xs font-bold text-zinc-900 outline-none focus:border-zinc-200"
                 >
                   <option value="">-- Choose Food or Juice from Menu --</option>
                   {pendingMenuFoodOptions.length > 0 && (
-                    <optgroup label="🍱 Food Menu">
+                    <optgroup label=" Food Menu">
                       {pendingMenuFoodOptions.map(d => (
                         <option key={d.id} value={d.id}>
-                          🍱 {d.name}{d.englishName && d.englishName !== d.name ? ` (${d.englishName})` : ''} — {d.price} ETB
+                           {d.name}{d.englishName && d.englishName !== d.name ? ` (${d.englishName})` : ''} — {d.price} ETB
                         </option>
                       ))}
                     </optgroup>
                   )}
                   {pendingMenuJuiceOptions.length > 0 && (
-                    <optgroup label="🥤 Juice Menu">
+                    <optgroup label=" Juice Menu">
                       {pendingMenuJuiceOptions.map(d => (
                         <option key={d.id} value={d.id}>
-                          🥤 {d.name}{d.englishName && d.englishName !== d.name ? ` (${d.englishName})` : ''} — {d.price} ETB
+                           {d.name}{d.englishName && d.englishName !== d.name ? ` (${d.englishName})` : ''} — {d.price} ETB
                         </option>
                       ))}
                     </optgroup>
@@ -2876,7 +2872,7 @@ function loadActiveShiftSelector() {
 
               {/* Quantity (3 cols) */}
               <div className="sm:col-span-3">
-                <label className="text-[10px] font-black text-slate-500 block mb-1">
+                <label className="text-[10px] font-black text-zinc-500 block mb-1">
                   Quantity (Qty)
                 </label>
                 <input
@@ -2884,7 +2880,7 @@ function loadActiveShiftSelector() {
                   min="1"
                   value={selectedPendingDishQty}
                   onChange={(e) => setSelectedPendingDishQty(e.target.value)}
-                  className="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-1.5 text-xs font-black text-emerald-800 outline-none focus:border-emerald-500"
+                  className="w-full bg-zinc-50 border border-zinc-200 rounded-lg px-3 py-1.5 text-xs font-black text-zinc-950 outline-none focus:border-zinc-200"
                 />
               </div>
 
@@ -2893,7 +2889,7 @@ function loadActiveShiftSelector() {
                 <button
                   type="submit"
                   disabled={!selectedPendingDishId}
-                  className="w-full py-1.5 bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-300 text-white font-black text-xs rounded-lg flex items-center justify-center gap-1 shadow-sm transition-all active:scale-95"
+                  className="w-full py-1.5 bg-zinc-950 hover:bg-zinc-800 disabled:bg-zinc-300 text-white font-black text-xs rounded-lg flex items-center justify-center gap-1  transition-all active:scale-95"
                 >
                   <Plus className="w-3.5 h-3.5 stroke-[3]" />
                   <span>Add for {String(pendingWaiterName).split(' ')[0]}</span>
@@ -2904,7 +2900,7 @@ function loadActiveShiftSelector() {
             {/* Itemized List */}
             <div className="space-y-2">
               {pendingFoodItems.length === 0 ? (
-                <div className="p-3 bg-white rounded-xl border border-dashed border-slate-200 text-center text-[11px] text-slate-500 font-bold">
+                <div className="p-3 bg-white rounded-md border border-dashed border-zinc-200 text-center text-[11px] text-zinc-500 font-bold">
                   No new unpaid food or juice added for this shift yet. Pick a Waiter above, choose an item from the menu, and click &quot;Add&quot;.
                 </div>
               ) : (
@@ -2915,23 +2911,23 @@ function loadActiveShiftSelector() {
                   return (
                   <div
                     key={itemKey}
-                    className="p-2.5 rounded-xl bg-white border border-slate-200 flex items-center justify-between gap-3 text-xs hover:border-emerald-300 transition-all shadow-xs"
+                    className="p-2.5 rounded-md bg-white border border-zinc-200 flex items-center justify-between gap-3 text-xs hover:border-zinc-200 transition-all "
                   >
                     {/* Item Info */}
                     <div className="flex items-center gap-2.5 truncate">
                       <span className={`w-6 h-6 rounded-lg flex items-center justify-center text-xs font-black shrink-0 ${
-                        isJuiceItem ? 'bg-sky-100 text-sky-800' : 'bg-emerald-100 text-emerald-800'
+                        isJuiceItem ? 'bg-zinc-100 text-zinc-950' : 'bg-zinc-100 text-zinc-950'
                       }`}>
-                        {isJuiceItem ? '🥤' : '🍱'}
+                        {isJuiceItem ? '' : ''}
                       </span>
                       <div className="truncate">
                         <div className="flex items-center gap-1.5">
-                          <span className="font-black text-slate-900 truncate">{item.name}</span>
+                          <span className="font-black text-zinc-900 truncate">{item.name}</span>
                           <span className="text-[10px] px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 font-black shrink-0">
-                            👤 {itemWaiter}
+                             {itemWaiter}
                           </span>
                         </div>
-                        <span className="text-[10px] text-slate-500 font-bold block">
+                        <span className="text-[10px] text-zinc-500 font-bold block">
                           {item.price} ETB / {isJuiceItem ? 'cup' : 'dish'}
                         </span>
                       </div>
@@ -2939,36 +2935,36 @@ function loadActiveShiftSelector() {
 
                     {/* Stepper & Total */}
                     <div className="flex items-center gap-3 shrink-0">
-                      <div className="flex items-center gap-1 bg-slate-50 px-2 py-0.5 rounded-lg border border-slate-200">
+                      <div className="flex items-center gap-1 bg-zinc-50 px-2 py-0.5 rounded-lg border border-zinc-200">
                         <button
                           type="button"
                           onClick={() => handleUpdatePendingFoodQty(itemKey, -1)}
-                          className="w-5 h-5 rounded bg-slate-200 hover:bg-slate-300 text-slate-800 flex items-center justify-center font-black"
+                          className="w-5 h-5 rounded bg-zinc-200 hover:bg-zinc-300 text-zinc-800 flex items-center justify-center font-black"
                           title="ቀንስ"
                         >
                           <Minus className="w-2.5 h-2.5" />
                         </button>
-                        <span className="px-2 font-black text-emerald-900 min-w-6 text-center">
+                        <span className="px-2 font-black text-zinc-950 min-w-6 text-center">
                           {item.qty}
                         </span>
                         <button
                           type="button"
                           onClick={() => handleUpdatePendingFoodQty(itemKey, 1)}
-                          className="w-5 h-5 rounded bg-emerald-600 hover:bg-emerald-500 text-white flex items-center justify-center font-black"
+                          className="w-5 h-5 rounded bg-zinc-950 hover:bg-zinc-800 text-white flex items-center justify-center font-black"
                           title="ጨምር"
                         >
                           <Plus className="w-2.5 h-2.5" />
                         </button>
                       </div>
 
-                      <span className="font-black text-emerald-900 min-w-16 text-right">
+                      <span className="font-black text-zinc-950 min-w-16 text-right">
                         {(item.qty * item.price).toLocaleString()} ETB
                       </span>
 
                       <button
                         type="button"
                         onClick={() => handleRemovePendingFoodItem(itemKey)}
-                        className="p-1 text-slate-400 hover:text-rose-500 transition-colors"
+                        className="p-1 text-zinc-400 hover:text-rose-500 transition-colors"
                         title="ይህን ምግብ አስወግድ"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
@@ -2982,9 +2978,9 @@ function loadActiveShiftSelector() {
           </div>
 
           {/* Pending Deduction Banner */}
-          <div className="bg-rose-50 border border-rose-200 rounded-2xl p-3.5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 text-xs text-rose-900">
+          <div className="bg-rose-50 border border-rose-200 rounded-md p-3.5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 text-xs text-rose-900">
             <div className="font-bold flex items-center gap-2">
-              <span className="text-base">⛔</span>
+              <span className="text-base"></span>
               <div>
                 <span>
                   የሚቀነስ ጠቅላላ ዕዳ ({totalPendingJuiceCupsCombined} ኩባያ ጁስ + {totalPendingFoodBoxes} ምግብ):
@@ -3003,26 +2999,26 @@ function loadActiveShiftSelector() {
         </section>
 
         {/* ============================================================== */}
-        {/* CARD 4: 🔄 RECOVERING PENDING PAYMENTS FROM WAITERS            */}
+        {/* CARD 4:  RECOVERING PENDING PAYMENTS FROM WAITERS            */}
         {/* ============================================================== */}
-        <section className="bg-white rounded-3xl p-5 sm:p-6 border border-emerald-100 shadow-md shadow-emerald-900/5 space-y-4 text-slate-800">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-emerald-100/70 pb-3">
+        <section className="bg-white rounded-lg p-5 sm:p-6 border border-zinc-200   space-y-4 text-zinc-800">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-200/70 pb-3">
             <div className="flex items-center gap-2.5">
-              <span className="w-8 h-8 rounded-xl bg-emerald-100 text-emerald-800 flex items-center justify-center text-lg">
-                🔄
+              <span className="w-8 h-8 rounded-md bg-zinc-100 text-zinc-950 flex items-center justify-center text-lg">
+                
               </span>
               <div>
-                <h2 className="text-sm sm:text-base font-black text-slate-900 flex flex-wrap items-center gap-2">
+                <h2 className="text-sm sm:text-base font-black text-zinc-900 flex flex-wrap items-center gap-2">
                   <span>4. RECOVERING PENDING PAYMENTS FROM WAITERS</span>
-                  <span className="text-[10px] px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-900 border border-emerald-200">
+                  <span className="text-[10px] px-2.5 py-0.5 rounded-full bg-zinc-100 text-zinc-950 border border-zinc-200">
                     {recoveryFilterMode === 'All'
-                      ? '📋 All Shifts'
+                      ? ' All Shifts'
                       : recoveryFilterMode === 'Night'
-                        ? '🌙 Night Shift Pending'
-                        : '☀️ Day Shift Pending'}
+                        ? ' Night Shift Pending'
+                        : ' Day Shift Pending'}
                   </span>
                 </h2>
-                <p className="text-[11px] text-slate-500 font-bold">
+                <p className="text-[11px] text-zinc-500 font-bold">
                   Tap any shift box below (Day, Night, or All) to quickly inspect & collect unpaid waiter balances
                 </p>
               </div>
@@ -3032,13 +3028,13 @@ function loadActiveShiftSelector() {
               <button
                 type="button"
                 onClick={() => setShowPendingLedgerModal(true)}
-                className="px-3 py-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200/80 rounded-xl text-xs font-black flex items-center gap-1.5 transition-all shadow-xs active:scale-95"
+                className="px-3 py-1.5 bg-zinc-100 hover:bg-zinc-100 text-zinc-950 border border-zinc-200/80 rounded-md text-xs font-black flex items-center gap-1.5 transition-all  active:scale-95"
                 title="Open Waiter Debts Ledger"
               >
-                <FileText className="w-3.5 h-3.5 text-emerald-700" />
-                <span>📋 Waiter Debts Ledger →</span>
+                <FileText className="w-3.5 h-3.5 text-zinc-950" />
+                <span> Waiter Debts Ledger →</span>
               </button>
-              <span className="text-xs font-black text-emerald-900 bg-emerald-100/80 border border-emerald-200 px-3 py-1.5 rounded-xl">
+              <span className="text-xs font-black text-zinc-950 bg-zinc-100/80 border border-zinc-200 px-3 py-1.5 rounded-md">
                 + {recoveredCashAdded.toLocaleString()} ETB Collected
               </span>
             </div>
@@ -3049,19 +3045,19 @@ function loadActiveShiftSelector() {
             <button
               type="button"
               onClick={() => setRecoveryFilterMode('Day')}
-              className={`p-3.5 rounded-2xl border-2 text-left transition-all flex items-center justify-between gap-2 ${
+              className={`p-3.5 rounded-md border-2 text-left transition-all flex items-center justify-between gap-2 ${
                 recoveryFilterMode === 'Day'
-                  ? 'bg-emerald-50 border-emerald-600 shadow-sm'
-                  : 'bg-slate-50 border-slate-200 hover:border-emerald-300'
+                  ? 'bg-zinc-100 border-zinc-200 '
+                  : 'bg-zinc-50 border-zinc-200 hover:border-zinc-200'
               }`}
             >
               <div>
-                <span className="text-[11px] font-black text-slate-500 block">☀️ Day Shift Pending</span>
-                <span className="text-base font-black text-slate-900">{recoveryShiftStats.dayAmount.toLocaleString()} ETB</span>
-                <span className="text-[10px] font-bold text-slate-500 block">🍱 {recoveryShiftStats.dayFoodUnits} food • 🥤 {recoveryShiftStats.dayJuiceUnits} juice</span>
+                <span className="text-[11px] font-black text-zinc-500 block"> Day Shift Pending</span>
+                <span className="text-base font-black text-zinc-900">{recoveryShiftStats.dayAmount.toLocaleString()} ETB</span>
+                <span className="text-[10px] font-bold text-zinc-500 block"> {recoveryShiftStats.dayFoodUnits} food •  {recoveryShiftStats.dayJuiceUnits} juice</span>
               </div>
-              <span className={`px-2.5 py-1 rounded-xl text-xs font-black ${
-                recoveryFilterMode === 'Day' ? 'bg-emerald-600 text-white' : 'bg-white text-slate-700 border border-slate-200'
+              <span className={`px-2.5 py-1 rounded-md text-xs font-black ${
+                recoveryFilterMode === 'Day' ? 'bg-zinc-950 text-white' : 'bg-white text-zinc-700 border border-zinc-200'
               }`}>
                 {recoveryShiftStats.dayCount}
               </span>
@@ -3070,19 +3066,19 @@ function loadActiveShiftSelector() {
             <button
               type="button"
               onClick={() => setRecoveryFilterMode('Night')}
-              className={`p-3.5 rounded-2xl border-2 text-left transition-all flex items-center justify-between gap-2 ${
+              className={`p-3.5 rounded-md border-2 text-left transition-all flex items-center justify-between gap-2 ${
                 recoveryFilterMode === 'Night'
-                  ? 'bg-emerald-50 border-emerald-600 shadow-sm'
-                  : 'bg-slate-50 border-slate-200 hover:border-emerald-300'
+                  ? 'bg-zinc-100 border-zinc-200 '
+                  : 'bg-zinc-50 border-zinc-200 hover:border-zinc-200'
               }`}
             >
               <div>
-                <span className="text-[11px] font-black text-slate-500 block">🌙 Night Shift Pending</span>
-                <span className="text-base font-black text-slate-900">{recoveryShiftStats.nightAmount.toLocaleString()} ETB</span>
-                <span className="text-[10px] font-bold text-slate-500 block">🍱 {recoveryShiftStats.nightFoodUnits} food • 🥤 {recoveryShiftStats.nightJuiceUnits} juice</span>
+                <span className="text-[11px] font-black text-zinc-500 block"> Night Shift Pending</span>
+                <span className="text-base font-black text-zinc-900">{recoveryShiftStats.nightAmount.toLocaleString()} ETB</span>
+                <span className="text-[10px] font-bold text-zinc-500 block"> {recoveryShiftStats.nightFoodUnits} food •  {recoveryShiftStats.nightJuiceUnits} juice</span>
               </div>
-              <span className={`px-2.5 py-1 rounded-xl text-xs font-black ${
-                recoveryFilterMode === 'Night' ? 'bg-emerald-600 text-white' : 'bg-white text-slate-700 border border-slate-200'
+              <span className={`px-2.5 py-1 rounded-md text-xs font-black ${
+                recoveryFilterMode === 'Night' ? 'bg-zinc-950 text-white' : 'bg-white text-zinc-700 border border-zinc-200'
               }`}>
                 {recoveryShiftStats.nightCount}
               </span>
@@ -3091,19 +3087,19 @@ function loadActiveShiftSelector() {
             <button
               type="button"
               onClick={() => setRecoveryFilterMode('All')}
-              className={`p-3.5 rounded-2xl border-2 text-left transition-all flex items-center justify-between gap-2 ${
+              className={`p-3.5 rounded-md border-2 text-left transition-all flex items-center justify-between gap-2 ${
                 recoveryFilterMode === 'All'
-                  ? 'bg-emerald-50 border-emerald-600 shadow-sm'
-                  : 'bg-slate-50 border-slate-200 hover:border-emerald-300'
+                  ? 'bg-zinc-100 border-zinc-200 '
+                  : 'bg-zinc-50 border-zinc-200 hover:border-zinc-200'
               }`}
             >
               <div>
-                <span className="text-[11px] font-black text-slate-500 block">📋 All Shifts Pending</span>
-                <span className="text-base font-black text-slate-900">{recoveryShiftStats.allAmount.toLocaleString()} ETB</span>
-                <span className="text-[10px] font-bold text-slate-500 block">🍱 {recoveryShiftStats.allFoodUnits} food • 🥤 {recoveryShiftStats.allJuiceUnits} juice</span>
+                <span className="text-[11px] font-black text-zinc-500 block"> All Shifts Pending</span>
+                <span className="text-base font-black text-zinc-900">{recoveryShiftStats.allAmount.toLocaleString()} ETB</span>
+                <span className="text-[10px] font-bold text-zinc-500 block"> {recoveryShiftStats.allFoodUnits} food •  {recoveryShiftStats.allJuiceUnits} juice</span>
               </div>
-              <span className={`px-2.5 py-1 rounded-xl text-xs font-black ${
-                recoveryFilterMode === 'All' ? 'bg-emerald-600 text-white' : 'bg-white text-slate-700 border border-slate-200'
+              <span className={`px-2.5 py-1 rounded-md text-xs font-black ${
+                recoveryFilterMode === 'All' ? 'bg-zinc-950 text-white' : 'bg-white text-zinc-700 border border-zinc-200'
               }`}>
                 {recoveryShiftStats.allCount}
               </span>
@@ -3113,13 +3109,13 @@ function loadActiveShiftSelector() {
           {/* Pending Payment Boxes Grid */}
           <div>
             {activeDebtsForShift.length === 0 ? (
-              <div className="p-5 bg-slate-50 rounded-2xl border border-slate-200 text-center space-y-2">
-                <p className="text-xs text-slate-700 font-bold">
+              <div className="p-5 bg-zinc-50 rounded-md border border-zinc-200 text-center space-y-2">
+                <p className="text-xs text-zinc-700 font-bold">
                   {recoveryFilterMode === 'All'
-                    ? '✓ No pending debts across shifts'
-                    : `✓ No pending debts for ${recoveryFilterMode} Shift`}
+                    ? ' No pending debts across shifts'
+                    : ` No pending debts for ${recoveryFilterMode} Shift`}
                 </p>
-                <p className="text-[11px] text-slate-500">
+                <p className="text-[11px] text-zinc-500">
                   {recoveryFilterMode !== 'All' && otherShiftPendingCount > 0
                     ? `${otherShiftPendingCount} pending debit(s) exist in the other shift — click All Shifts box above to view.`
                     : 'New debts can be logged in Section 3 above or inside the Waiter Debts Ledger page.'}
@@ -3129,7 +3125,7 @@ function loadActiveShiftSelector() {
                     <button
                       type="button"
                       onClick={() => setRecoveryFilterMode('All')}
-                      className="px-3 py-1.5 bg-white hover:bg-emerald-50 text-slate-800 border border-slate-200 rounded-xl text-xs font-black inline-flex items-center gap-1.5 transition-all shadow-xs"
+                      className="px-3 py-1.5 bg-white hover:bg-zinc-100 text-zinc-800 border border-zinc-200 rounded-md text-xs font-black inline-flex items-center gap-1.5 transition-all "
                     >
                       <span>Show All Shifts ({recoveryShiftStats.allCount})</span>
                     </button>
@@ -3137,7 +3133,7 @@ function loadActiveShiftSelector() {
                   <button
                     type="button"
                     onClick={() => setShowPendingLedgerModal(true)}
-                    className="px-3 py-1.5 bg-white hover:bg-emerald-50 text-emerald-800 border border-emerald-200 rounded-xl text-xs font-black inline-flex items-center gap-1.5 transition-all shadow-xs"
+                    className="px-3 py-1.5 bg-white hover:bg-zinc-100 text-zinc-950 border border-zinc-200 rounded-md text-xs font-black inline-flex items-center gap-1.5 transition-all "
                   >
                     <span>Open Waiter Debts Ledger</span>
                     <ArrowRight className="w-3 h-3" />
@@ -3157,10 +3153,10 @@ function loadActiveShiftSelector() {
                 return (
                   <div
                     key={debt.id}
-                    className={`p-4 rounded-2xl border transition-all flex flex-col justify-between gap-3 ${
+                    className={`p-4 rounded-md border transition-all flex flex-col justify-between gap-3 ${
                       isSelected 
-                        ? 'bg-emerald-50/90 border-2 border-emerald-500 text-slate-900 shadow-sm' 
-                        : 'bg-slate-50 border border-slate-200 text-slate-600 hover:border-emerald-300'
+                        ? 'bg-zinc-100/90 border-2 border-zinc-200 text-zinc-900 ' 
+                        : 'bg-zinc-50 border border-zinc-200 text-zinc-600 hover:border-zinc-200'
                     }`}
                   >
                     {/* Box Header: Checkbox + Waiter + Shift */}
@@ -3170,48 +3166,48 @@ function loadActiveShiftSelector() {
                           type="checkbox"
                           checked={isSelected}
                           onChange={() => toggleDebtSelection(debt.id)}
-                          className="w-4 h-4 mt-0.5 rounded text-emerald-600 focus:ring-emerald-500 bg-white border-slate-300 cursor-pointer accent-emerald-600 shrink-0"
+                          className="w-4 h-4 mt-0.5 rounded text-zinc-950 focus:ring-zinc-500 bg-white border-zinc-300 cursor-pointer accent-emerald-600 shrink-0"
                         />
                         <div className="min-w-0">
-                          <span className="font-black text-xs text-slate-900 block truncate">
+                          <span className="font-black text-xs text-zinc-900 block truncate">
                             {debt.waiterName}
                           </span>
                           <div className="flex flex-wrap items-center gap-1 mt-1">
-                            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-white text-emerald-800 border border-slate-200">
-                              🍱 {debtCounts.foodUnits} food
+                            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-white text-zinc-950 border border-zinc-200">
+                               {debtCounts.foodUnits} food
                             </span>
-                            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-white text-sky-800 border border-slate-200">
-                              🥤 {debtCounts.juiceUnits} juice
+                            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-white text-zinc-950 border border-zinc-200">
+                               {debtCounts.juiceUnits} juice
                             </span>
-                            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 border border-slate-200">
-                              {debt.shift === 'Night' ? '🌙 Night' : '☀️ Day'}
+                            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-zinc-100 text-zinc-700 border border-zinc-200">
+                              {debt.shift === 'Night' ? ' Night' : ' Day'}
                             </span>
                           </div>
                         </div>
                       </label>
                       <div className="text-right shrink-0">
-                        <span className="text-sm font-black text-emerald-800 block">
+                        <span className="text-sm font-black text-zinc-950 block">
                           {Number(debt.remainingAmount).toLocaleString()} ETB
                         </span>
-                        <span className="text-[10px] font-bold text-slate-500 block">
-                          {debtCounts.foodUnits}🍱 / {debtCounts.juiceUnits}🥤
+                        <span className="text-[10px] font-bold text-zinc-500 block">
+                          {debtCounts.foodUnits} / {debtCounts.juiceUnits}
                         </span>
                       </div>
                     </div>
 
-                    <p className="text-[11px] text-slate-600 font-medium line-clamp-2 border-t border-slate-200/70 pt-2">
+                    <p className="text-[11px] text-zinc-600 font-medium line-clamp-2 border-t border-zinc-200/70 pt-2">
                       {debtCounts.itemsText || debt.dishName}{debt.date ? ` • ${debt.date}` : ''}
                     </p>
 
                     {/* Stepper: Recover Units or ETB Amount */}
                     {isSelected && (
-                      <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-emerald-200">
-                        <div className="flex items-center gap-1.5 bg-white px-2 py-1 rounded-xl border border-slate-200 shadow-2xs">
+                      <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-zinc-200">
+                        <div className="flex items-center gap-1.5 bg-white px-2 py-1 rounded-md border border-zinc-200 ">
                           <button
                             type="button"
                             onClick={() => updateDebtUnitsToRecover(debt.id, -1)}
                             disabled={unitsToRecover <= 1}
-                            className="w-5 h-5 rounded-lg bg-slate-100 hover:bg-slate-200 disabled:opacity-40 text-slate-800 flex items-center justify-center font-black"
+                            className="w-5 h-5 rounded-lg bg-zinc-100 hover:bg-zinc-200 disabled:opacity-40 text-zinc-800 flex items-center justify-center font-black"
                           >
                             <Minus className="w-2.5 h-2.5" />
                           </button>
@@ -3222,10 +3218,10 @@ function loadActiveShiftSelector() {
                               max={debt.remainingUnits}
                               value={unitsToRecover}
                               onChange={(e) => setExactDebtRecoverUnits(debt.id, e.target.value)}
-                              className="w-16 text-center text-xs font-black text-emerald-900 bg-transparent outline-none"
+                              className="w-16 text-center text-xs font-black text-zinc-950 bg-transparent outline-none"
                             />
                           ) : (
-                            <span className="px-1.5 text-xs font-black text-emerald-900">
+                            <span className="px-1.5 text-xs font-black text-zinc-950">
                               {unitsToRecover} / {debt.remainingUnits}
                             </span>
                           )}
@@ -3233,7 +3229,7 @@ function loadActiveShiftSelector() {
                             type="button"
                             onClick={() => updateDebtUnitsToRecover(debt.id, 1)}
                             disabled={unitsToRecover >= debt.remainingUnits}
-                            className="w-5 h-5 rounded-lg bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 text-white flex items-center justify-center font-black"
+                            className="w-5 h-5 rounded-lg bg-zinc-950 hover:bg-zinc-800 disabled:opacity-40 text-white flex items-center justify-center font-black"
                           >
                             <Plus className="w-2.5 h-2.5" />
                           </button>
@@ -3243,12 +3239,12 @@ function loadActiveShiftSelector() {
                             <button
                               type="button"
                               onClick={() => setExactDebtRecoverUnits(debt.id, debt.remainingUnits)}
-                              className="px-2 py-1 rounded-lg bg-emerald-100 text-emerald-900 text-[10px] font-black"
+                              className="px-2 py-1 rounded-lg bg-zinc-100 text-zinc-950 text-[10px] font-black"
                             >
                               Full
                             </button>
                           )}
-                          <span className="font-black text-xs text-emerald-900">
+                          <span className="font-black text-xs text-zinc-950">
                             +{recoveredAmt.toLocaleString()} ETB
                           </span>
                         </div>
@@ -3262,9 +3258,9 @@ function loadActiveShiftSelector() {
           </div>
 
           {/* Section 4 Footer helper bar */}
-          <div className="bg-slate-50 rounded-2xl p-3 border border-slate-200 flex flex-wrap items-center justify-between gap-3 text-xs">
-            <div className="text-slate-600 font-bold flex items-center gap-2">
-              <span className="text-emerald-700">ℹ️</span>
+          <div className="bg-zinc-50 rounded-md p-3 border border-zinc-200 flex flex-wrap items-center justify-between gap-3 text-xs">
+            <div className="text-zinc-600 font-bold flex items-center gap-2">
+              <span className="text-zinc-950">ℹ</span>
               <span>
                 በክፍል 4 ምልክት የተደረገባቸው ዕዳዎች በቀጥታ ወደ ካዝና ጥሬ ገንዘብ ይደመራሉ። ሂሳቡ ሲዘጋ የዕዳው መጠን ይቀነሳል።
               </span>
@@ -3272,7 +3268,7 @@ function loadActiveShiftSelector() {
             <button
               type="button"
               onClick={() => setShowPendingLedgerModal(true)}
-              className="text-emerald-700 hover:text-emerald-800 font-black underline flex items-center gap-1"
+              className="text-zinc-950 hover:text-zinc-950 font-black underline flex items-center gap-1"
             >
               <span>ሁሉንም የአስተናጋጆች ዕዳ መዝገብ እይ (Manage All Debts) →</span>
             </button>
@@ -3280,24 +3276,24 @@ function loadActiveShiftSelector() {
         </section>
 
         {/* ============================================================== */}
-        {/* CARD 5: 💸 DAILY OPERATING EXPENSES                             */}
+        {/* CARD 5:  DAILY OPERATING EXPENSES                             */}
         {/* ============================================================== */}
-        <section className="bg-white rounded-3xl p-5 sm:p-6 border border-emerald-100 shadow-md shadow-emerald-900/5 space-y-4 text-slate-800">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-emerald-100/70 pb-3">
+        <section className="bg-white rounded-lg p-5 sm:p-6 border border-zinc-200   space-y-4 text-zinc-800">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-200/70 pb-3">
             <div className="flex items-center gap-2.5">
-              <span className="w-8 h-8 rounded-xl bg-emerald-100 text-emerald-800 flex items-center justify-center text-lg">
-                💸
+              <span className="w-8 h-8 rounded-md bg-zinc-100 text-zinc-950 flex items-center justify-center text-lg">
+                
               </span>
               <div>
-                <h2 className="text-sm sm:text-base font-black text-slate-900">
+                <h2 className="text-sm sm:text-base font-black text-zinc-900">
                   5. DAILY OPERATING EXPENSES
                 </h2>
-                <p className="text-[11px] text-slate-500 font-bold">
+                <p className="text-[11px] text-zinc-500 font-bold">
                   Daily cash expenses paid from drawer (Deducted from drawer cash)
                 </p>
               </div>
             </div>
-            <span className="text-xs font-black text-rose-700 bg-rose-50 border border-rose-200 px-3 py-1 rounded-xl">
+            <span className="text-xs font-black text-rose-700 bg-rose-50 border border-rose-200 px-3 py-1 rounded-md">
               - {totalDailyExpenses.toLocaleString()} ETB
             </span>
           </div>
@@ -3307,11 +3303,11 @@ function loadActiveShiftSelector() {
             {dailyExpenses.map(exp => (
               <div 
                 key={exp.id}
-                className="bg-slate-50 px-4 py-2.5 rounded-2xl border border-slate-200 flex items-center justify-between gap-3 text-xs"
+                className="bg-zinc-50 px-4 py-2.5 rounded-md border border-zinc-200 flex items-center justify-between gap-3 text-xs"
               >
                 <div className="flex items-center gap-2">
-                  <span className="font-black text-slate-900">{exp.name}</span>
-                  <span className="text-[10px] text-slate-500 bg-white px-2 py-0.5 rounded-lg border border-slate-200 font-bold">
+                  <span className="font-black text-zinc-900">{exp.name}</span>
+                  <span className="text-[10px] text-zinc-500 bg-white px-2 py-0.5 rounded-lg border border-zinc-200 font-bold">
                     {exp.category}
                   </span>
                 </div>
@@ -3322,7 +3318,7 @@ function loadActiveShiftSelector() {
                   <button
                     type="button"
                     onClick={() => handleRemoveExpense(exp.id)}
-                    className="text-slate-400 hover:text-rose-500 transition-colors p-1"
+                    className="text-zinc-400 hover:text-rose-500 transition-colors p-1"
                     title="Delete expense"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
@@ -3334,7 +3330,7 @@ function loadActiveShiftSelector() {
 
           {/* Quick Operating Expense Presets */}
           <div className="flex flex-wrap items-center gap-1.5 pt-1">
-            <span className="text-[11px] text-slate-500 font-bold mr-1">
+            <span className="text-[11px] text-zinc-500 font-bold mr-1">
               Quick Fill:
             </span>
             {[
@@ -3352,7 +3348,7 @@ function loadActiveShiftSelector() {
                   setNewExpCategory(p.cat);
                   if (p.amt) setNewExpAmount(String(p.amt));
                 }}
-                className="px-2.5 py-1 bg-slate-50 hover:bg-emerald-50 text-slate-700 dark:text-slate-200 border border-slate-200 hover:border-emerald-300 rounded-xl text-[11px] font-bold transition-all active:scale-95"
+                className="px-2.5 py-1 bg-zinc-50 hover:bg-zinc-100 text-zinc-700  border border-zinc-200 hover:border-zinc-200 rounded-md text-[11px] font-bold transition-all active:scale-95"
               >
                 {p.name}
               </button>
@@ -3360,9 +3356,9 @@ function loadActiveShiftSelector() {
           </div>
 
           {/* Inline Add Expense Form */}
-          <form onSubmit={handleAddExpense} className="bg-slate-50 dark:bg-slate-900/60 p-3.5 rounded-2xl border border-slate-200/80 grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
+          <form onSubmit={handleAddExpense} className="bg-zinc-50  p-3.5 rounded-md border border-zinc-200/80 grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
             <div className="sm:col-span-5">
-              <label className="text-[11px] font-black text-slate-700 block mb-1">
+              <label className="text-[11px] font-black text-zinc-700 block mb-1">
                 Expense Item *
               </label>
               <input
@@ -3371,17 +3367,17 @@ function loadActiveShiftSelector() {
                 value={newExpName}
                 onChange={(e) => setNewExpName(e.target.value)}
                 placeholder="e.g. Ice / በረዶ, Packaging, Transport"
-                className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl px-3.5 py-2.5 text-xs font-bold text-slate-900 dark:text-white placeholder:text-slate-400 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/15"
+                className="w-full bg-white  border border-zinc-200  rounded-md px-3.5 py-2.5 text-xs font-bold text-zinc-900  placeholder:text-zinc-400 outline-none focus:border-zinc-200 focus:ring-2 focus:ring-zinc-500/15"
               />
             </div>
             <div className="sm:col-span-3">
-              <label className="text-[11px] font-black text-slate-700 block mb-1">
+              <label className="text-[11px] font-black text-zinc-700 block mb-1">
                 Category
               </label>
               <select
                 value={newExpCategory}
                 onChange={(e) => setNewExpCategory(e.target.value)}
-                className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl px-2.5 py-2.5 text-xs font-bold text-slate-800 dark:text-white outline-none focus:border-emerald-500"
+                className="w-full bg-white  border border-zinc-200  rounded-md px-2.5 py-2.5 text-xs font-bold text-zinc-800  outline-none focus:border-zinc-200"
               >
                 {EXPENSE_CATEGORIES.map(c => (
                   <option key={c} value={c}>{c}</option>
@@ -3389,7 +3385,7 @@ function loadActiveShiftSelector() {
               </select>
             </div>
             <div className="sm:col-span-2">
-              <label className="text-[11px] font-black text-slate-700 block mb-1">
+              <label className="text-[11px] font-black text-zinc-700 block mb-1">
                 Amount (ETB) *
               </label>
               <input
@@ -3400,13 +3396,13 @@ function loadActiveShiftSelector() {
                 value={newExpAmount}
                 onChange={(e) => setNewExpAmount(e.target.value)}
                 placeholder="e.g. 250"
-                className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2.5 text-xs font-black text-slate-900 dark:text-white placeholder:text-slate-400 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/15"
+                className="w-full bg-white  border border-zinc-200  rounded-md px-3 py-2.5 text-xs font-black text-zinc-900  placeholder:text-zinc-400 outline-none focus:border-zinc-200 focus:ring-2 focus:ring-zinc-500/15"
               />
             </div>
             <div className="sm:col-span-2">
               <button
                 type="submit"
-                className="w-full py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-black flex items-center justify-center gap-1.5 shadow-sm transition-all active:scale-95"
+                className="w-full py-2.5 bg-zinc-950 hover:bg-zinc-800 text-white rounded-md text-xs font-black flex items-center justify-center gap-1.5  transition-all active:scale-95"
               >
                 <Plus className="w-4 h-4 stroke-[3]" />
                 <span>Add Expense</span>
@@ -3416,19 +3412,19 @@ function loadActiveShiftSelector() {
         </section>
 
         {/* ============================================================== */}
-        {/* CARD 6: 💳 BANK & TELEBIRR TRANSFERS (MANUAL ONE-BY-ONE INPUT) */}
+        {/* CARD 6:  BANK & TELEBIRR TRANSFERS (MANUAL ONE-BY-ONE INPUT) */}
         {/* ============================================================== */}
-        <section className="bg-white rounded-3xl p-5 sm:p-6 border border-emerald-100 shadow-md shadow-emerald-900/5 space-y-4 text-slate-800">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-emerald-100/70 pb-3">
+        <section className="bg-white rounded-lg p-5 sm:p-6 border border-zinc-200   space-y-4 text-zinc-800">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-200/70 pb-3">
             <div className="flex items-center gap-2.5">
-              <span className="w-8 h-8 rounded-xl bg-emerald-100 text-emerald-800 flex items-center justify-center text-lg">
-                💳
+              <span className="w-8 h-8 rounded-md bg-zinc-100 text-zinc-950 flex items-center justify-center text-lg">
+                
               </span>
               <div>
-                <h2 className="text-sm sm:text-base font-black text-slate-900">
+                <h2 className="text-sm sm:text-base font-black text-zinc-900">
                   6. BANK & TELEBIRR TRANSFERS (MANUAL INPUT)
                 </h2>
-                <p className="text-[11px] text-slate-500 font-bold">
+                <p className="text-[11px] text-zinc-500 font-bold">
                   Customer digital payments — enter one by one directly (Manual One-by-One Input)
                 </p>
               </div>
@@ -3438,12 +3434,12 @@ function loadActiveShiftSelector() {
                 <button
                   type="button"
                   onClick={handleClearAllTransfers}
-                  className="text-[11px] text-slate-500 hover:text-rose-600 underline font-bold px-2 py-1"
+                  className="text-[11px] text-zinc-500 hover:text-rose-600 underline font-bold px-2 py-1"
                 >
                   Clear All
                 </button>
               )}
-              <span className="text-xs font-black text-emerald-900 bg-emerald-100/80 border border-emerald-200 px-3 py-1 rounded-xl">
+              <span className="text-xs font-black text-zinc-950 bg-zinc-100/80 border border-zinc-200 px-3 py-1 rounded-md">
                 - {totalBankTransfers.toLocaleString()} ETB ({bankTransfers.length} transfers)
               </span>
             </div>
@@ -3451,7 +3447,7 @@ function loadActiveShiftSelector() {
 
           {/* Quick Preset Amount Buttons */}
           <div className="flex flex-wrap items-center gap-1.5 pt-1">
-            <span className="text-[11px] text-slate-500 font-bold mr-1">
+            <span className="text-[11px] text-zinc-500 font-bold mr-1">
               Quick Presets:
             </span>
             {[100, 150, 180, 200, 250, 300, 430, 500, 1000].map(amt => (
@@ -3459,7 +3455,7 @@ function loadActiveShiftSelector() {
                 key={amt}
                 type="button"
                 onClick={() => setNewTxnAmount(amt.toString())}
-                className="px-2.5 py-1 bg-slate-50 hover:bg-emerald-50 text-emerald-900 border border-slate-200 hover:border-emerald-300 rounded-xl text-xs font-black transition-all active:scale-95"
+                className="px-2.5 py-1 bg-zinc-50 hover:bg-zinc-100 text-zinc-950 border border-zinc-200 hover:border-zinc-200 rounded-md text-xs font-black transition-all active:scale-95"
               >
                 +{amt}
               </button>
@@ -3467,10 +3463,10 @@ function loadActiveShiftSelector() {
           </div>
 
           {/* Inline Manual Add Transfer Form (Fast: Amount + Channel Only) */}
-          <form onSubmit={handleAddTransfer} className="bg-slate-50 p-3.5 rounded-2xl border border-slate-200/80 grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
+          <form onSubmit={handleAddTransfer} className="bg-zinc-50 p-3.5 rounded-md border border-zinc-200/80 grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
             {/* Amount */}
             <div className="sm:col-span-5">
-              <label className="text-[11px] font-black text-slate-700 block mb-1">
+              <label className="text-[11px] font-black text-zinc-700 block mb-1">
                 Amount (ETB) *
               </label>
               <input
@@ -3481,25 +3477,25 @@ function loadActiveShiftSelector() {
                 value={newTxnAmount}
                 onChange={(e) => setNewTxnAmount(e.target.value)}
                 placeholder="e.g. 250"
-                className="w-full bg-white border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm font-black text-slate-900 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/10"
+                className="w-full bg-white border border-zinc-200 rounded-md px-3.5 py-2.5 text-sm font-black text-zinc-900 outline-none focus:border-zinc-200 focus:ring-2 focus:ring-zinc-500/10"
               />
             </div>
 
             {/* Channel / Service */}
             <div className="sm:col-span-4">
-              <label className="text-[11px] font-black text-slate-700 block mb-1">
+              <label className="text-[11px] font-black text-zinc-700 block mb-1">
                 Channel / Bank *
               </label>
               <select
                 value={newTxnChannel}
                 onChange={(e) => setNewTxnChannel(e.target.value)}
-                className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2.5 text-xs font-bold text-slate-800 outline-none focus:border-emerald-500"
+                className="w-full bg-white border border-zinc-200 rounded-md px-3 py-2.5 text-xs font-bold text-zinc-800 outline-none focus:border-zinc-200"
               >
-                <option value="Telebirr (ቴሌብር)">📱 Telebirr (ቴሌብር)</option>
-                <option value="CBE Birr (ንግድ ባንክ)">🏦 CBE Birr (ንግድ ባንክ)</option>
-                <option value="Awash Bank (አዋሽ)">🏛️ Awash Bank (አዋሽ ባንክ)</option>
-                <option value="Dashen Bank (ዳሽን)">🏦 Dashen Bank (ዳሽን ባንክ)</option>
-                <option value="Other Bank (ሌላ ባንክ)">💳 Other Bank (ሌላ ባንክ)</option>
+                <option value="Telebirr (ቴሌብር)"> Telebirr (ቴሌብር)</option>
+                <option value="CBE Birr (ንግድ ባንክ)"> CBE Birr (ንግድ ባንክ)</option>
+                <option value="Awash Bank (አዋሽ)"> Awash Bank (አዋሽ ባንክ)</option>
+                <option value="Dashen Bank (ዳሽን)"> Dashen Bank (ዳሽን ባንክ)</option>
+                <option value="Other Bank (ሌላ ባንክ)"> Other Bank (ሌላ ባንክ)</option>
               </select>
             </div>
 
@@ -3507,7 +3503,7 @@ function loadActiveShiftSelector() {
             <div className="sm:col-span-3">
               <button
                 type="submit"
-                className="w-full py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-black flex items-center justify-center gap-1.5 shadow-sm transition-all active:scale-95"
+                className="w-full py-2.5 bg-zinc-950 hover:bg-zinc-800 text-white rounded-md text-xs font-black flex items-center justify-center gap-1.5  transition-all active:scale-95"
               >
                 <Plus className="w-4 h-4 stroke-[3]" />
                 <span>Add Transfer</span>
@@ -3518,9 +3514,9 @@ function loadActiveShiftSelector() {
           {/* List of Entered Transfers (One by One) */}
           <div className="space-y-2 pt-1">
             {bankTransfers.length === 0 ? (
-              <div className="p-4 bg-slate-50 rounded-2xl border border-slate-200 text-center text-xs text-slate-500 font-bold space-y-1">
-                <p>ℹ️ No digital bank or Telebirr transfers recorded yet for this shift.</p>
-                <p className="text-[11px] text-slate-400">
+              <div className="p-4 bg-zinc-50 rounded-md border border-zinc-200 text-center text-xs text-zinc-500 font-bold space-y-1">
+                <p>ℹ No digital bank or Telebirr transfers recorded yet for this shift.</p>
+                <p className="text-[11px] text-zinc-400">
                   Select payment channel and amount above to log customer transfers one by one.
                 </p>
               </div>
@@ -3528,30 +3524,30 @@ function loadActiveShiftSelector() {
               bankTransfers.map((txn, index) => (
                 <div
                   key={txn.id || index}
-                  className="bg-slate-50 px-4 py-3 rounded-2xl border border-slate-200 hover:border-emerald-300 transition-all flex items-center justify-between gap-3 text-xs"
+                  className="bg-zinc-50 px-4 py-3 rounded-md border border-zinc-200 hover:border-zinc-200 transition-all flex items-center justify-between gap-3 text-xs"
                 >
                   <div className="flex items-center gap-3">
-                    <span className="w-6 h-6 rounded-lg bg-white text-slate-600 text-[10px] font-black flex items-center justify-center border border-slate-200 shadow-2xs">
+                    <span className="w-6 h-6 rounded-lg bg-white text-zinc-600 text-[10px] font-black flex items-center justify-center border border-zinc-200 ">
                       #{index + 1}
                     </span>
-                    <span className="text-xs font-black text-emerald-900 bg-white border border-emerald-200 px-3 py-1 rounded-xl shadow-2xs">
+                    <span className="text-xs font-black text-zinc-950 bg-white border border-zinc-200 px-3 py-1 rounded-md ">
                       {txn.channel}
                     </span>
                     {txn.time && (
-                      <span className="text-[11px] font-bold text-slate-400">
+                      <span className="text-[11px] font-bold text-zinc-400">
                         {txn.time}
                       </span>
                     )}
                   </div>
 
                   <div className="flex items-center gap-3">
-                    <span className="font-black text-base text-emerald-900">
-                      {txn.amount.toLocaleString()} <span className="text-xs text-slate-500">ETB</span>
+                    <span className="font-black text-base text-zinc-950">
+                      {txn.amount.toLocaleString()} <span className="text-xs text-zinc-500">ETB</span>
                     </span>
                     <button
                       type="button"
                       onClick={() => handleRemoveTransfer(txn.id)}
-                      className="p-1.5 bg-white hover:bg-rose-50 text-slate-400 hover:text-rose-600 rounded-xl transition-colors border border-slate-200 hover:border-rose-200"
+                      className="p-1.5 bg-white hover:bg-rose-50 text-zinc-400 hover:text-rose-600 rounded-md transition-colors border border-zinc-200 hover:border-rose-200"
                       title="Delete transfer"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
@@ -3564,85 +3560,79 @@ function loadActiveShiftSelector() {
         </section>
 
         {/* ============================================================== */}
-        {/* CARD 7: 💵 AUTOMATIC CASH DRAWER RECONCILIATION                */}
+        {/* CARD 7:  AUTOMATIC CASH DRAWER RECONCILIATION                */}
         {/* ============================================================== */}
-        <section className="bg-gradient-to-br from-emerald-900 via-teal-900 to-slate-900 text-white rounded-3xl p-5 sm:p-7 border border-emerald-700/50 shadow-2xl space-y-5">
-          <div className="flex items-center gap-2.5 border-b border-emerald-800/80 pb-3">
-            <span className="w-8 h-8 rounded-xl bg-white/20 text-white flex items-center justify-center text-lg shadow-inner">
-              💵
-            </span>
+        <section className="bg-zinc-950 text-white rounded-lg p-5 sm:p-6 border border-zinc-800 space-y-5">
+          <div className="flex items-center justify-between border-b border-zinc-800 pb-3">
             <div>
-              <h2 className="text-sm sm:text-base font-black text-white">
-                7. AUTOMATIC CASH DRAWER RECONCILIATION
+              <h2 className="text-sm sm:text-base font-semibold tracking-tight text-white">
+                7. Cash Drawer Reconciliation
               </h2>
-              <p className="text-[11px] text-emerald-200 font-bold">
+              <p className="text-[11px] text-zinc-400">
                 Shift Physical Cash Handoff Target
               </p>
             </div>
           </div>
 
-          {/* Mathematical Formula Breakdown Grid */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
-            
-            <div className="bg-white/10 backdrop-blur-md p-3 rounded-2xl border border-white/10">
-              <span className="text-[10px] text-emerald-200 block">Gross Juice</span>
-              <span className="text-white font-black">+{grossJuiceRevenue.toLocaleString()} ETB</span>
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs tabular-nums">
+            <div className="bg-zinc-900 p-3 rounded-md border border-zinc-800">
+              <span className="text-[10px] text-zinc-400 block">Gross Juice</span>
+              <span className="text-white font-semibold">+{grossJuiceRevenue.toLocaleString()} ETB</span>
             </div>
 
-            <div className="bg-white/10 backdrop-blur-md p-3 rounded-2xl border border-white/10">
-              <span className="text-[10px] text-emerald-200 block">Food Sales</span>
-              <span className="text-white font-black">+{totalFoodRevenue.toLocaleString()} ETB</span>
+            <div className="bg-zinc-900 p-3 rounded-md border border-zinc-800">
+              <span className="text-[10px] text-zinc-400 block">Food Sales</span>
+              <span className="text-white font-semibold">+{totalFoodRevenue.toLocaleString()} ETB</span>
             </div>
 
-            <div className="bg-white/10 backdrop-blur-md p-3 rounded-2xl border border-white/10">
-              <span className="text-[10px] text-rose-300 block">beU Deduction</span>
-              <span className="text-rose-200 font-black">-{beuDeliveryDeduction.toLocaleString()} ETB</span>
+            <div className="bg-zinc-900 p-3 rounded-md border border-zinc-800">
+              <span className="text-[10px] text-zinc-400 block">BEU Deduction</span>
+              <span className="text-red-400 font-semibold">-{beuDeliveryDeduction.toLocaleString()} ETB</span>
             </div>
 
-            <div className="bg-white/10 backdrop-blur-md p-3 rounded-2xl border border-white/10">
-              <span className="text-[10px] text-rose-300 block">New Pending</span>
-              <span className="text-rose-200 font-black">-{deductedPendingDebt.toLocaleString()} ETB</span>
+            <div className="bg-zinc-900 p-3 rounded-md border border-zinc-800">
+              <span className="text-[10px] text-zinc-400 block">New Pending</span>
+              <span className="text-red-400 font-semibold">-{deductedPendingDebt.toLocaleString()} ETB</span>
             </div>
 
-            <div className="bg-white/10 backdrop-blur-md p-3 rounded-2xl border border-white/10">
-              <span className="text-[10px] text-emerald-200 block">Recovered Debts</span>
-              <span className="text-emerald-300 font-black">+{recoveredCashAdded.toLocaleString()} ETB</span>
+            <div className="bg-zinc-900 p-3 rounded-md border border-zinc-800">
+              <span className="text-[10px] text-zinc-400 block">Recovered Debts</span>
+              <span className="text-zinc-700 font-semibold">+{recoveredCashAdded.toLocaleString()} ETB</span>
             </div>
 
-            <div className="bg-white/10 backdrop-blur-md p-3 rounded-2xl border border-white/10">
-              <span className="text-[10px] text-rose-300 block">Daily Expenses</span>
-              <span className="text-rose-200 font-black">-{totalDailyExpenses.toLocaleString()} ETB</span>
+            <div className="bg-zinc-900 p-3 rounded-md border border-zinc-800">
+              <span className="text-[10px] text-zinc-400 block">Daily Expenses</span>
+              <span className="text-red-400 font-semibold">-{totalDailyExpenses.toLocaleString()} ETB</span>
             </div>
 
-            <div className="bg-white/10 backdrop-blur-md p-3 rounded-2xl border border-white/10">
-              <span className="text-[10px] text-emerald-200 block">Bank Transfers</span>
-              <span className="text-emerald-200 font-black">-{totalBankTransfers.toLocaleString()} ETB</span>
+            <div className="bg-zinc-900 p-3 rounded-md border border-zinc-800">
+              <span className="text-[10px] text-zinc-400 block">Bank Transfers</span>
+              <span className="text-zinc-200 font-semibold">-{totalBankTransfers.toLocaleString()} ETB</span>
             </div>
 
-            <div className="bg-white/15 backdrop-blur-md p-3 rounded-2xl border border-white/20">
-              <span className="text-[10px] text-emerald-200 block font-bold">Total Gross Sales</span>
-              <span className="text-white font-black">{totalGrossSales.toLocaleString()} ETB</span>
+            <div className="bg-zinc-900 p-3 rounded-md border border-zinc-700">
+              <span className="text-[10px] text-zinc-300 block font-medium">Total Gross Sales</span>
+              <span className="text-white font-semibold">{totalGrossSales.toLocaleString()} ETB</span>
             </div>
-
           </div>
 
           {/* Prominent Physical Cash Display */}
-          <div className="bg-white/10 backdrop-blur-md rounded-2xl p-5 border border-emerald-400/40 flex flex-wrap items-center justify-between gap-4">
+          <div className="bg-white/10  rounded-md p-5 border border-zinc-200/40 flex flex-wrap items-center justify-between gap-4">
             <div>
-              <span className="text-xs font-black uppercase tracking-wider text-emerald-200 block">
+              <span className="text-xs font-black uppercase tracking-wider text-zinc-400 block">
                 Physical Cash in Drawer (የካዝና ጥሬ ገንዘብ):
               </span>
               <p className="text-3xl sm:text-4xl font-black text-white tracking-tight mt-1">
-                {physicalCashInDrawer.toLocaleString()} <span className="text-lg text-emerald-300 font-bold">ETB</span>
+                {physicalCashInDrawer.toLocaleString()} <span className="text-lg text-zinc-400 font-bold">ETB</span>
               </p>
             </div>
             <div className="text-right">
-              <span className={`text-xs font-black px-3.5 py-1.5 rounded-full border shadow-sm ${
+              <span className={`text-xs font-black px-3.5 py-1.5 rounded-full border  ${
                 isFoodBoxesBalanced
-                  ? 'bg-emerald-500/20 text-emerald-200 border-emerald-400/40'
+                  ? 'bg-zinc-200/20 text-zinc-400 border-zinc-200/40'
                   : 'bg-amber-500/20 text-amber-200 border-amber-400/40'
               }`}>
-                {isFoodBoxesBalanced ? '✔ Fully Reconciled & Balanced' : '⚠️ Balance Food Boxes First'}
+                {isFoodBoxesBalanced ? ' Fully Reconciled & Balanced' : ' Balance Food Boxes First'}
               </span>
             </div>
           </div>
@@ -3654,25 +3644,25 @@ function loadActiveShiftSelector() {
       {/* ============================================================== */}
       {/* FLOATING ACTION BOTTOM BAR (Save Settlement & Total Summary)    */}
       {/* ============================================================== */}
-      <div className={embeddedMode ? 'sticky bottom-2 mx-4 mt-4 bg-white/95 backdrop-blur-md border border-emerald-200 rounded-2xl py-3 px-4 shadow-xl z-30 text-slate-800' : 'fixed bottom-0 left-0 right-0 bg-white/95 backdrop-blur-md border-t border-emerald-100 py-3 px-4 shadow-2xl z-40 text-slate-800'}>
+      <div className={embeddedMode ? 'sticky bottom-2 mx-4 mt-4 bg-white/95  border border-zinc-200 rounded-md py-3 px-4  z-30 text-zinc-800' : 'fixed bottom-0 left-0 right-0 bg-white/95  border-t border-zinc-200 py-3 px-4  z-40 text-zinc-800'}>
         <div className="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-3">
           
           <div>
             <div className="flex items-center gap-2 flex-wrap">
-              <span className="text-xs text-slate-500 font-bold">
+              <span className="text-xs text-zinc-500 font-bold">
                 Total Sales ({selectedShift === 'Day' ? 'Day' : 'Night'}):
               </span>
-              <span className="text-base font-black text-slate-900">
+              <span className="text-base font-black text-zinc-900">
                 ETB {totalGrossSales.toLocaleString()}
               </span>
               {chefComparison.hasMismatch && (
                 <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-rose-600 text-white animate-pulse">
-                  🚨 Chef Mismatch ({chefComparison.dishDiffs.length} items)
+                   Chef Mismatch ({chefComparison.dishDiffs.length} items)
                 </span>
               )}
             </div>
-            <p className="text-[11px] text-slate-500">
-              Drawer Cash: <strong className="text-emerald-700 font-black">{physicalCashInDrawer.toLocaleString()} ETB</strong>
+            <p className="text-[11px] text-zinc-500">
+              Drawer Cash: <strong className="text-zinc-950 font-black">{physicalCashInDrawer.toLocaleString()} ETB</strong>
             </p>
           </div>
 
@@ -3680,7 +3670,7 @@ function loadActiveShiftSelector() {
             <button
               type="button"
               onClick={handleExportCSV}
-              className="px-3 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-2xl text-xs font-black flex items-center gap-1.5 transition-all shadow-xs"
+              className="px-3 py-2.5 bg-zinc-100 hover:bg-zinc-200 text-zinc-700 rounded-md text-xs font-black flex items-center gap-1.5 transition-all "
             >
               <Download className="w-3.5 h-3.5" />
               <span>Download CSV</span>
@@ -3690,18 +3680,18 @@ function loadActiveShiftSelector() {
               type="button"
               disabled={!hasBoxesEntered || !isFoodBoxesBalanced || isShiftClosed}
               onClick={handleSaveSettlement}
-              className={`py-3 px-6 rounded-2xl font-black text-xs sm:text-sm flex items-center gap-2 transition-all active:scale-95 shadow-lg ${
+              className={`py-3 px-6 rounded-md font-black text-xs sm:text-sm flex items-center gap-2 transition-all active:scale-95  ${
                 isShiftClosed
-                  ? 'bg-slate-800 text-emerald-300 border border-slate-700 cursor-not-allowed'
+                  ? 'bg-zinc-800 text-zinc-400 border border-zinc-700 cursor-not-allowed'
                   : hasBoxesEntered && isFoodBoxesBalanced
-                    ? 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-emerald-600/30'
-                    : 'bg-slate-200 text-slate-400 border border-slate-300 cursor-not-allowed opacity-75'
+                    ? 'bg-zinc-950 hover:bg-zinc-800 text-white '
+                    : 'bg-zinc-200 text-zinc-400 border border-zinc-300 cursor-not-allowed opacity-75'
               }`}
             >
               {isShiftClosed ? (
                 <>
                   <Lock className="w-4 h-4" />
-                  <span>🔒 SHIFT CLOSED</span>
+                  <span> SHIFT CLOSED</span>
                 </>
               ) : !hasBoxesEntered ? (
                 <>
@@ -3711,12 +3701,12 @@ function loadActiveShiftSelector() {
               ) : isFoodBoxesBalanced ? (
                 <>
                   <CheckCircle2 className="w-4 h-4 text-white" />
-                  <span>✔ SAVE & CLOSE SHIFT</span>
+                  <span> SAVE & CLOSE SHIFT</span>
                 </>
               ) : (
                 <>
                   <Lock className="w-4 h-4" />
-                  <span>🔒 LOCKED: BALANCE FOOD BOXES FIRST</span>
+                  <span> LOCKED: BALANCE FOOD BOXES FIRST</span>
                 </>
               )}
             </button>
@@ -3740,19 +3730,19 @@ function loadActiveShiftSelector() {
       {/* MODAL 3: PAST SETTLEMENTS HISTORY LOG                          */}
       {/* ============================================================== */}
       {showHistoryModal && (
-        <div className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in">
-          <div className="bg-white border border-emerald-100 rounded-3xl p-6 max-w-2xl w-full shadow-2xl space-y-4 max-h-[85vh] overflow-y-auto text-slate-800">
-            <div className="flex items-center justify-between border-b border-emerald-100/80 pb-3">
+        <div className="fixed inset-0 z-50 bg-zinc-950/70  flex items-center justify-center p-4 animate-in fade-in">
+          <div className="bg-white border border-zinc-200 rounded-lg p-6 max-w-2xl w-full  space-y-4 max-h-[85vh] overflow-y-auto text-zinc-800">
+            <div className="flex items-center justify-between border-b border-zinc-200/80 pb-3">
               <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-xl bg-emerald-100 text-emerald-800 flex items-center justify-center shadow-inner">
+                <div className="w-8 h-8 rounded-md bg-zinc-100 text-zinc-950 flex items-center justify-center ">
                   <History className="w-4 h-4" />
                 </div>
-                <h3 className="font-black text-sm text-slate-900">Shift Settlements History Log</h3>
+                <h3 className="font-black text-sm text-zinc-900">Shift Settlements History Log</h3>
               </div>
               <button 
                 type="button" 
                 onClick={() => setShowHistoryModal(false)}
-                className="p-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-500 hover:text-slate-800 transition-colors"
+                className="p-1.5 rounded-md bg-zinc-100 hover:bg-zinc-200 text-zinc-500 hover:text-zinc-800 transition-colors"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -3760,35 +3750,35 @@ function loadActiveShiftSelector() {
 
             <div className="space-y-2.5">
               {settlementsHistory.length === 0 ? (
-                <p className="text-xs text-slate-500 text-center py-6 font-bold">
+                <p className="text-xs text-zinc-500 text-center py-6 font-bold">
                   No shift settlements recorded yet
                 </p>
               ) : (
                 settlementsHistory.map(item => (
                   <div 
                     key={item.id}
-                    className="bg-slate-50 p-3.5 rounded-2xl border border-slate-200 hover:border-emerald-300 transition-all flex items-center justify-between gap-3 text-xs"
+                    className="bg-zinc-50 p-3.5 rounded-md border border-zinc-200 hover:border-zinc-200 transition-all flex items-center justify-between gap-3 text-xs"
                   >
                     <div>
                       <div className="flex items-center gap-2">
-                        <span className="font-black text-slate-900">
+                        <span className="font-black text-zinc-900">
                           {toEthiopianDateString(item.date)}
                         </span>
                         <span className={`text-[10px] px-2 py-0.5 rounded-full font-bold ${
-                          item.shift === 'Day' ? 'bg-emerald-100 text-emerald-800 border border-emerald-200' : 'bg-slate-200 text-slate-800 border border-slate-300'
+                          item.shift === 'Day' ? 'bg-zinc-100 text-zinc-950 border border-zinc-200' : 'bg-zinc-200 text-zinc-800 border border-zinc-300'
                         }`}>
-                          {item.shift === 'Day' ? '☀️ Day' : '🌙 Night'}
+                          {item.shift === 'Day' ? ' Day' : ' Night'}
                         </span>
                       </div>
-                      <p className="text-[11px] text-slate-500 mt-0.5 font-medium">
-                        Sales: {item.totalGrossSales.toLocaleString()} ETB • Drawer Cash: <strong className="text-emerald-800">{item.physicalCashInDrawer.toLocaleString()} ETB</strong>
+                      <p className="text-[11px] text-zinc-500 mt-0.5 font-medium">
+                        Sales: {item.totalGrossSales.toLocaleString()} ETB • Drawer Cash: <strong className="text-zinc-950">{item.physicalCashInDrawer.toLocaleString()} ETB</strong>
                       </p>
                     </div>
 
                     <button
                       type="button"
                       onClick={() => { setIsPostSaveSlip(false); setActivePrintTicket(item); setShowHistoryModal(false); }}
-                      className="px-3 py-1.5 bg-white hover:bg-emerald-50 text-emerald-800 rounded-xl text-xs font-black flex items-center gap-1.5 border border-slate-200 hover:border-emerald-300 shadow-2xs transition-all"
+                      className="px-3 py-1.5 bg-white hover:bg-zinc-100 text-zinc-950 rounded-md text-xs font-black flex items-center gap-1.5 border border-zinc-200 hover:border-zinc-200  transition-all"
                     >
                       <Printer className="w-3.5 h-3.5" />
                       <span>Print Slip</span>
@@ -3831,26 +3821,26 @@ function loadActiveShiftSelector() {
       {/* MODAL 5: OWNER AUTHORITY TO CHANGE SHIFT WAITER                */}
       {/* ============================================================== */}
       {showWaiterAuthModal && (
-        <div className="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4">
-          <form onSubmit={handleConfirmWaiterChange} className="bg-white rounded-3xl p-6 max-w-sm w-full shadow-2xl border border-emerald-200 space-y-4 text-slate-800">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+        <div className="fixed inset-0 z-50 bg-zinc-950/75  flex items-center justify-center p-4">
+          <form onSubmit={handleConfirmWaiterChange} className="bg-white rounded-lg p-6 max-w-sm w-full  border border-zinc-200 space-y-4 text-zinc-800">
+            <div className="flex items-center justify-between border-b border-zinc-100 pb-3">
               <div className="flex items-center gap-2.5">
-                <span className="w-9 h-9 rounded-xl bg-slate-900 text-emerald-400 flex items-center justify-center">
+                <span className="w-9 h-9 rounded-md bg-zinc-900 text-zinc-700 flex items-center justify-center">
                   <Lock className="w-4 h-4" />
                 </span>
                 <div>
-                  <h3 className="text-sm font-black text-slate-900">Change {selectedShift} Shift Waiter</h3>
-                  <p className="text-[10px] text-slate-500 font-bold">Owner Authority Required</p>
+                  <h3 className="text-sm font-black text-zinc-900">Change {selectedShift} Shift Waiter</h3>
+                  <p className="text-[10px] text-zinc-500 font-bold">Owner Authority Required</p>
                 </div>
               </div>
-              <button type="button" onClick={() => setShowWaiterAuthModal(false)} className="p-1 text-slate-400 hover:text-slate-800">
+              <button type="button" onClick={() => setShowWaiterAuthModal(false)} className="p-1 text-zinc-400 hover:text-zinc-800">
                 <X className="w-4 h-4" />
               </button>
             </div>
 
             {Array.isArray(waiters) && waiters.length > 0 && (
               <div>
-                <label className="text-[11px] font-black text-slate-700 block mb-1">Quick Pick Waiter:</label>
+                <label className="text-[11px] font-black text-zinc-700 block mb-1">Quick Pick Waiter:</label>
                 <div className="flex flex-wrap gap-1.5">
                   {waiters.map(w => {
                     const label = w.fullName || w.amharic || w;
@@ -3861,8 +3851,8 @@ function loadActiveShiftSelector() {
                         onClick={() => setWaiterDraftName(label)}
                         className={`px-2.5 py-1 rounded-lg text-[11px] font-black border transition-all ${
                           waiterDraftName === label
-                            ? 'bg-emerald-600 text-white border-emerald-700'
-                            : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-emerald-50'
+                            ? 'bg-zinc-950 text-white border-zinc-200'
+                            : 'bg-zinc-50 text-zinc-700 border-zinc-200 hover:bg-zinc-100'
                         }`}
                       >
                         {label}
@@ -3874,36 +3864,36 @@ function loadActiveShiftSelector() {
             )}
 
             <div>
-              <label className="text-[11px] font-black text-slate-700 block mb-1">Waiter Name *</label>
+              <label className="text-[11px] font-black text-zinc-700 block mb-1">Waiter Name *</label>
               <input
                 type="text"
                 required
                 value={waiterDraftName}
                 onChange={(e) => setWaiterDraftName(e.target.value)}
-                className="w-full bg-slate-50 border border-slate-300 focus:border-emerald-500 rounded-xl px-3 py-2 text-xs font-black outline-none"
+                className="w-full bg-zinc-50 border border-zinc-300 focus:border-zinc-200 rounded-md px-3 py-2 text-xs font-black outline-none"
               />
             </div>
 
-            <label className="flex items-center gap-2 text-xs font-bold text-slate-700 bg-emerald-50/70 p-2.5 rounded-xl border border-emerald-200 cursor-pointer">
+            <label className="flex items-center gap-2 text-xs font-bold text-zinc-700 bg-zinc-100/70 p-2.5 rounded-md border border-zinc-200 cursor-pointer">
               <input
                 type="checkbox"
                 checked={saveAsShiftDefault}
                 onChange={(e) => setSaveAsShiftDefault(e.target.checked)}
-                className="rounded text-emerald-600"
+                className="rounded text-zinc-950"
               />
               <span>Set as permanent default for all <strong>{selectedShift}</strong> shifts</span>
             </label>
 
             {!embeddedMode && (
               <div>
-                <label className="text-[11px] font-black text-slate-700 block mb-1">Owner Password *</label>
+                <label className="text-[11px] font-black text-zinc-700 block mb-1">Owner Password *</label>
                 <input
                   type="password"
                   required
                   value={waiterPinInput}
                   onChange={(e) => setWaiterPinInput(e.target.value)}
                   placeholder="Enter Owner Password..."
-                  className="w-full bg-slate-50 border border-slate-300 focus:border-emerald-500 rounded-xl px-3 py-2 text-xs font-black outline-none"
+                  className="w-full bg-zinc-50 border border-zinc-300 focus:border-zinc-200 rounded-md px-3 py-2 text-xs font-black outline-none"
                 />
               </div>
             )}
@@ -3916,13 +3906,13 @@ function loadActiveShiftSelector() {
               <button
                 type="button"
                 onClick={() => setShowWaiterAuthModal(false)}
-                className="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 text-xs font-black"
+                className="px-4 py-2 rounded-md bg-zinc-100 text-zinc-700 text-xs font-black"
               >
                 Cancel
               </button>
               <button
                 type="submit"
-                className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black shadow-sm"
+                className="px-4 py-2 rounded-md bg-zinc-950 hover:bg-zinc-800 text-white text-xs font-black "
               >
                 Authorize & Apply
               </button>
@@ -3950,25 +3940,25 @@ function loadActiveShiftSelector() {
 
         return (
           <div
-            className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-3 animate-in fade-in"
+            className="fixed inset-0 z-50 bg-zinc-950/60 backdrop-blur-xs flex items-center justify-center p-3 animate-in fade-in"
             onClick={() => setAddPackModal(null)}
           >
             <form
               onSubmit={handleConfirmAddPack}
               onClick={(e) => e.stopPropagation()}
-              className="bg-white rounded-2xl w-full max-w-xs shadow-2xl border border-emerald-200 overflow-hidden text-slate-800"
+              className="bg-white rounded-md w-full max-w-xs  border border-zinc-200 overflow-hidden text-zinc-800"
             >
               {/* Compact Header */}
-              <div className="bg-gradient-to-r from-slate-900 via-emerald-950 to-slate-900 px-4 py-2.5 text-white flex items-center justify-between">
+              <div className=" from-zinc-900  to-zinc-900 px-4 py-2.5 text-white flex items-center justify-between">
                 <div className="flex items-center gap-2">
-                  <span className="w-7 h-7 rounded-xl bg-emerald-500/20 border border-emerald-400/30 flex items-center justify-center text-sm">
-                    {isCups ? '🥤' : '🍱'}
+                  <span className="w-7 h-7 rounded-md bg-zinc-200/20 border border-zinc-200/30 flex items-center justify-center text-sm">
+                    {isCups ? '' : ''}
                   </span>
                   <div>
                     <h3 className="text-xs font-black text-white leading-tight">
                       {isCups ? 'Add Juice Cups Pack' : 'Add Boxes Pack'}
                     </h3>
-                    <p className="text-[10px] text-emerald-300 font-bold leading-tight">
+                    <p className="text-[10px] text-zinc-400 font-bold leading-tight">
                       {currentVal} + {addVal} = {nextTotal} {unitLabel}
                     </p>
                   </div>
@@ -3976,7 +3966,7 @@ function loadActiveShiftSelector() {
                 <button
                   type="button"
                   onClick={() => setAddPackModal(null)}
-                  className="p-1 rounded-lg bg-white/10 hover:bg-white/20 text-slate-200 transition-colors"
+                  className="p-1 rounded-lg bg-white/10 hover:bg-white/20 text-zinc-200 transition-colors"
                 >
                   <X className="w-3.5 h-3.5" />
                 </button>
@@ -3992,14 +3982,14 @@ function loadActiveShiftSelector() {
                         key={p.qty}
                         type="button"
                         onClick={() => setAddPackModal(prev => ({ ...prev, qty: String(p.qty) }))}
-                        className={`py-1.5 px-1 rounded-xl border text-center transition-all active:scale-95 ${
+                        className={`py-1.5 px-1 rounded-md border text-center transition-all active:scale-95 ${
                           active
-                            ? 'bg-emerald-600 border-emerald-700 text-white shadow-xs'
-                            : 'bg-slate-50 hover:bg-emerald-50 border-slate-200 text-slate-800'
+                            ? 'bg-zinc-950 border-zinc-200 text-white '
+                            : 'bg-zinc-50 hover:bg-zinc-100 border-zinc-200 text-zinc-800'
                         }`}
                       >
                         <span className="text-[11px] font-black block leading-tight">+{p.qty}</span>
-                        <span className={`text-[8px] font-bold block ${active ? 'text-emerald-100' : 'text-slate-400'}`}>
+                        <span className={`text-[8px] font-bold block ${active ? 'text-zinc-400' : 'text-zinc-400'}`}>
                           {p.tag}
                         </span>
                       </button>
@@ -4012,7 +4002,7 @@ function loadActiveShiftSelector() {
                   <button
                     type="button"
                     onClick={() => setAddPackModal(prev => ({ ...prev, qty: String(Math.max(1, (Number(prev.qty) || 0) - 10)) }))}
-                    className="w-9 h-9 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 flex items-center justify-center font-black shrink-0"
+                    className="w-9 h-9 rounded-md bg-zinc-100 hover:bg-zinc-200 text-zinc-800 flex items-center justify-center font-black shrink-0"
                     title="-10"
                   >
                     <Minus className="w-3.5 h-3.5" />
@@ -4024,13 +4014,13 @@ function loadActiveShiftSelector() {
                     required
                     value={addPackModal.qty}
                     onChange={(e) => setAddPackModal(prev => ({ ...prev, qty: e.target.value }))}
-                    className="flex-1 min-w-0 bg-slate-50 border border-emerald-300 focus:border-emerald-500 rounded-xl px-2.5 py-1.5 text-center text-base font-black text-slate-900 outline-none tabular-nums"
+                    className="flex-1 min-w-0 bg-zinc-50 border border-zinc-200 focus:border-zinc-200 rounded-md px-2.5 py-1.5 text-center text-base font-black text-zinc-900 outline-none tabular-nums"
                     placeholder="50"
                   />
                   <button
                     type="button"
                     onClick={() => setAddPackModal(prev => ({ ...prev, qty: String((Number(prev.qty) || 0) + 10) }))}
-                    className="w-9 h-9 rounded-xl bg-emerald-100 hover:bg-emerald-200 text-emerald-800 flex items-center justify-center font-black shrink-0"
+                    className="w-9 h-9 rounded-md bg-zinc-100 hover:bg-zinc-100 text-zinc-950 flex items-center justify-center font-black shrink-0"
                     title="+10"
                   >
                     <Plus className="w-3.5 h-3.5" />
@@ -4042,14 +4032,14 @@ function loadActiveShiftSelector() {
                   <button
                     type="button"
                     onClick={() => setAddPackModal(null)}
-                    className="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-black"
+                    className="px-3 py-2 rounded-md bg-zinc-100 hover:bg-zinc-200 text-zinc-700 text-[11px] font-black"
                   >
                     Cancel
                   </button>
                   <button
                     type="submit"
                     disabled={addVal <= 0}
-                    className="flex-1 py-2 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-300 text-white text-[11px] font-black shadow-sm flex items-center justify-center gap-1 transition-all active:scale-98"
+                    className="flex-1 py-2 px-3 rounded-md bg-zinc-950 hover:bg-zinc-800 disabled:bg-zinc-300 text-white text-[11px] font-black  flex items-center justify-center gap-1 transition-all active:scale-98"
                   >
                     <Plus className="w-3.5 h-3.5 stroke-[3]" />
                     <span>Add {addVal} → {nextTotal}</span>
@@ -4065,21 +4055,21 @@ function loadActiveShiftSelector() {
       {/* MODAL 7: EDIT CHEF ORDER (SHIFT / SERVICE / WAITER / ITEMS)    */}
       {/* ============================================================== */}
       {editingChefOrder && (
-        <div className="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+        <div className="fixed inset-0 z-50 bg-zinc-950/75  flex items-center justify-center p-4 overflow-y-auto">
           <form
             onSubmit={handleSaveEditedChefOrder}
-            className="bg-white rounded-3xl p-5 sm:p-6 max-w-lg w-full shadow-2xl border border-emerald-200 space-y-4 text-slate-800 my-auto"
+            className="bg-white rounded-lg p-5 sm:p-6 max-w-lg w-full  border border-zinc-200 space-y-4 text-zinc-800 my-auto"
           >
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+            <div className="flex items-center justify-between border-b border-zinc-100 pb-3">
               <div className="flex items-center gap-2.5">
-                <div className="w-10 h-10 rounded-xl bg-emerald-100 text-emerald-800 flex items-center justify-center">
+                <div className="w-10 h-10 rounded-md bg-zinc-100 text-zinc-950 flex items-center justify-center">
                   <Edit3 className="w-5 h-5" />
                 </div>
                 <div>
-                  <h3 className="font-black text-sm text-slate-900">
+                  <h3 className="font-black text-sm text-zinc-900">
                     Edit Chef Order #{String(editingChefOrder.id).slice(-6).toUpperCase()}
                   </h3>
-                  <p className="text-[11px] font-bold text-slate-500">
+                  <p className="text-[11px] font-bold text-zinc-500">
                     Fix Shift, Service (Takeaway/Home/BEU), Waiter, or Dishes — synced directly to Supabase
                   </p>
                 </div>
@@ -4087,7 +4077,7 @@ function loadActiveShiftSelector() {
               <button
                 type="button"
                 onClick={() => setEditingChefOrder(null)}
-                className="p-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600"
+                className="p-1.5 rounded-md bg-zinc-100 hover:bg-zinc-200 text-zinc-600"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -4095,20 +4085,20 @@ function loadActiveShiftSelector() {
 
             {/* Shift Selection */}
             <div className="space-y-1.5">
-              <label className="text-xs font-black text-slate-700 block">Shift:</label>
+              <label className="text-xs font-black text-zinc-700 block">Shift:</label>
               <div className="grid grid-cols-2 gap-2">
                 {['Day', 'Night'].map(sh => (
                   <button
                     key={sh}
                     type="button"
                     onClick={() => setEditingChefOrder(prev => ({ ...prev, shift: sh }))}
-                    className={`py-2 px-3 rounded-xl text-xs font-black border-2 transition-all ${
+                    className={`py-2 px-3 rounded-md text-xs font-black border-2 transition-all ${
                       editingChefOrder.shift === sh
-                        ? 'bg-emerald-600 text-white border-emerald-600'
-                        : 'bg-slate-50 text-slate-700 border-slate-200'
+                        ? 'bg-zinc-950 text-white border-zinc-200'
+                        : 'bg-zinc-50 text-zinc-700 border-zinc-200'
                     }`}
                   >
-                    {sh === 'Day' ? '☀️ Day Shift' : '🌙 Night Shift'}
+                    {sh === 'Day' ? ' Day Shift' : ' Night Shift'}
                   </button>
                 ))}
               </div>
@@ -4116,12 +4106,12 @@ function loadActiveShiftSelector() {
 
             {/* Service / Channel */}
             <div className="space-y-1.5">
-              <label className="text-xs font-black text-slate-700 block">Service / Channel:</label>
+              <label className="text-xs font-black text-zinc-700 block">Service / Channel:</label>
               <div className="grid grid-cols-3 gap-2">
                 {[
-                  { id: 'Takeaway', label: '📦 Takeaway' },
-                  { id: 'Home', label: '🏠 Home' },
-                  { id: 'BEU', label: '🛵 BEU' }
+                  { id: 'Takeaway', label: ' Takeaway' },
+                  { id: 'Home', label: ' Home' },
+                  { id: 'BEU', label: ' BEU' }
                 ].map(opt => (
                   <button
                     key={opt.id}
@@ -4131,10 +4121,10 @@ function loadActiveShiftSelector() {
                       serviceMode: opt.id,
                       waiterName: opt.id === 'BEU' ? 'የቢዩ አሽከርካሪ (BEU Driver)' : prev.waiterName
                     }))}
-                    className={`py-2 px-2.5 rounded-xl text-xs font-black border-2 transition-all ${
+                    className={`py-2 px-2.5 rounded-md text-xs font-black border-2 transition-all ${
                       editingChefOrder.serviceMode === opt.id
-                        ? 'bg-emerald-600 text-white border-emerald-600'
-                        : 'bg-slate-50 text-slate-700 border-slate-200'
+                        ? 'bg-zinc-950 text-white border-zinc-200'
+                        : 'bg-zinc-50 text-zinc-700 border-zinc-200'
                     }`}
                   >
                     {opt.label}
@@ -4147,14 +4137,14 @@ function loadActiveShiftSelector() {
                   value={editingChefOrder.beuOrderId}
                   onChange={(e) => setEditingChefOrder(prev => ({ ...prev, beuOrderId: e.target.value }))}
                   placeholder="BEU Order # (optional)"
-                  className="w-full mt-1.5 bg-slate-50 border border-teal-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-900 outline-none"
+                  className="w-full mt-1.5 bg-zinc-50 border border-zinc-200 rounded-md px-3 py-2 text-xs font-bold text-zinc-900 outline-none"
                 />
               )}
             </div>
 
             {/* Waiter / Taker */}
             <div className="space-y-1.5">
-              <label className="text-xs font-black text-slate-700 block">Waiter / Taker:</label>
+              <label className="text-xs font-black text-zinc-700 block">Waiter / Taker:</label>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 <select
                   value={availableEditWaiters.includes(editingChefOrder.waiterName) ? editingChefOrder.waiterName : '__custom__'}
@@ -4163,7 +4153,7 @@ function loadActiveShiftSelector() {
                       setEditingChefOrder(prev => ({ ...prev, waiterName: e.target.value }));
                     }
                   }}
-                  className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-900 outline-none"
+                  className="w-full bg-zinc-50 border border-zinc-200 rounded-md px-3 py-2 text-xs font-bold text-zinc-900 outline-none"
                 >
                   {availableEditWaiters.map(w => (
                     <option key={w} value={w}>{w}</option>
@@ -4177,31 +4167,31 @@ function loadActiveShiftSelector() {
                   value={editingChefOrder.waiterName}
                   onChange={(e) => setEditingChefOrder(prev => ({ ...prev, waiterName: e.target.value }))}
                   placeholder="Or type custom waiter..."
-                  className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-900 outline-none"
+                  className="w-full bg-zinc-50 border border-zinc-200 rounded-md px-3 py-2 text-xs font-bold text-zinc-900 outline-none"
                 />
               </div>
             </div>
 
             {/* Order Items List + Add Item */}
             <div className="space-y-2">
-              <label className="text-xs font-black text-slate-700 block">Order Dishes ({editingChefOrder.items.length}):</label>
+              <label className="text-xs font-black text-zinc-700 block">Order Dishes ({editingChefOrder.items.length}):</label>
               <div className="space-y-1.5 max-h-40 overflow-y-auto pr-1">
                 {editingChefOrder.items.map((it, idx) => (
-                  <div key={`${it.id}-${idx}`} className="flex items-center justify-between gap-2 bg-slate-50 p-2 rounded-xl border border-slate-200 text-xs">
-                    <span className="font-black text-slate-900 truncate flex-1">{it.name}</span>
+                  <div key={`${it.id}-${idx}`} className="flex items-center justify-between gap-2 bg-zinc-50 p-2 rounded-md border border-zinc-200 text-xs">
+                    <span className="font-black text-zinc-900 truncate flex-1">{it.name}</span>
                     <div className="flex items-center gap-1.5 shrink-0">
                       <button
                         type="button"
                         onClick={() => handleEditOrderItemQty(idx, -1)}
-                        className="w-6 h-6 rounded-lg bg-white border border-slate-200 font-black flex items-center justify-center"
+                        className="w-6 h-6 rounded-lg bg-white border border-zinc-200 font-black flex items-center justify-center"
                       >
                         <Minus className="w-3 h-3" />
                       </button>
-                      <span className="w-6 text-center font-black text-emerald-900">{it.qty}</span>
+                      <span className="w-6 text-center font-black text-zinc-950">{it.qty}</span>
                       <button
                         type="button"
                         onClick={() => handleEditOrderItemQty(idx, 1)}
-                        className="w-6 h-6 rounded-lg bg-emerald-600 text-white font-black flex items-center justify-center"
+                        className="w-6 h-6 rounded-lg bg-zinc-950 text-white font-black flex items-center justify-center"
                       >
                         <Plus className="w-3 h-3" />
                       </button>
@@ -4213,7 +4203,7 @@ function loadActiveShiftSelector() {
                 <select
                   value={editingChefOrder.addDishId}
                   onChange={(e) => setEditingChefOrder(prev => ({ ...prev, addDishId: e.target.value }))}
-                  className="flex-1 bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1.5 text-xs font-bold text-slate-900 outline-none"
+                  className="flex-1 bg-zinc-50 border border-zinc-200 rounded-md px-2.5 py-1.5 text-xs font-bold text-zinc-900 outline-none"
                 >
                   {fullEditableMenuDishes.map(d => (
                     <option key={d.id} value={d.id}>{d.name} ({d.price} ETB)</option>
@@ -4222,19 +4212,19 @@ function loadActiveShiftSelector() {
                 <button
                   type="button"
                   onClick={handleAddDishToEditingOrder}
-                  className="px-3 py-1.5 rounded-xl bg-emerald-100 hover:bg-emerald-200 text-emerald-900 text-xs font-black shrink-0"
+                  className="px-3 py-1.5 rounded-md bg-zinc-100 hover:bg-zinc-100 text-zinc-950 text-xs font-black shrink-0"
                 >
                   + Add Dish
                 </button>
               </div>
             </div>
 
-            <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-100">
+            <div className="flex items-center justify-between gap-2 pt-2 border-t border-zinc-100">
               <button
                 type="button"
                 onClick={handleDeleteEditedChefOrder}
                 disabled={isSavingChefOrderEdit}
-                className="px-3 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-black flex items-center gap-1"
+                className="px-3 py-2 rounded-md bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-black flex items-center gap-1"
               >
                 <Trash2 className="w-3.5 h-3.5" />
                 <span>Delete</span>
@@ -4243,14 +4233,14 @@ function loadActiveShiftSelector() {
                 <button
                   type="button"
                   onClick={() => setEditingChefOrder(null)}
-                  className="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-black"
+                  className="px-4 py-2 rounded-md bg-zinc-100 hover:bg-zinc-200 text-zinc-700 text-xs font-black"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={isSavingChefOrderEdit || editingChefOrder.items.length === 0}
-                  className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-xs font-black shadow-sm"
+                  className="px-4 py-2 rounded-md bg-zinc-950 hover:bg-zinc-800 disabled:opacity-50 text-white text-xs font-black "
                 >
                   {isSavingChefOrderEdit ? 'Saving...' : 'Save Order Changes'}
                 </button>

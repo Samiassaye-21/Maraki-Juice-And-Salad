@@ -1,5 +1,12 @@
 import { createClient } from '@supabase/supabase-js';
 import { getOrderBeuMetrics } from '../utils/beuHelpers';
+import {
+  enqueueMutation,
+  drainOutbox,
+  registerOutboxExecutor,
+  resumeOutbox
+} from '../utils/offlineOutbox';
+import { toLocalIsoDate } from '../utils/reconciliationHelpers';
 
 export const DEFAULT_LOCAL_MENU_IMAGES = {
   m1: '/menu-images/m1.jpg',
@@ -41,7 +48,10 @@ export function resolveFastMenuImageUrl(id, rawUrl) {
 }
 
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL || '';
-const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY || '';
+const supabaseAnonKey =
+  import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY ||
+  import.meta.env.VITE_SUPABASE_ANON_KEY ||
+  '';
 
 export const isSupabaseConfigured = Boolean(
   supabaseUrl &&
@@ -60,15 +70,106 @@ const recordSyncError = (context, err) => {
   console.warn(lastSupabaseSyncError);
 };
 
+const JWT_STORAGE_KEY = 'maraki_session_jwt';
+const OFFLINE_PIN_CACHE_KEY = 'maraki_offline_pin_hashes_v1';
+
+let activeJwt = typeof sessionStorage !== 'undefined' ? sessionStorage.getItem(JWT_STORAGE_KEY) || '' : '';
+
 export const supabase = isSupabaseConfigured
   ? createClient(supabaseUrl, supabaseAnonKey, {
       auth: {
         persistSession: false,
         autoRefreshToken: false,
         detectSessionInUrl: false
+      },
+      global: {
+        headers: activeJwt ? { Authorization: `Bearer ${activeJwt}` } : {}
       }
     })
   : null;
+
+async function hashPinSalted(role, pin) {
+  const raw = `maraki:${role}:${pin}`;
+  if (typeof crypto !== 'undefined' && crypto.subtle) {
+    const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(raw));
+    return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
+  }
+  return raw;
+}
+
+export const authService = {
+  getJwt: () => activeJwt,
+  setJwt(token) {
+    activeJwt = token || '';
+    if (typeof sessionStorage !== 'undefined') {
+      if (activeJwt) sessionStorage.setItem(JWT_STORAGE_KEY, activeJwt);
+      else sessionStorage.removeItem(JWT_STORAGE_KEY);
+    }
+    if (supabase) {
+      supabase.rest.headers = {
+        ...supabase.rest.headers,
+        ...(activeJwt ? { Authorization: `Bearer ${activeJwt}` } : {})
+      };
+    }
+    if (activeJwt) resumeOutbox();
+  },
+  async pinLogin(role, pin) {
+    const cleanRole = role === 'shift' ? 'reconciliation' : role;
+    const cleanPin = String(pin || '').trim();
+    if (!cleanPin) return { ok: false, error: 'PIN_REQUIRED' };
+
+    if (isSupabaseConfigured && typeof navigator !== 'undefined' && navigator.onLine !== false) {
+      try {
+        const res = await fetch(`${supabaseUrl}/functions/v1/pin-login`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            apikey: supabaseAnonKey
+          },
+          body: JSON.stringify({ role: cleanRole, pin: cleanPin })
+        });
+        if (res.ok) {
+          const body = await res.json();
+          if (body?.ok && body?.access_token) {
+            this.setJwt(body.access_token);
+            try {
+              const cache = JSON.parse(localStorage.getItem(OFFLINE_PIN_CACHE_KEY) || '{}');
+              cache[cleanRole] = await hashPinSalted(cleanRole, cleanPin);
+              localStorage.setItem(OFFLINE_PIN_CACHE_KEY, JSON.stringify(cache));
+            } catch {}
+            return { ok: true, mode: 'online', staff: body.staff };
+          }
+        } else if (res.status === 401 || res.status === 429) {
+          const errBody = await res.json().catch(() => ({}));
+          return { ok: false, error: errBody?.error || 'INVALID_CREDENTIALS', retryAfterSec: errBody?.retry_after_sec };
+        }
+      } catch {
+        // Network failure -> fall through to offline salted PIN cache
+      }
+    }
+
+    try {
+      const cache = JSON.parse(localStorage.getItem(OFFLINE_PIN_CACHE_KEY) || '{}');
+      const expectedHash = cache[cleanRole];
+      if (expectedHash) {
+        const candidate = await hashPinSalted(cleanRole, cleanPin);
+        if (candidate === expectedHash) {
+          return { ok: true, mode: 'offline_cached' };
+        }
+        return { ok: false, error: 'INVALID_CREDENTIALS' };
+      }
+    } catch {}
+
+    return { ok: false, error: 'OFFLINE_NO_CACHE' };
+  }
+};
+
+registerOutboxExecutor(async (rpcName, payload) => {
+  if (!isSupabaseConfigured || !supabase) throw new Error('Supabase not configured');
+  const { data, error } = await supabase.rpc(rpcName, payload);
+  if (error) throw error;
+  return { data };
+});
 
 const appStateTimers = new Map();
 let isApplyingRemoteSync = false;
@@ -363,35 +464,89 @@ export const dbService = {
   },
 
   async saveOrder(order) {
-    if (isSupabaseConfigured && supabase) {
-      try {
-        const { data, error } = await supabase
-          .from('orders')
-          .upsert([{
-            id: order.id,
-            shift: order.shift,
-            staff_name: order.staffName,
-            waiter_name: order.waiterName || null,
-            ethiopian_date: order.ethiopianDate || null,
-            channel: order.channel === 'BEU Delivery' ? 'BEU Delivery' : 'In-Store',
-            order_type: order.orderType || 'Takeaway',
-            beu_order_id: order.beuOrderId || null,
-            payment_method: order.paymentMethod,
-            total_amount: order.totalAmount,
-            cups_used: order.cupsUsed || 0,
-            boxes_used: order.boxesUsed || 0,
-            items: order.items,
-            status: order.status || null,
-            created_at: order.createdAt || new Date().toISOString()
-          }], { onConflict: 'id' })
-          .select();
-        if (error) console.warn('Supabase order insert warning:', error);
-        return data;
-      } catch (err) {
-        console.warn('Supabase offline fallback for order:', err);
+    if (!isSupabaseConfigured || !supabase) return null;
+    const rpcPayload = {
+      p_idempotency_key: order.id,
+      p_business_date_gregorian: toLocalIsoDate(order.createdAt ? new Date(order.createdAt) : new Date()),
+      p_ethiopian_date: order.ethiopianDate || '',
+      p_shift_type: String(order.shift || '').toLowerCase().includes('night') ? 'Night' : 'Day',
+      p_order_type: order.orderType === 'Home' ? 'Home' : 'Takeaway',
+      p_channel: order.channel === 'BEU Delivery' ? 'BEU Delivery' : 'In-Store',
+      p_waiter_name: order.waiterName || 'Counter',
+      p_payment_method: order.paymentMethod || 'Cash',
+      p_beu_order_id: order.beuOrderId || null,
+      p_adari_customer_name: order.waiterName || order.customerName || null,
+      p_adari_phone: order.phone || null,
+      p_items: (order.items || []).map(i => ({ id: i.id, qty: Number(i.qty) || 1, name: i.name, price: i.price }))
+    };
+
+    try {
+      const rpcRes = await enqueueMutation('rpc_place_order', rpcPayload, {
+        orderId: order.id,
+        label: `${order.waiterName || 'Order'} (${order.totalAmount || 0} ETB)`
+      });
+      if (rpcRes?.ok) return rpcRes;
+    } catch (err) {
+      // Fallback to direct legacy upsert ONLY if rpc_place_order is not yet deployed (404 / PGRST202)
+      if (!/PGRST202|Could not find the function/i.test(String(err?.message || ''))) {
+        console.warn('Order outbox/RPC queued:', err);
+        return null;
       }
+      const { data, error } = await supabase
+        .from('orders')
+        .upsert([{
+          id: order.id,
+          shift: order.shift,
+          staff_name: order.staffName,
+          waiter_name: order.waiterName || null,
+          ethiopian_date: order.ethiopianDate || null,
+          channel: order.channel === 'BEU Delivery' ? 'BEU Delivery' : 'In-Store',
+          order_type: order.orderType || 'Takeaway',
+          beu_order_id: order.beuOrderId || null,
+          payment_method: order.paymentMethod,
+          total_amount: order.totalAmount,
+          cups_used: order.cupsUsed || 0,
+          boxes_used: order.boxesUsed || 0,
+          items: order.items,
+          status: order.status || null,
+          created_at: order.createdAt || new Date().toISOString()
+        }], { onConflict: 'id' })
+        .select();
+      if (error) console.warn('Supabase order insert warning:', error);
+      return data;
     }
     return null;
+  },
+
+  async voidOrderRpc(orderId, reason = 'Voided by Owner') {
+    if (!isSupabaseConfigured || !supabase || !orderId) return null;
+    return enqueueMutation('rpc_void_order', {
+      p_order_id: orderId,
+      p_reason: reason
+    }, { orderId, label: `Void ${orderId}` });
+  },
+
+  async settleAdariRpc(accountId, amountMinor, paymentMethod = 'Cash') {
+    if (!isSupabaseConfigured || !supabase || !accountId) return null;
+    return enqueueMutation('rpc_settle_adari', {
+      p_account_id: accountId,
+      p_amount_minor: Math.round(Number(amountMinor) || 0),
+      p_payment_method: paymentMethod
+    }, { accountId, label: `Settle Adari` });
+  },
+
+  async closeShiftRpc(shiftId, countedChannels = {}, physicalPackaging = {}, notes = '') {
+    if (!isSupabaseConfigured || !supabase || !shiftId) return null;
+    return enqueueMutation('rpc_close_shift', {
+      p_shift_id: shiftId,
+      p_counted_channels: countedChannels,
+      p_physical_packaging: physicalPackaging,
+      p_notes: notes
+    }, { shiftId, label: `Close shift ${shiftId}` });
+  },
+
+  drainSyncOutbox() {
+    return drainOutbox();
   },
 
   async updateOrder(id, patch) {

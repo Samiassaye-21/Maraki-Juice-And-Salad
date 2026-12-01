@@ -1,4 +1,4 @@
-import { toEthiopianDateString } from '../components/BusinessManagement';
+import { toEthiopianDateString } from './ethiopianDate';
 import { getOrderBeuMetrics, roundPricePrecision } from './beuHelpers';
 import { dbService } from '../lib/supabaseClient';
 

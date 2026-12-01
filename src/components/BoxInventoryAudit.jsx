@@ -148,7 +148,7 @@ export default function BoxInventoryAudit({ orders = [], settlements = [], foodM
       label: 'Standard Takeaway Boxes',
       shortLabel: 'Takeaway Box',
       unit: 'boxes',
-      emoji: '📦',
+      emoji: '',
       station: 'Kitchen / Waiters',
       avgValue: 250,
       stats: audit.standardBoxes
@@ -157,7 +157,7 @@ export default function BoxInventoryAudit({ orders = [], settlements = [], foodM
       label: 'Chao Fan Takeaway Boxes',
       shortLabel: 'Chao Fan Box',
       unit: 'boxes',
-      emoji: '🥡',
+      emoji: '',
       station: 'Kitchen / Waiters',
       avgValue: 300,
       stats: audit.chofanBoxes
@@ -166,7 +166,7 @@ export default function BoxInventoryAudit({ orders = [], settlements = [], foodM
       label: 'Juice Cups',
       shortLabel: 'Juice Cups',
       unit: 'cups',
-      emoji: '🥤',
+      emoji: '',
       station: 'Juice Bar',
       avgValue: 170,
       stats: audit.cups
@@ -306,27 +306,27 @@ export default function BoxInventoryAudit({ orders = [], settlements = [], foodM
 
   const statusMeta = {
     finished: {
-      badge: '🔴 FINISHED / OUT OF STOCK',
+      badge: ' FINISHED / OUT OF STOCK',
       cardBg: 'bg-rose-50 border-rose-400 text-rose-950',
       pill: 'bg-rose-600 text-white animate-pulse',
       msg: `Remaining ${itemLabel.toLowerCase()} hit 0 (or below). Time to buy new stock immediately.`
     },
     low: {
-      badge: '🟡 LOW STOCK WARNING',
+      badge: ' LOW STOCK WARNING',
       cardBg: 'bg-amber-50 border-amber-400 text-amber-950',
-      pill: 'bg-amber-500 text-slate-950',
+      pill: 'bg-amber-500 text-zinc-950',
       msg: `Stock is below your ${currentStats.lowThreshold}-${itemUnit} warning level. Plan restock soon.`
     },
     healthy: {
-      badge: '🟢 HEALTHY STOCK',
-      cardBg: 'bg-emerald-50 border-emerald-300 text-emerald-950',
-      pill: 'bg-emerald-600 text-white',
+      badge: ' HEALTHY STOCK',
+      cardBg: 'bg-zinc-100 border-zinc-200 text-zinc-950',
+      pill: 'bg-zinc-950 text-white',
       msg: `Packaging inventory is healthy and sufficient for upcoming shifts.`
     },
     unset: {
-      badge: '⚪ NO PURCHASES LOGGED',
-      cardBg: 'bg-slate-50 border-slate-300 text-slate-800',
-      pill: 'bg-slate-600 text-white',
+      badge: ' NO PURCHASES LOGGED',
+      cardBg: 'bg-zinc-50 border-zinc-300 text-zinc-800',
+      pill: 'bg-zinc-600 text-white',
       msg: `Enter the number of ${itemUnit} you bought below to start live tracking.`
     }
   }[currentStats.status];
@@ -336,29 +336,29 @@ export default function BoxInventoryAudit({ orders = [], settlements = [], foodM
     : 0;
 
   return (
-    <div className="space-y-6 text-slate-800">
+    <div className="space-y-6 text-zinc-800">
       {/* HEADER + 3-STOCK TOGGLE (STANDARD TAKEAWAY BOX / CHAO FAN BOX / JUICE CUPS) */}
-      <div className="bg-white p-5 rounded-3xl border border-slate-200/80 shadow-sm flex flex-col xl:flex-row items-stretch xl:items-center justify-between gap-4">
+      <div className="bg-white p-5 rounded-lg border border-zinc-200/80  flex flex-col xl:flex-row items-stretch xl:items-center justify-between gap-4">
         <div className="flex items-center gap-3">
-          <div className="w-11 h-11 rounded-2xl bg-emerald-100 text-emerald-800 flex items-center justify-center text-xl font-black">
+          <div className="w-11 h-11 rounded-md bg-zinc-100 text-zinc-950 flex items-center justify-center text-xl font-black">
             {activeMeta.emoji}
           </div>
           <div>
-            <h1 className="text-lg sm:text-xl font-black text-slate-900 tracking-tight">
+            <h1 className="text-lg sm:text-xl font-black text-zinc-900 tracking-tight">
               3-Stock Control: Takeaway Boxes, Chao Fan Boxes & Juice Cups
             </h1>
-            <p className="text-xs text-slate-500 font-bold mt-0.5">
+            <p className="text-xs text-zinc-500 font-bold mt-0.5">
               Auto-deducts live whenever orders go out • Alerts immediately when Low or Out of Stock
             </p>
           </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <div className="flex flex-wrap items-center bg-slate-100 p-1 rounded-2xl border border-slate-200 gap-1">
+          <div className="flex flex-wrap items-center bg-zinc-100 p-1 rounded-md border border-zinc-200 gap-1">
             {[
-              { id: 'standard_box', emoji: '📦', label: 'Takeaway Box', data: audit.standardBoxes },
-              { id: 'chofan_box', emoji: '🥡', label: 'Chao Fan Box', data: audit.chofanBoxes },
-              { id: 'cup', emoji: '🥤', label: 'Juice Cups', data: audit.cups }
+              { id: 'standard_box', emoji: '', label: 'Takeaway Box', data: audit.standardBoxes },
+              { id: 'chofan_box', emoji: '', label: 'Chao Fan Box', data: audit.chofanBoxes },
+              { id: 'cup', emoji: '', label: 'Juice Cups', data: audit.cups }
             ].map(tab => {
               const isAct = activeItem === tab.id;
               const isAlert = tab.data.status === 'finished' || tab.data.status === 'low';
@@ -367,14 +367,14 @@ export default function BoxInventoryAudit({ orders = [], settlements = [], foodM
                   key={tab.id}
                   type="button"
                   onClick={() => setActiveItem(tab.id)}
-                  className={`px-3.5 py-2 rounded-xl text-xs font-black transition-all flex items-center gap-1.5 ${
+                  className={`px-3.5 py-2 rounded-md text-xs font-black transition-all flex items-center gap-1.5 ${
                     isAct
-                      ? 'bg-emerald-600 text-white shadow-sm'
+                      ? 'bg-zinc-950 text-white '
                       : isAlert
                         ? tab.data.status === 'finished'
                           ? 'bg-rose-100 text-rose-800'
                           : 'bg-amber-100 text-amber-900'
-                        : 'text-slate-600 hover:text-slate-900'
+                        : 'text-zinc-600 hover:text-zinc-900'
                   }`}
                 >
                   <span>{tab.emoji}</span>
@@ -390,7 +390,7 @@ export default function BoxInventoryAudit({ orders = [], settlements = [], foodM
           <button
             type="button"
             onClick={() => setShowThresholdEdit(prev => !prev)}
-            className="px-3 py-2 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-black flex items-center gap-1.5 border border-slate-200"
+            className="px-3 py-2 rounded-md bg-zinc-100 hover:bg-zinc-200 text-zinc-700 text-xs font-black flex items-center gap-1.5 border border-zinc-200"
           >
             <Settings2 className="w-3.5 h-3.5" />
             <span>Alert Settings</span>
@@ -410,14 +410,14 @@ export default function BoxInventoryAudit({ orders = [], settlements = [], foodM
               key={key}
               type="button"
               onClick={() => setActiveItem(key)}
-              className={`text-left p-4 rounded-3xl border-2 transition-all shadow-xs flex flex-col justify-between gap-2 ${
+              className={`text-left p-4 rounded-lg border-2 transition-all  flex flex-col justify-between gap-2 ${
                 isOut
                   ? 'bg-rose-50 border-rose-500 text-rose-950'
                   : isLow
                     ? 'bg-amber-50 border-amber-400 text-amber-950'
                     : isSelected
-                      ? 'bg-emerald-50/70 border-emerald-500 text-slate-900'
-                      : 'bg-white border-slate-200 hover:border-emerald-300 text-slate-900'
+                      ? 'bg-zinc-100/70 border-zinc-200 text-zinc-900'
+                      : 'bg-white border-zinc-200 hover:border-zinc-200 text-zinc-900'
               }`}
             >
               <div className="flex items-center justify-between gap-2">
@@ -429,16 +429,16 @@ export default function BoxInventoryAudit({ orders = [], settlements = [], foodM
                   isOut
                     ? 'bg-rose-600 text-white animate-pulse'
                     : isLow
-                      ? 'bg-amber-500 text-slate-950'
+                      ? 'bg-amber-500 text-zinc-950'
                       : st.status === 'unset'
-                        ? 'bg-slate-200 text-slate-600'
-                        : 'bg-emerald-600 text-white'
+                        ? 'bg-zinc-200 text-zinc-600'
+                        : 'bg-zinc-950 text-white'
                 }`}>
-                  {isOut ? '🚨 OUT OF STOCK' : isLow ? '⚠️ LOW' : st.status === 'unset' ? 'UNSET' : 'OK'}
+                  {isOut ? ' OUT OF STOCK' : isLow ? ' LOW' : st.status === 'unset' ? 'UNSET' : 'OK'}
                 </span>
               </div>
               <div className="flex items-baseline justify-between">
-                <span className={`text-2xl font-black tabular-nums ${isOut ? 'text-rose-700' : 'text-slate-900'}`}>
+                <span className={`text-2xl font-black tabular-nums ${isOut ? 'text-rose-700' : 'text-zinc-900'}`}>
                   {st.totalRemaining.toLocaleString()} <span className="text-xs font-bold opacity-70">{meta.unit}</span>
                 </span>
                 <span className="text-[11px] font-bold opacity-75">
@@ -451,17 +451,17 @@ export default function BoxInventoryAudit({ orders = [], settlements = [], foodM
       </div>
 
       {/* DAILY CHEF BOXES IN HAND & TAKEAWAY/HOME RECONCILIATION */}
-      <div className={`rounded-3xl p-5 border-2 shadow-xs space-y-4 ${
+      <div className={`rounded-lg p-5 border-2  space-y-4 ${
         chefDailyStatus.hasMismatch
           ? 'bg-rose-50/70 border-rose-400'
-          : 'bg-white border-emerald-200'
+          : 'bg-white border-zinc-200'
       }`}>
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-100 pb-3">
           <div>
-            <h3 className="text-sm sm:text-base font-black text-slate-900 flex items-center gap-2">
-              <span>👩‍🍳 Daily Chef Boxes in Hand &amp; Order Reconciliation</span>
+            <h3 className="text-sm sm:text-base font-black text-zinc-900 flex items-center gap-2">
+              <span>‍ Daily Chef Boxes in Hand &amp; Order Reconciliation</span>
               {chefDailyStatus.isConfirmed ? (
-                <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-black">
+                <span className="px-2 py-0.5 rounded-full bg-zinc-100 text-zinc-950 text-[10px] font-black">
                   Chef Confirmed Today
                 </span>
               ) : (
@@ -470,74 +470,74 @@ export default function BoxInventoryAudit({ orders = [], settlements = [], foodM
                 </span>
               )}
             </h3>
-            <p className="text-[11px] font-bold text-slate-500">
+            <p className="text-[11px] font-bold text-zinc-500">
               Tracks boxes Chef started with, boxes received during the day, takeaway orders vs home orders, and remaining boxes in her hand ({chefDailyStatus.dateIso})
             </p>
           </div>
           {chefDailyStatus.hasMismatch ? (
-            <span className="px-3 py-1 rounded-xl bg-rose-600 text-white text-xs font-black">
-              🚨 Mismatch: {chefDailyStatus.mismatchCount} more box(es) ordered than Chef had!
+            <span className="px-3 py-1 rounded-md bg-rose-600 text-white text-xs font-black">
+               Mismatch: {chefDailyStatus.mismatchCount} more box(es) ordered than Chef had!
             </span>
           ) : (
-            <span className="px-3 py-1 rounded-xl bg-emerald-100 text-emerald-800 text-xs font-black border border-emerald-300">
-              ✔ Boxes &amp; Orders Balanced
+            <span className="px-3 py-1 rounded-md bg-zinc-100 text-zinc-950 text-xs font-black border border-zinc-200">
+               Boxes &amp; Orders Balanced
             </span>
           )}
         </div>
 
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 text-xs">
-          <div className="bg-slate-50 p-3 rounded-2xl border border-slate-200">
-            <span className="text-slate-500 font-bold block">Chef Started With</span>
-            <strong className="text-lg font-black text-slate-900">{chefDailyStatus.openingBoxes}</strong>
-            <span className="text-[10px] text-slate-400 block">
+          <div className="bg-zinc-50 p-3 rounded-md border border-zinc-200">
+            <span className="text-zinc-500 font-bold block">Chef Started With</span>
+            <strong className="text-lg font-black text-zinc-900">{chefDailyStatus.openingBoxes}</strong>
+            <span className="text-[10px] text-zinc-400 block">
               {chefDailyStatus.prevDateIso ? `From ${chefDailyStatus.prevDateIso}` : 'Opening in hand'}
             </span>
           </div>
-          <div className="bg-slate-50 p-3 rounded-2xl border border-slate-200">
-            <span className="text-slate-500 font-bold block">Received Today</span>
-            <strong className="text-lg font-black text-emerald-700">+{chefDailyStatus.receivedTodayTotal}</strong>
-            <span className="text-[10px] text-slate-400 block">
+          <div className="bg-zinc-50 p-3 rounded-md border border-zinc-200">
+            <span className="text-zinc-500 font-bold block">Received Today</span>
+            <strong className="text-lg font-black text-zinc-950">+{chefDailyStatus.receivedTodayTotal}</strong>
+            <span className="text-[10px] text-zinc-400 block">
               {chefDailyStatus.receivedTodayList.length} receipt(s)
             </span>
           </div>
-          <div className="bg-slate-50 p-3 rounded-2xl border border-slate-200">
-            <span className="text-slate-500 font-bold block">Takeaway Orders</span>
-            <strong className="text-lg font-black text-slate-900">{chefDailyStatus.takeawayBoxesUsed} boxes</strong>
-            <span className="text-[10px] text-slate-400 block">
+          <div className="bg-zinc-50 p-3 rounded-md border border-zinc-200">
+            <span className="text-zinc-500 font-bold block">Takeaway Orders</span>
+            <strong className="text-lg font-black text-zinc-900">{chefDailyStatus.takeawayBoxesUsed} boxes</strong>
+            <span className="text-[10px] text-zinc-400 block">
               {chefDailyStatus.takeawayOrdersCount} takeaway order(s)
             </span>
           </div>
-          <div className="bg-slate-50 p-3 rounded-2xl border border-slate-200">
-            <span className="text-slate-500 font-bold block">Home (Dine-In)</span>
-            <strong className="text-lg font-black text-slate-700">{chefDailyStatus.homeOrdersCount} orders</strong>
-            <span className="text-[10px] text-slate-400 block">0 boxes used</span>
+          <div className="bg-zinc-50 p-3 rounded-md border border-zinc-200">
+            <span className="text-zinc-500 font-bold block">Home (Dine-In)</span>
+            <strong className="text-lg font-black text-zinc-700">{chefDailyStatus.homeOrdersCount} orders</strong>
+            <span className="text-[10px] text-zinc-400 block">0 boxes used</span>
           </div>
-          <div className={`p-3 rounded-2xl border ${
+          <div className={`p-3 rounded-md border ${
             chefDailyStatus.hasMismatch
               ? 'bg-rose-100 border-rose-300'
-              : 'bg-emerald-50 border-emerald-200'
+              : 'bg-zinc-100 border-zinc-200'
           }`}>
-            <span className="text-slate-600 font-bold block">Left in Chef&apos;s Hand</span>
-            <strong className={`text-lg font-black ${chefDailyStatus.hasMismatch ? 'text-rose-700' : 'text-emerald-800'}`}>
+            <span className="text-zinc-600 font-bold block">Left in Chef&apos;s Hand</span>
+            <strong className={`text-lg font-black ${chefDailyStatus.hasMismatch ? 'text-rose-700' : 'text-zinc-950'}`}>
               {chefDailyStatus.boxesLeftInHand} boxes
             </strong>
-            <span className="text-[10px] text-slate-500 block">Carries over tomorrow</span>
+            <span className="text-[10px] text-zinc-500 block">Carries over tomorrow</span>
           </div>
-          <div className={`p-3 rounded-2xl border ${
+          <div className={`p-3 rounded-md border ${
             audit.boxes.totalRemaining <= 0
               ? 'bg-rose-100 border-rose-300'
               : audit.boxes.status === 'low'
                 ? 'bg-amber-50 border-amber-300'
-                : 'bg-slate-50 border-slate-200'
+                : 'bg-zinc-50 border-zinc-200'
           }`}>
-            <span className="text-slate-600 font-bold block">Overall Box Stock</span>
+            <span className="text-zinc-600 font-bold block">Overall Box Stock</span>
             <strong className={`text-lg font-black ${
-              audit.boxes.totalRemaining <= 0 ? 'text-rose-700' : 'text-slate-900'
+              audit.boxes.totalRemaining <= 0 ? 'text-rose-700' : 'text-zinc-900'
             }`}>
               {audit.boxes.totalRemaining} boxes
             </strong>
-            <span className="text-[10px] text-slate-500 block">
-              {audit.boxes.totalRemaining <= 0 ? '🚨 OUT OF STOCK' : `Store: ${audit.boxes.storageRemaining}`}
+            <span className="text-[10px] text-zinc-500 block">
+              {audit.boxes.totalRemaining <= 0 ? ' OUT OF STOCK' : `Store: ${audit.boxes.storageRemaining}`}
             </span>
           </div>
         </div>
@@ -545,72 +545,72 @@ export default function BoxInventoryAudit({ orders = [], settlements = [], foodM
 
       {/* LOW STOCK THRESHOLD & WASTE EDITOR */}
       {showThresholdEdit && (
-        <div className="bg-white p-4 rounded-2xl border border-emerald-200 shadow-sm grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-6 gap-3 items-end">
+        <div className="bg-white p-4 rounded-md border border-zinc-200  grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-6 gap-3 items-end">
           <div>
-            <label className="text-[11px] font-black text-slate-700 block mb-1">Takeaway Box Low Alert</label>
+            <label className="text-[11px] font-black text-zinc-700 block mb-1">Takeaway Box Low Alert</label>
             <input
               type="number"
               min="1"
               value={thresholds.boxLow}
               onChange={(e) => setThresholds(prev => ({ ...prev, boxLow: Math.max(1, Number(e.target.value) || 0) }))}
-              className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-sm font-black"
+              className="w-full bg-zinc-50 border border-zinc-200 rounded-md px-3 py-2 text-sm font-black"
             />
           </div>
           <div>
-            <label className="text-[11px] font-black text-slate-700 block mb-1">Chao Fan Box Low Alert</label>
+            <label className="text-[11px] font-black text-zinc-700 block mb-1">Chao Fan Box Low Alert</label>
             <input
               type="number"
               min="1"
               value={thresholds.chofanBoxLow ?? 30}
               onChange={(e) => setThresholds(prev => ({ ...prev, chofanBoxLow: Math.max(1, Number(e.target.value) || 0) }))}
-              className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-sm font-black"
+              className="w-full bg-zinc-50 border border-zinc-200 rounded-md px-3 py-2 text-sm font-black"
             />
           </div>
           <div>
-            <label className="text-[11px] font-black text-slate-700 block mb-1">Cup Low-Stock Alert Below</label>
+            <label className="text-[11px] font-black text-zinc-700 block mb-1">Cup Low-Stock Alert Below</label>
             <input
               type="number"
               min="1"
               value={thresholds.cupLow}
               onChange={(e) => setThresholds(prev => ({ ...prev, cupLow: Math.max(1, Number(e.target.value) || 0) }))}
-              className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-sm font-black"
+              className="w-full bg-zinc-50 border border-zinc-200 rounded-md px-3 py-2 text-sm font-black"
             />
           </div>
           <div>
-            <label className="text-[11px] font-black text-slate-700 block mb-1">Damaged Takeaway Boxes</label>
+            <label className="text-[11px] font-black text-zinc-700 block mb-1">Damaged Takeaway Boxes</label>
             <input
               type="number"
               min="0"
               value={wasteBoxes}
               onChange={(e) => setWasteBoxes(Math.max(0, Number(e.target.value) || 0))}
-              className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-sm font-black"
+              className="w-full bg-zinc-50 border border-zinc-200 rounded-md px-3 py-2 text-sm font-black"
             />
           </div>
           <div>
-            <label className="text-[11px] font-black text-slate-700 block mb-1">Damaged Chao Fan Boxes</label>
+            <label className="text-[11px] font-black text-zinc-700 block mb-1">Damaged Chao Fan Boxes</label>
             <input
               type="number"
               min="0"
               value={wasteChofanBoxes}
               onChange={(e) => setWasteChofanBoxes(Math.max(0, Number(e.target.value) || 0))}
-              className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-sm font-black"
+              className="w-full bg-zinc-50 border border-zinc-200 rounded-md px-3 py-2 text-sm font-black"
             />
           </div>
           <div>
-            <label className="text-[11px] font-black text-slate-700 block mb-1">Damaged/Wasted Cups</label>
+            <label className="text-[11px] font-black text-zinc-700 block mb-1">Damaged/Wasted Cups</label>
             <input
               type="number"
               min="0"
               value={wasteCups}
               onChange={(e) => setWasteCups(Math.max(0, Number(e.target.value) || 0))}
-              className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-sm font-black"
+              className="w-full bg-zinc-50 border border-zinc-200 rounded-md px-3 py-2 text-sm font-black"
             />
           </div>
         </div>
       )}
 
       {/* LIVE STATUS BANNER */}
-      <div className={`p-5 rounded-3xl border-2 shadow-sm flex flex-col md:flex-row items-start md:items-center justify-between gap-4 ${statusMeta.cardBg}`}>
+      <div className={`p-5 rounded-lg border-2  flex flex-col md:flex-row items-start md:items-center justify-between gap-4 ${statusMeta.cardBg}`}>
         <div className="space-y-1">
           <div className="flex items-center gap-2 flex-wrap">
             <span className={`px-3 py-1 rounded-full text-[11px] font-black tracking-wide ${statusMeta.pill}`}>
@@ -626,7 +626,7 @@ export default function BoxInventoryAudit({ orders = [], settlements = [], foodM
         <button
           type="button"
           onClick={() => setStaffClaimCheck(prev => !prev)}
-          className="px-4 py-2.5 rounded-2xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-black flex items-center gap-2 shadow-md transition-all active:scale-95 whitespace-nowrap"
+          className="px-4 py-2.5 rounded-md bg-zinc-900 hover:bg-zinc-800 text-white text-xs font-black flex items-center gap-2  transition-all active:scale-95 whitespace-nowrap"
         >
           <ShieldAlert className="w-4 h-4 text-amber-400" />
           <span>{staffClaimCheck ? 'Hide Cross-Check' : `Staff Says "${itemLabel} Finished"? Cross-Check`}</span>
@@ -635,49 +635,49 @@ export default function BoxInventoryAudit({ orders = [], settlements = [], foodM
 
       {/* 4 EXECUTIVE PIPELINE KPI CARDS: BOUGHT -> GIVEN -> SOLD -> REMAINING */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
-        <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs">
-          <span className="text-[10px] font-black uppercase tracking-wider text-slate-400">1. Total Bought (Owner)</span>
-          <p className="text-2xl font-black text-slate-900 mt-1 tabular-nums">{currentStats.bought.toLocaleString()}</p>
-          <span className="text-[11px] text-emerald-700 font-bold block mt-1">
+        <div className="bg-white p-4 rounded-md border border-zinc-200 ">
+          <span className="text-[10px] font-black uppercase tracking-wider text-zinc-400">1. Total Bought (Owner)</span>
+          <p className="text-2xl font-black text-zinc-900 mt-1 tabular-nums">{currentStats.bought.toLocaleString()}</p>
+          <span className="text-[11px] text-zinc-950 font-bold block mt-1">
             Spend: {currentStats.spend.toLocaleString()} ETB
           </span>
         </div>
 
-        <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs">
-          <span className="text-[10px] font-black uppercase tracking-wider text-slate-400">2. Given to Kitchen/Bar</span>
-          <p className="text-2xl font-black text-slate-900 mt-1 tabular-nums">{currentStats.given.toLocaleString()}</p>
-          <span className="text-[11px] text-slate-500 font-bold block mt-1">
-            In Owner Storage: <strong className="text-emerald-700">{currentStats.storageRemaining}</strong>
+        <div className="bg-white p-4 rounded-md border border-zinc-200 ">
+          <span className="text-[10px] font-black uppercase tracking-wider text-zinc-400">2. Given to Kitchen/Bar</span>
+          <p className="text-2xl font-black text-zinc-900 mt-1 tabular-nums">{currentStats.given.toLocaleString()}</p>
+          <span className="text-[11px] text-zinc-500 font-bold block mt-1">
+            In Owner Storage: <strong className="text-zinc-950">{currentStats.storageRemaining}</strong>
           </span>
         </div>
 
-        <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs">
-          <span className="text-[10px] font-black uppercase tracking-wider text-slate-400">
+        <div className="bg-white p-4 rounded-md border border-zinc-200 ">
+          <span className="text-[10px] font-black uppercase tracking-wider text-zinc-400">
             3. Auto-Deducted ({isBoxItem ? 'Orders Out' : 'Cups Sold'})
           </span>
-          <p className="text-2xl font-black text-emerald-700 mt-1 tabular-nums">{currentStats.sold.toLocaleString()}</p>
-          <span className="text-[11px] text-slate-500 font-bold block mt-1">
+          <p className="text-2xl font-black text-zinc-950 mt-1 tabular-nums">{currentStats.sold.toLocaleString()}</p>
+          <span className="text-[11px] text-zinc-500 font-bold block mt-1">
             + Waste/Damaged: {currentStats.waste}
           </span>
         </div>
 
-        <div className={`p-4 rounded-2xl border shadow-xs ${
+        <div className={`p-4 rounded-md border  ${
           currentStats.status === 'finished'
             ? 'bg-rose-50 border-rose-300'
             : currentStats.status === 'low'
               ? 'bg-amber-50 border-amber-300'
-              : 'bg-emerald-50 border-emerald-300'
+              : 'bg-zinc-100 border-zinc-200'
         }`}>
-          <span className="text-[10px] font-black uppercase tracking-wider text-slate-500">4. Total Overall Remaining</span>
+          <span className="text-[10px] font-black uppercase tracking-wider text-zinc-500">4. Total Overall Remaining</span>
           <p className={`text-2xl font-black mt-1 tabular-nums ${
-            currentStats.totalRemaining <= 0 ? 'text-rose-700' : 'text-emerald-900'
+            currentStats.totalRemaining <= 0 ? 'text-rose-700' : 'text-zinc-950'
           }`}>
             {currentStats.totalRemaining.toLocaleString()} <span className="text-xs font-bold">{itemUnit}</span>
           </p>
           <div className="w-full bg-white/80 rounded-full h-2 mt-2 overflow-hidden border border-black/5">
             <div
               className={`h-full rounded-full transition-all ${
-                currentStats.status === 'finished' ? 'bg-rose-600' : currentStats.status === 'low' ? 'bg-amber-500' : 'bg-emerald-600'
+                currentStats.status === 'finished' ? 'bg-rose-600' : currentStats.status === 'low' ? 'bg-amber-500' : 'bg-zinc-950'
               }`}
               style={{ width: `${stockPercent}%` }}
             />
@@ -687,17 +687,17 @@ export default function BoxInventoryAudit({ orders = [], settlements = [], foodM
 
       {/* STAFF SAYS FINISHED — CALM EXPECTED COUNT + OPTIONAL CROSS-CHECK */}
       {(staffClaimCheck || currentStats.given > 0) && (
-        <div className={`rounded-3xl p-5 border-2 shadow-sm space-y-3 ${
+        <div className={`rounded-lg p-5 border-2  space-y-3 ${
           staffClaimCheck
             ? 'bg-white border-amber-400'
-            : 'bg-white border-slate-200'
+            : 'bg-white border-zinc-200'
         }`}>
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h3 className="text-sm font-black text-slate-900 flex items-center gap-2">
-              <ClipboardCheck className="w-4 h-4 text-emerald-700" />
+            <h3 className="text-sm font-black text-zinc-900 flex items-center gap-2">
+              <ClipboardCheck className="w-4 h-4 text-zinc-950" />
               <span>Kitchen / Bar Stock Count: Given vs Sold</span>
             </h3>
-            <span className="text-[11px] font-bold text-slate-500">
+            <span className="text-[11px] font-bold text-zinc-500">
               Given to Staff ({currentStats.given}) − Sold ({currentStats.sold}) − Waste ({currentStats.waste})
             </span>
           </div>
@@ -706,7 +706,7 @@ export default function BoxInventoryAudit({ orders = [], settlements = [], foodM
             const expectedAtStation = isBoxItem ? currentStats.expectedInKitchen : currentStats.expectedInBar;
             if (currentStats.given === 0) {
               return (
-                <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 text-xs font-bold text-slate-600">
+                <div className="p-3.5 rounded-md bg-zinc-50 border border-zinc-200 text-xs font-bold text-zinc-600">
                   Tip: Whenever you hand a pack of {itemUnit} to the chef or waiter (e.g. 50 or 100), log it in <strong>"Give to Kitchen/Bar"</strong> below. Then if they say "{itemUnit} are finished", click the Cross-Check button above to verify!
                 </div>
               );
@@ -714,19 +714,19 @@ export default function BoxInventoryAudit({ orders = [], settlements = [], foodM
 
             if (!staffClaimCheck) {
               return (
-                <div className="p-4 rounded-2xl bg-emerald-50/80 border border-emerald-200 text-emerald-950 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+                <div className="p-4 rounded-md bg-zinc-100/80 border border-zinc-200 text-zinc-950 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
                   <div>
                     <p className="text-xs sm:text-sm font-black">
                       {expectedAtStation > 0
-                        ? `📦 ${expectedAtStation} ${itemUnit} should still be unused at the kitchen/bar`
-                        : `✅ All ${currentStats.given} ${itemUnit} given to kitchen/bar have been used in recorded orders`}
+                        ? ` ${expectedAtStation} ${itemUnit} should still be unused at the kitchen/bar`
+                        : ` All ${currentStats.given} ${itemUnit} given to kitchen/bar have been used in recorded orders`}
                     </p>
-                    <p className="text-[11px] font-bold text-emerald-800 mt-0.5">
+                    <p className="text-[11px] font-bold text-zinc-950 mt-0.5">
                       Out of {currentStats.given} {itemUnit} given, {currentStats.sold} were used in orders (+ {currentStats.waste} damaged/waste).
                       If staff tell you "{itemUnit} finished", click the Cross-Check button above.
                     </p>
                   </div>
-                  <span className="px-3 py-1.5 rounded-xl bg-white border border-emerald-300 text-emerald-900 text-xs font-black whitespace-nowrap">
+                  <span className="px-3 py-1.5 rounded-md bg-white border border-zinc-200 text-zinc-950 text-xs font-black whitespace-nowrap">
                     In Kitchen: {Math.max(0, expectedAtStation)} {itemUnit}
                   </span>
                 </div>
@@ -742,12 +742,12 @@ export default function BoxInventoryAudit({ orders = [], settlements = [], foodM
 
             return (
               <div className="space-y-3">
-                <div className="bg-slate-50 p-3.5 rounded-2xl border border-slate-200 flex flex-wrap items-center justify-between gap-3">
+                <div className="bg-zinc-50 p-3.5 rounded-md border border-zinc-200 flex flex-wrap items-center justify-between gap-3">
                   <div>
-                    <label className="text-xs font-black text-slate-800 block">
+                    <label className="text-xs font-black text-zinc-800 block">
                       How many {itemUnit} does the Chef / Waiter say are left right now?
                     </label>
-                    <span className="text-[10px] font-bold text-slate-500">
+                    <span className="text-[10px] font-bold text-zinc-500">
                       Leave as 0 if they say "{itemUnit} are completely finished"
                     </span>
                   </div>
@@ -757,19 +757,19 @@ export default function BoxInventoryAudit({ orders = [], settlements = [], foodM
                       min="0"
                       value={reportedRemaining}
                       onChange={(e) => setReportedRemaining(e.target.value)}
-                      className="w-24 bg-white border border-slate-300 rounded-xl px-3 py-2 text-sm font-black text-center outline-none focus:border-emerald-500"
+                      className="w-24 bg-white border border-zinc-300 rounded-md px-3 py-2 text-sm font-black text-center outline-none focus:border-zinc-200"
                     />
-                    <span className="text-xs font-bold text-slate-600">{itemUnit} left</span>
+                    <span className="text-xs font-bold text-zinc-600">{itemUnit} left</span>
                   </div>
                 </div>
 
                 {missingGap > 0 ? (
-                  <div className="p-4 rounded-2xl bg-rose-50 border border-rose-300 text-rose-950 space-y-2">
+                  <div className="p-4 rounded-md bg-rose-50 border border-rose-300 text-rose-950 space-y-2">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <p className="text-xs sm:text-sm font-black">
-                        🚨 SHORTAGE DETECTED: {missingGap} {itemUnit} unaccounted for!
+                         SHORTAGE DETECTED: {missingGap} {itemUnit} unaccounted for!
                       </p>
-                      <span className="px-3 py-1 rounded-xl bg-rose-600 text-white text-xs font-black">
+                      <span className="px-3 py-1 rounded-md bg-rose-600 text-white text-xs font-black">
                         Missing: {missingGap} {itemUnit}
                       </span>
                     </div>
@@ -779,25 +779,25 @@ export default function BoxInventoryAudit({ orders = [], settlements = [], foodM
                     </p>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1 text-xs">
                       {emptyBoxCostLost > 0 && (
-                        <div className="bg-white/90 p-2.5 rounded-xl border border-rose-200">
-                          <span className="text-[10px] font-bold text-slate-500 block">Empty {itemLabel} Purchase Cost:</span>
+                        <div className="bg-white/90 p-2.5 rounded-md border border-rose-200">
+                          <span className="text-[10px] font-bold text-zinc-500 block">Empty {itemLabel} Purchase Cost:</span>
                           <strong className="text-rose-800 font-black">{emptyBoxCostLost.toLocaleString()} ETB</strong>
-                          <span className="text-[10px] text-slate-400 block">({missingGap} × {unitCost} ETB/unit)</span>
+                          <span className="text-[10px] text-zinc-400 block">({missingGap} × {unitCost} ETB/unit)</span>
                         </div>
                       )}
-                      <div className="bg-white/90 p-2.5 rounded-xl border border-rose-200">
-                        <span className="text-[10px] font-bold text-slate-500 block">If Sold as Unrecorded Orders (~{avgValuePerUnit} ETB each):</span>
+                      <div className="bg-white/90 p-2.5 rounded-md border border-rose-200">
+                        <span className="text-[10px] font-bold text-zinc-500 block">If Sold as Unrecorded Orders (~{avgValuePerUnit} ETB each):</span>
                         <strong className="text-rose-800 font-black">{potentialMealRevenue.toLocaleString()} ETB</strong>
-                        <span className="text-[10px] text-slate-400 block">Estimated meal sales missing from POS</span>
+                        <span className="text-[10px] text-zinc-400 block">Estimated meal sales missing from POS</span>
                       </div>
                     </div>
                   </div>
                 ) : (
-                  <div className="p-4 rounded-2xl bg-emerald-50 border border-emerald-300 text-emerald-950 flex flex-wrap items-center justify-between gap-2">
+                  <div className="p-4 rounded-md bg-zinc-100 border border-zinc-200 text-zinc-950 flex flex-wrap items-center justify-between gap-2">
                     <p className="text-xs sm:text-sm font-black">
-                      ✅ VERIFIED: No shortage! Kitchen count matches system records ({expectedAtStation} expected vs {actualCount} reported).
+                       VERIFIED: No shortage! Kitchen count matches system records ({expectedAtStation} expected vs {actualCount} reported).
                     </p>
-                    <span className="px-3 py-1 rounded-xl bg-emerald-600 text-white text-xs font-black">Matched ✔</span>
+                    <span className="px-3 py-1 rounded-md bg-zinc-950 text-white text-xs font-black">Matched </span>
                   </div>
                 )}
               </div>
@@ -809,20 +809,20 @@ export default function BoxInventoryAudit({ orders = [], settlements = [], foodM
       {/* DUAL ACTION PANELS: 1) BUY NEW STOCK   2) GIVE TO KITCHEN/BAR */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
         {/* PANEL 1: BUY NEW STOCK */}
-        <div className="bg-white rounded-3xl border border-slate-200 shadow-sm p-5 space-y-4">
-          <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+        <div className="bg-white rounded-lg border border-zinc-200  p-5 space-y-4">
+          <div className="flex items-center justify-between border-b border-zinc-100 pb-3">
             <div>
-              <h3 className="text-sm font-black text-slate-900 flex items-center gap-2">
-                <ShoppingBag className="w-4 h-4 text-emerald-600" />
+              <h3 className="text-sm font-black text-zinc-900 flex items-center gap-2">
+                <ShoppingBag className="w-4 h-4 text-zinc-950" />
                 <span>+ Buy {itemLabel} (Add to Owner Stock)</span>
               </h3>
-              <p className="text-[11px] text-slate-400 font-bold">Record every batch you purchase</p>
+              <p className="text-[11px] text-zinc-400 font-bold">Record every batch you purchase</p>
             </div>
           </div>
 
-          <form onSubmit={handleAddPurchase} className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end bg-slate-50 p-3.5 rounded-2xl border border-slate-200/70">
+          <form onSubmit={handleAddPurchase} className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end bg-zinc-50 p-3.5 rounded-md border border-zinc-200/70">
             <div className="sm:col-span-3">
-              <label className="text-[10px] font-black text-slate-600 block mb-1">Qty Bought *</label>
+              <label className="text-[10px] font-black text-zinc-600 block mb-1">Qty Bought *</label>
               <input
                 type="number"
                 required
@@ -830,33 +830,33 @@ export default function BoxInventoryAudit({ orders = [], settlements = [], foodM
                 value={buyQty}
                 onChange={(e) => setBuyQty(e.target.value)}
                 placeholder="e.g. 200"
-                className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-black outline-none focus:border-emerald-500"
+                className="w-full bg-white border border-zinc-200 rounded-md px-3 py-2 text-xs font-black outline-none focus:border-zinc-200"
               />
             </div>
             <div className="sm:col-span-3">
-              <label className="text-[10px] font-black text-slate-600 block mb-1">Total Cost (ETB)</label>
+              <label className="text-[10px] font-black text-zinc-600 block mb-1">Total Cost (ETB)</label>
               <input
                 type="number"
                 min="0"
                 value={buyCost}
                 onChange={(e) => setBuyCost(e.target.value)}
                 placeholder="Optional"
-                className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-black outline-none focus:border-emerald-500"
+                className="w-full bg-white border border-zinc-200 rounded-md px-3 py-2 text-xs font-black outline-none focus:border-zinc-200"
               />
             </div>
             <div className="sm:col-span-3">
-              <label className="text-[10px] font-black text-slate-600 block mb-1">Date</label>
+              <label className="text-[10px] font-black text-zinc-600 block mb-1">Date</label>
               <input
                 type="date"
                 value={buyDate}
                 onChange={(e) => setBuyDate(e.target.value)}
-                className="w-full bg-white border border-slate-200 rounded-xl px-2 py-2 text-xs font-bold outline-none focus:border-emerald-500"
+                className="w-full bg-white border border-zinc-200 rounded-md px-2 py-2 text-xs font-bold outline-none focus:border-zinc-200"
               />
             </div>
             <div className="sm:col-span-3">
               <button
                 type="submit"
-                className="w-full py-2 px-3 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-black flex items-center justify-center gap-1 shadow-sm active:scale-95 whitespace-nowrap"
+                className="w-full py-2 px-3 bg-zinc-950 hover:bg-zinc-800 text-white rounded-md text-xs font-black flex items-center justify-center gap-1  active:scale-95 whitespace-nowrap"
               >
                 <Plus className="w-3.5 h-3.5" />
                 <span>Add Stock</span>
@@ -868,7 +868,7 @@ export default function BoxInventoryAudit({ orders = [], settlements = [], foodM
                 value={buyNote}
                 onChange={(e) => setBuyNote(e.target.value)}
                 placeholder="Supplier or note (optional, e.g. Merkato packaging shop)"
-                className="w-full bg-white border border-slate-200 rounded-xl px-3 py-1.5 text-xs font-bold outline-none focus:border-emerald-500"
+                className="w-full bg-white border border-zinc-200 rounded-md px-3 py-1.5 text-xs font-bold outline-none focus:border-zinc-200"
               />
             </div>
           </form>
@@ -876,20 +876,20 @@ export default function BoxInventoryAudit({ orders = [], settlements = [], foodM
           {/* Purchases History */}
           <div className="space-y-2 max-h-60 overflow-y-auto">
             {filteredPurchases.length === 0 ? (
-              <p className="text-xs text-slate-400 font-bold text-center py-4">No {itemUnit} purchase batches yet.</p>
+              <p className="text-xs text-zinc-400 font-bold text-center py-4">No {itemUnit} purchase batches yet.</p>
             ) : (
               filteredPurchases.map(p => (
-                <div key={p.id} className="flex items-center justify-between p-3 rounded-2xl bg-slate-50 border border-slate-200/80 text-xs">
+                <div key={p.id} className="flex items-center justify-between p-3 rounded-md bg-zinc-50 border border-zinc-200/80 text-xs">
                   <div>
-                    <p className="font-black text-slate-900">+{p.qty} {itemUnit} {p.totalCost > 0 && <span className="text-emerald-700">({p.totalCost.toLocaleString()} ETB)</span>}</p>
-                    <p className="text-[10px] text-slate-500 font-bold">
+                    <p className="font-black text-zinc-900">+{p.qty} {itemUnit} {p.totalCost > 0 && <span className="text-zinc-950">({p.totalCost.toLocaleString()} ETB)</span>}</p>
+                    <p className="text-[10px] text-zinc-500 font-bold">
                       {p.date} ({toEthiopianDateString(`${p.date}T12:00:00`)}) • {p.supplier || p.note}
                     </p>
                   </div>
                   <button
                     type="button"
                     onClick={() => handleDeletePurchase(p.id)}
-                    className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50"
+                    className="p-1.5 rounded-lg text-zinc-400 hover:text-rose-600 hover:bg-rose-50"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
                   </button>
@@ -900,20 +900,20 @@ export default function BoxInventoryAudit({ orders = [], settlements = [], foodM
         </div>
 
         {/* PANEL 2: GIVE TO KITCHEN / BAR */}
-        <div className="bg-white rounded-3xl border border-slate-200 shadow-sm p-5 space-y-4">
-          <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+        <div className="bg-white rounded-lg border border-zinc-200  p-5 space-y-4">
+          <div className="flex items-center justify-between border-b border-zinc-100 pb-3">
             <div>
-              <h3 className="text-sm font-black text-slate-900 flex items-center gap-2">
-                <ArrowRight className="w-4 h-4 text-emerald-600" />
+              <h3 className="text-sm font-black text-zinc-900 flex items-center gap-2">
+                <ArrowRight className="w-4 h-4 text-zinc-950" />
                 <span>Give {itemLabel} to {activeMeta.station}</span>
               </h3>
-              <p className="text-[11px] text-slate-400 font-bold">Track packs handed out from your storage</p>
+              <p className="text-[11px] text-zinc-400 font-bold">Track packs handed out from your storage</p>
             </div>
           </div>
 
-          <form onSubmit={handleAddIssue} className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end bg-slate-50 p-3.5 rounded-2xl border border-slate-200/70">
+          <form onSubmit={handleAddIssue} className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end bg-zinc-50 p-3.5 rounded-md border border-zinc-200/70">
             <div className="sm:col-span-3">
-              <label className="text-[10px] font-black text-slate-600 block mb-1">Qty Given *</label>
+              <label className="text-[10px] font-black text-zinc-600 block mb-1">Qty Given *</label>
               <input
                 type="number"
                 required
@@ -921,33 +921,33 @@ export default function BoxInventoryAudit({ orders = [], settlements = [], foodM
                 value={issueQty}
                 onChange={(e) => setIssueQty(e.target.value)}
                 placeholder="e.g. 50"
-                className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-black outline-none focus:border-emerald-500"
+                className="w-full bg-white border border-zinc-200 rounded-md px-3 py-2 text-xs font-black outline-none focus:border-zinc-200"
               />
             </div>
             <div className="sm:col-span-3">
-              <label className="text-[10px] font-black text-slate-600 block mb-1">Shift</label>
+              <label className="text-[10px] font-black text-zinc-600 block mb-1">Shift</label>
               <select
                 value={issueShift}
                 onChange={(e) => setIssueShift(e.target.value)}
-                className="w-full bg-white border border-slate-200 rounded-xl px-2 py-2 text-xs font-bold outline-none focus:border-emerald-500"
+                className="w-full bg-white border border-zinc-200 rounded-md px-2 py-2 text-xs font-bold outline-none focus:border-zinc-200"
               >
-                <option value="Day">☀️ Day</option>
-                <option value="Night">🌙 Night</option>
+                <option value="Day"> Day</option>
+                <option value="Night"> Night</option>
               </select>
             </div>
             <div className="sm:col-span-3">
-              <label className="text-[10px] font-black text-slate-600 block mb-1">Date</label>
+              <label className="text-[10px] font-black text-zinc-600 block mb-1">Date</label>
               <input
                 type="date"
                 value={issueDate}
                 onChange={(e) => setIssueDate(e.target.value)}
-                className="w-full bg-white border border-slate-200 rounded-xl px-2 py-2 text-xs font-bold outline-none focus:border-emerald-500"
+                className="w-full bg-white border border-zinc-200 rounded-md px-2 py-2 text-xs font-bold outline-none focus:border-zinc-200"
               />
             </div>
             <div className="sm:col-span-3">
               <button
                 type="submit"
-                className="w-full py-2 px-3 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-black flex items-center justify-center gap-1 shadow-sm active:scale-95 whitespace-nowrap"
+                className="w-full py-2 px-3 bg-zinc-900 hover:bg-zinc-800 text-white rounded-md text-xs font-black flex items-center justify-center gap-1  active:scale-95 whitespace-nowrap"
               >
                 <Plus className="w-3.5 h-3.5" />
                 <span>Issue</span>
@@ -959,7 +959,7 @@ export default function BoxInventoryAudit({ orders = [], settlements = [], foodM
                 value={issueNote}
                 onChange={(e) => setIssueNote(e.target.value)}
                 placeholder="Given to who? (e.g. Chef Almaz / Day shift pack)"
-                className="w-full bg-white border border-slate-200 rounded-xl px-3 py-1.5 text-xs font-bold outline-none focus:border-emerald-500"
+                className="w-full bg-white border border-zinc-200 rounded-md px-3 py-1.5 text-xs font-bold outline-none focus:border-zinc-200"
               />
             </div>
           </form>
@@ -967,22 +967,22 @@ export default function BoxInventoryAudit({ orders = [], settlements = [], foodM
           {/* Issues History */}
           <div className="space-y-2 max-h-60 overflow-y-auto">
             {filteredIssues.length === 0 ? (
-              <p className="text-xs text-slate-400 font-bold text-center py-4">No kitchen/bar stock issues recorded yet.</p>
+              <p className="text-xs text-zinc-400 font-bold text-center py-4">No kitchen/bar stock issues recorded yet.</p>
             ) : (
               filteredIssues.map(iss => (
-                <div key={iss.id} className="flex items-center justify-between p-3 rounded-2xl bg-slate-50 border border-slate-200/80 text-xs">
+                <div key={iss.id} className="flex items-center justify-between p-3 rounded-md bg-zinc-50 border border-zinc-200/80 text-xs">
                   <div>
-                    <p className="font-black text-slate-900">
-                      Issued {iss.qty} {itemUnit} <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 ml-1">{iss.shift}</span>
+                    <p className="font-black text-zinc-900">
+                      Issued {iss.qty} {itemUnit} <span className="text-[10px] px-2 py-0.5 rounded-full bg-zinc-100 text-zinc-950 ml-1">{iss.shift}</span>
                     </p>
-                    <p className="text-[10px] text-slate-500 font-bold">
+                    <p className="text-[10px] text-zinc-500 font-bold">
                       {iss.date} • {iss.note || iss.issuedTo}
                     </p>
                   </div>
                   <button
                     type="button"
                     onClick={() => handleDeleteIssue(iss.id)}
-                    className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50"
+                    className="p-1.5 rounded-lg text-zinc-400 hover:text-rose-600 hover:bg-rose-50"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
                   </button>
@@ -994,22 +994,22 @@ export default function BoxInventoryAudit({ orders = [], settlements = [], foodM
       </div>
 
       {/* DAILY USAGE LOG FROM SYSTEM ORDERS / SETTLEMENTS */}
-      <div className="bg-white rounded-3xl border border-slate-200 shadow-sm p-5 space-y-3">
+      <div className="bg-white rounded-lg border border-zinc-200  p-5 space-y-3">
         <div className="flex items-center justify-between">
-          <h3 className="text-sm font-black text-slate-900">
+          <h3 className="text-sm font-black text-zinc-900">
             Recent Daily {itemLabel} Used (System Auto-Count)
           </h3>
-          <span className="text-[11px] font-bold text-slate-400">Last 7 active days</span>
+          <span className="text-[11px] font-bold text-zinc-400">Last 7 active days</span>
         </div>
         {dailyUsageRows.length === 0 ? (
-          <p className="text-xs text-slate-400 font-bold py-4 text-center">No daily usage recorded yet.</p>
+          <p className="text-xs text-zinc-400 font-bold py-4 text-center">No daily usage recorded yet.</p>
         ) : (
           <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-7 gap-2.5">
             {dailyUsageRows.map(row => (
-              <div key={row.date} className="p-3 rounded-2xl bg-slate-50 border border-slate-200 text-center">
-                <span className="text-[10px] font-black text-slate-500 block">{row.date}</span>
-                <span className="text-lg font-black text-emerald-800 block mt-1">{row.usedQty}</span>
-                <span className="text-[10px] font-bold text-slate-400">{itemUnit} ({row.ordersCount} {isBoxItem ? 'orders' : 'shifts'})</span>
+              <div key={row.date} className="p-3 rounded-md bg-zinc-50 border border-zinc-200 text-center">
+                <span className="text-[10px] font-black text-zinc-500 block">{row.date}</span>
+                <span className="text-lg font-black text-zinc-950 block mt-1">{row.usedQty}</span>
+                <span className="text-[10px] font-bold text-zinc-400">{itemUnit} ({row.ordersCount} {isBoxItem ? 'orders' : 'shifts'})</span>
               </div>
             ))}
           </div>

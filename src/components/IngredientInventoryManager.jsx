@@ -348,7 +348,7 @@ export default function IngredientInventoryManager({
       sku: `ING-${String(ingredients.length + 1).padStart(3, '0')}`,
       name: '',
       englishName: '',
-      emoji: '🥗',
+      emoji: '',
       category: 'Fruits',
       purchaseUnit: 'kg',
       recipeUnit: 'g',
@@ -399,7 +399,7 @@ export default function IngredientInventoryManager({
       sku: skuTrim,
       name: (ingModal.name || english).trim(),
       englishName: english,
-      emoji: ingModal.emoji || '📦',
+      emoji: ingModal.emoji || '',
       category: ingModal.category || 'Other supplies',
       purchaseUnit: ingModal.purchaseUnit || 'kg',
       recipeUnit: ingModal.recipeUnit || 'g',
@@ -792,7 +792,7 @@ export default function IngredientInventoryManager({
   const statusBadge = (ing) => {
     if (ing.status === 'inactive') {
       return (
-        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-black bg-slate-200 text-slate-600">
+        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-black bg-zinc-200 text-zinc-600">
           INACTIVE
         </span>
       );
@@ -800,27 +800,27 @@ export default function IngredientInventoryManager({
     if (ing.status === 'out_of_stock') {
       return (
         <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-black bg-rose-600 text-white">
-          🔴 Out of Stock
+           Out of Stock
         </span>
       );
     }
     if (ing.status === 'purchase_required') {
       return (
         <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-black bg-rose-100 text-rose-800 border border-rose-200">
-          🔴 Reorder Now
+           Reorder Now
         </span>
       );
     }
     if (ing.status === 'running_low') {
       return (
         <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-black bg-amber-100 text-amber-900 border border-amber-300">
-          🟡 Low Stock
+           Low Stock
         </span>
       );
     }
     return (
-      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-black bg-emerald-100 text-emerald-800 border border-emerald-200">
-        🟢 In Stock
+      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-black bg-zinc-100 text-zinc-950 border border-zinc-200">
+         In Stock
       </span>
     );
   };
@@ -840,7 +840,7 @@ export default function IngredientInventoryManager({
       return {
         ingredientId: ing.id,
         name: ing.englishName || ing.name,
-        emoji: ing.emoji || '📦',
+        emoji: ing.emoji || '',
         purchaseUsed,
         purchaseUnit: ing.purchaseUnit,
         estCost,
@@ -852,24 +852,24 @@ export default function IngredientInventoryManager({
   }, [activeRecipe, simOrderQty, summary.statusByIngId, ingredients]);
 
   return (
-    <div className="space-y-5 text-slate-800 antialiased font-sans">
+    <div className="space-y-5 text-zinc-800 antialiased font-sans">
       {/* HEADER + SUB-NAVIGATION INSIDE SINGLE PAGE */}
-      <div className="bg-white p-5 rounded-3xl border border-slate-200/80 shadow-sm flex flex-col gap-4">
+      <div className="bg-white p-5 rounded-lg border border-zinc-200/80  flex flex-col gap-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            <div className="w-11 h-11 rounded-2xl bg-emerald-100 text-emerald-800 flex items-center justify-center shrink-0">
+            <div className="w-11 h-11 rounded-md bg-zinc-100 text-zinc-950 flex items-center justify-center shrink-0">
               <Boxes className="w-6 h-6" />
             </div>
             <div>
               <div className="flex items-center gap-2 flex-wrap">
-                <h1 className="text-lg sm:text-xl font-black text-slate-900 tracking-tight">
+                <h1 className="text-lg sm:text-xl font-black text-zinc-900 tracking-tight">
                   Purchase & Stock Control
                 </h1>
-                <span className={`px-2 py-0.5 rounded-full text-[10px] font-black border ${isSupabaseConfigured ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-amber-50 text-amber-800 border-amber-200'}`}>
+                <span className={`px-2 py-0.5 rounded-full text-[10px] font-black border ${isSupabaseConfigured ? 'bg-zinc-100 text-zinc-950 border-zinc-200' : 'bg-amber-50 text-amber-800 border-amber-200'}`}>
                   {isSupabaseConfigured ? '● Supabase Live Sync' : '● Local Fallback'}
                 </span>
               </div>
-              <p className="text-xs text-slate-500 font-bold mt-0.5">
+              <p className="text-xs text-zinc-500 font-bold mt-0.5">
                 Admin-Managed Stock Receiving, Wastage & Adjustments, and Stock Audit History
               </p>
             </div>
@@ -879,14 +879,14 @@ export default function IngredientInventoryManager({
             type="button"
             disabled={isBusy}
             onClick={handleManualSync}
-            className="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-black flex items-center gap-1.5 border border-slate-200 disabled:opacity-50"
+            className="px-3.5 py-2 rounded-md bg-zinc-100 hover:bg-zinc-200 text-zinc-800 text-xs font-black flex items-center gap-1.5 border border-zinc-200 disabled:opacity-50"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${isBusy ? 'animate-spin' : ''}`} />
             <span>Sync Supabase</span>
           </button>
         </div>
 
-        <div className="flex flex-wrap items-center gap-1.5 bg-slate-100 p-1.5 rounded-2xl border border-slate-200">
+        <div className="flex flex-wrap items-center gap-1.5 bg-zinc-100 p-1.5 rounded-md border border-zinc-200">
           {[
             { id: 'dashboard', label: 'Stock Overview', icon: Boxes, badge: summary.totals.alertsCount || null },
             { id: 'movements', label: 'Receive & Adjust Stock', icon: ShoppingCart },
@@ -900,10 +900,10 @@ export default function IngredientInventoryManager({
                 key={tab.id}
                 type="button"
                 onClick={() => setSectionView(tab.id)}
-                className={`px-3 py-2 rounded-xl text-xs font-black transition-all flex items-center gap-1.5 ${
+                className={`px-3 py-2 rounded-md text-xs font-black transition-all flex items-center gap-1.5 ${
                   active
-                    ? 'bg-emerald-600 text-white shadow-sm'
-                    : 'text-slate-600 hover:bg-white hover:text-slate-900'
+                    ? 'bg-zinc-950 text-white '
+                    : 'text-zinc-600 hover:bg-white hover:text-zinc-900'
                 }`}
               >
                 <Icon className="w-3.5 h-3.5" />
@@ -911,7 +911,7 @@ export default function IngredientInventoryManager({
                 {tab.badge !== undefined && tab.badge !== null && (
                   <span
                     className={`px-1.5 py-0.5 rounded-full text-[10px] font-black ${
-                      active ? 'bg-white/25 text-white' : 'bg-slate-200 text-slate-700'
+                      active ? 'bg-white/25 text-white' : 'bg-zinc-200 text-zinc-700'
                     }`}
                   >
                     {tab.badge}
@@ -924,14 +924,14 @@ export default function IngredientInventoryManager({
       </div>
 
       {notice && (
-        <div className="bg-emerald-900 text-white px-4 py-3 rounded-2xl text-xs font-black flex items-center gap-2 shadow-md">
-          <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+        <div className="bg-zinc-950 text-white px-4 py-3 rounded-md text-xs font-black flex items-center gap-2 ">
+          <CheckCircle2 className="w-4 h-4 text-zinc-700 shrink-0" />
           <span>{notice}</span>
         </div>
       )}
 
       {errorBanner && (
-        <div className="bg-rose-900 text-white px-4 py-3 rounded-2xl text-xs font-black flex items-center gap-2 shadow-md">
+        <div className="bg-rose-900 text-white px-4 py-3 rounded-md text-xs font-black flex items-center gap-2 ">
           <AlertTriangle className="w-4 h-4 text-rose-300 shrink-0" />
           <span>{errorBanner}</span>
         </div>
@@ -944,43 +944,43 @@ export default function IngredientInventoryManager({
         <div className="space-y-5">
           {/* 8 KPI CARDS */}
           <div className="grid grid-cols-2 sm:grid-cols-4 xl:grid-cols-8 gap-3">
-            <div className="bg-white p-3.5 rounded-2xl border border-slate-200 shadow-xs">
-              <span className="text-[10px] font-black uppercase text-slate-400 block">Ingredients</span>
-              <p className="text-xl font-black text-slate-900 mt-1 tabular-nums">{summary.totals.activeIngredients}</p>
-              <span className="text-[10px] font-bold text-slate-400">{summary.totals.totalIngredients} total</span>
+            <div className="bg-white p-3.5 rounded-md border border-zinc-200 ">
+              <span className="text-[10px] font-black uppercase text-zinc-400 block">Ingredients</span>
+              <p className="text-xl font-black text-zinc-900 mt-1 tabular-nums">{summary.totals.activeIngredients}</p>
+              <span className="text-[10px] font-bold text-zinc-400">{summary.totals.totalIngredients} total</span>
             </div>
-            <div className="bg-emerald-50 p-3.5 rounded-2xl border border-emerald-200 shadow-xs">
-              <span className="text-[10px] font-black uppercase text-emerald-800 block">Stock Value</span>
-              <p className="text-xl font-black text-emerald-900 mt-1 tabular-nums">{summary.totals.totalStockValue.toLocaleString()}</p>
-              <span className="text-[10px] font-bold text-emerald-700">ETB valuation</span>
+            <div className="bg-zinc-100 p-3.5 rounded-md border border-zinc-200 ">
+              <span className="text-[10px] font-black uppercase text-zinc-950 block">Stock Value</span>
+              <p className="text-xl font-black text-zinc-950 mt-1 tabular-nums">{summary.totals.totalStockValue.toLocaleString()}</p>
+              <span className="text-[10px] font-bold text-zinc-950">ETB valuation</span>
             </div>
-            <div className="bg-amber-50 p-3.5 rounded-2xl border border-amber-200 shadow-xs">
+            <div className="bg-amber-50 p-3.5 rounded-md border border-amber-200 ">
               <span className="text-[10px] font-black uppercase text-amber-800 block">Low Stock</span>
               <p className="text-xl font-black text-amber-900 mt-1 tabular-nums">{summary.totals.lowStockCount}</p>
               <span className="text-[10px] font-bold text-amber-700">buy soon</span>
             </div>
-            <div className="bg-rose-50 p-3.5 rounded-2xl border border-rose-200 shadow-xs">
+            <div className="bg-rose-50 p-3.5 rounded-md border border-rose-200 ">
               <span className="text-[10px] font-black uppercase text-rose-700 block">Out / Reorder</span>
               <p className="text-xl font-black text-rose-900 mt-1 tabular-nums">{summary.totals.purchaseRequiredCount}</p>
               <span className="text-[10px] font-bold text-rose-700">{summary.totals.outOfStockCount} empty</span>
             </div>
-            <div className="bg-orange-50 p-3.5 rounded-2xl border border-orange-200 shadow-xs">
-              <span className="text-[10px] font-black uppercase text-orange-800 block">Expiring</span>
-              <p className="text-xl font-black text-orange-900 mt-1 tabular-nums">{summary.totals.expiringCount}</p>
-              <span className="text-[10px] font-bold text-orange-700">≤ {settings.expiringSoonDays} days</span>
+            <div className="bg-zinc-100 p-3.5 rounded-md border border-zinc-200 ">
+              <span className="text-[10px] font-black uppercase text-zinc-950 block">Expiring</span>
+              <p className="text-xl font-black text-zinc-950 mt-1 tabular-nums">{summary.totals.expiringCount}</p>
+              <span className="text-[10px] font-bold text-zinc-950">≤ {settings.expiringSoonDays} days</span>
             </div>
-            <div className="bg-white p-3.5 rounded-2xl border border-slate-200 shadow-xs">
-              <span className="text-[10px] font-black uppercase text-slate-400 block">Used Today</span>
-              <p className="text-xl font-black text-emerald-700 mt-1 tabular-nums">{summary.totals.todayConsumptionItems}</p>
-              <span className="text-[10px] font-bold text-slate-400">ingredients</span>
+            <div className="bg-white p-3.5 rounded-md border border-zinc-200 ">
+              <span className="text-[10px] font-black uppercase text-zinc-400 block">Used Today</span>
+              <p className="text-xl font-black text-zinc-950 mt-1 tabular-nums">{summary.totals.todayConsumptionItems}</p>
+              <span className="text-[10px] font-bold text-zinc-400">ingredients</span>
             </div>
-            <div className="bg-white p-3.5 rounded-2xl border border-slate-200 shadow-xs">
-              <span className="text-[10px] font-black uppercase text-slate-400 block">Today Purchases</span>
-              <p className="text-xl font-black text-slate-900 mt-1 tabular-nums">{summary.totals.todayPurchasesCount}</p>
-              <span className="text-[10px] font-bold text-emerald-700">{summary.totals.todayPurchaseSpend.toLocaleString()} ETB</span>
+            <div className="bg-white p-3.5 rounded-md border border-zinc-200 ">
+              <span className="text-[10px] font-black uppercase text-zinc-400 block">Today Purchases</span>
+              <p className="text-xl font-black text-zinc-900 mt-1 tabular-nums">{summary.totals.todayPurchasesCount}</p>
+              <span className="text-[10px] font-bold text-zinc-950">{summary.totals.todayPurchaseSpend.toLocaleString()} ETB</span>
             </div>
-            <div className="bg-white p-3.5 rounded-2xl border border-slate-200 shadow-xs">
-              <span className="text-[10px] font-black uppercase text-slate-400 block">Today Wastage</span>
+            <div className="bg-white p-3.5 rounded-md border border-zinc-200 ">
+              <span className="text-[10px] font-black uppercase text-zinc-400 block">Today Wastage</span>
               <p className="text-xl font-black text-rose-600 mt-1 tabular-nums">{summary.totals.todayWasteItems}</p>
               <span className="text-[10px] font-bold text-rose-600">{summary.totals.todayWasteCost.toLocaleString()} ETB</span>
             </div>
@@ -988,7 +988,7 @@ export default function IngredientInventoryManager({
 
           {/* ALERTS BANNER */}
           {summary.alerts.length > 0 && (
-            <div className="bg-white rounded-3xl border-2 border-rose-300 p-5 space-y-3 shadow-xs">
+            <div className="bg-white rounded-lg border-2 border-rose-300 p-5 space-y-3 ">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h2 className="text-sm font-black text-rose-950 flex items-center gap-2">
                   <AlertTriangle className="w-4 h-4 text-rose-600" />
@@ -997,7 +997,7 @@ export default function IngredientInventoryManager({
                 <button
                   type="button"
                   onClick={() => setSectionView('movements')}
-                  className="px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-black"
+                  className="px-3 py-1.5 rounded-md bg-rose-600 hover:bg-rose-700 text-white text-xs font-black"
                 >
                   Open Receiving & Purchases →
                 </button>
@@ -1006,7 +1006,7 @@ export default function IngredientInventoryManager({
                 {summary.alerts.map(item => (
                   <div
                     key={item.id}
-                    className={`p-3 rounded-2xl border flex items-center justify-between gap-2 text-xs ${
+                    className={`p-3 rounded-md border flex items-center justify-between gap-2 text-xs ${
                       item.status === 'out_of_stock' || item.status === 'purchase_required' || item.expiryStatus === 'expired'
                         ? 'bg-rose-50 border-rose-300 text-rose-950'
                         : 'bg-amber-50 border-amber-300 text-amber-950'
@@ -1028,7 +1028,7 @@ export default function IngredientInventoryManager({
                         if (item.suggestedPurchaseQty > 0) setPurQty(String(item.suggestedPurchaseQty));
                         setSectionView('movements');
                       }}
-                      className="px-2.5 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-black whitespace-nowrap shrink-0"
+                      className="px-2.5 py-1.5 rounded-md bg-zinc-900 hover:bg-zinc-800 text-white text-[11px] font-black whitespace-nowrap shrink-0"
                     >
                       + Receive
                     </button>
@@ -1040,13 +1040,13 @@ export default function IngredientInventoryManager({
 
           {/* TRENDS & MOST CONSUMED */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-            <div className="lg:col-span-7 bg-white p-5 rounded-3xl border border-slate-200 shadow-xs space-y-3">
+            <div className="lg:col-span-7 bg-white p-5 rounded-lg border border-zinc-200  space-y-3">
               <div className="flex items-center justify-between">
-                <h2 className="text-sm font-black text-slate-900 flex items-center gap-2">
-                  <TrendingUp className="w-4 h-4 text-emerald-600" />
+                <h2 className="text-sm font-black text-zinc-900 flex items-center gap-2">
+                  <TrendingUp className="w-4 h-4 text-zinc-950" />
                   <span>7-Day Consumption & Purchase Activity</span>
                 </h2>
-                <span className="text-[11px] font-bold text-slate-400">Daily ledger movement</span>
+                <span className="text-[11px] font-bold text-zinc-400">Daily ledger movement</span>
               </div>
               <div className="grid grid-cols-7 gap-2 items-end h-32 pt-2">
                 {(() => {
@@ -1055,15 +1055,15 @@ export default function IngredientInventoryManager({
                     const pct = Math.min(100, Math.round((day.consumedQty / maxVal) * 100));
                     return (
                       <div key={day.date} className="flex flex-col items-center gap-1 h-full justify-end">
-                        <span className="text-[10px] font-black text-slate-600 tabular-nums">{day.consumedQty || 0}</span>
-                        <div className="w-full bg-slate-100 rounded-xl h-20 flex items-end overflow-hidden border border-slate-200/70">
+                        <span className="text-[10px] font-black text-zinc-600 tabular-nums">{day.consumedQty || 0}</span>
+                        <div className="w-full bg-zinc-100 rounded-md h-20 flex items-end overflow-hidden border border-zinc-200/70">
                           <div
-                            className="w-full bg-emerald-500 rounded-t-lg transition-all"
+                            className="w-full bg-zinc-200 rounded-t-lg transition-all"
                             style={{ height: `${Math.max(day.consumedQty > 0 ? 14 : 4, pct)}%` }}
                             title={`${day.date}: ${day.consumedQty} units used, ${day.purchasedCost} ETB purchased`}
                           />
                         </div>
-                        <span className="text-[10px] font-bold text-slate-400">{day.date.slice(5)}</span>
+                        <span className="text-[10px] font-bold text-zinc-400">{day.date.slice(5)}</span>
                       </div>
                     );
                   });
@@ -1071,23 +1071,23 @@ export default function IngredientInventoryManager({
               </div>
             </div>
 
-            <div className="lg:col-span-5 bg-white p-5 rounded-3xl border border-slate-200 shadow-xs space-y-3">
-              <h2 className="text-sm font-black text-slate-900">Most Consumed Ingredients</h2>
+            <div className="lg:col-span-5 bg-white p-5 rounded-lg border border-zinc-200  space-y-3">
+              <h2 className="text-sm font-black text-zinc-900">Most Consumed Ingredients</h2>
               {summary.mostConsumed.length === 0 ? (
-                <p className="text-xs text-slate-400 font-bold py-8 text-center">
+                <p className="text-xs text-zinc-400 font-bold py-8 text-center">
                   Consumption rankings appear automatically once orders deduct stock.
                 </p>
               ) : (
                 <div className="space-y-2">
                   {summary.mostConsumed.map((ing, idx) => (
-                    <div key={ing.id} className="flex items-center justify-between p-2.5 rounded-xl bg-slate-50 border border-slate-200/80 text-xs">
+                    <div key={ing.id} className="flex items-center justify-between p-2.5 rounded-md bg-zinc-50 border border-zinc-200/80 text-xs">
                       <div className="flex items-center gap-2 min-w-0">
-                        <span className="w-5 h-5 rounded-full bg-emerald-100 text-emerald-800 font-black text-[10px] flex items-center justify-center shrink-0">
+                        <span className="w-5 h-5 rounded-full bg-zinc-100 text-zinc-950 font-black text-[10px] flex items-center justify-center shrink-0">
                           {idx + 1}
                         </span>
-                        <span className="truncate font-black text-slate-800">{ing.emoji} {ing.displayName}</span>
+                        <span className="truncate font-black text-zinc-800">{ing.emoji} {ing.displayName}</span>
                       </div>
-                      <span className="font-black text-emerald-700 tabular-nums shrink-0">
+                      <span className="font-black text-zinc-950 tabular-nums shrink-0">
                         {ing.usedQty} {ing.purchaseUnit}
                       </span>
                     </div>
@@ -1098,13 +1098,13 @@ export default function IngredientInventoryManager({
           </div>
 
           {/* LIVE INGREDIENT INVENTORY TABLE */}
-          <div className="bg-white p-5 rounded-3xl border border-slate-200 shadow-xs space-y-4">
+          <div className="bg-white p-5 rounded-lg border border-zinc-200  space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
-                <h2 className="text-sm sm:text-base font-black text-slate-900">
+                <h2 className="text-sm sm:text-base font-black text-zinc-900">
                   Live Ingredient Stock & Estimated Servings
                 </h2>
-                <p className="text-[11px] text-slate-500 font-bold">
+                <p className="text-[11px] text-zinc-500 font-bold">
                   Click any row for full batch breakdown, average yields, supplier, storage & capacity across all linked menus
                 </p>
               </div>
@@ -1114,12 +1114,12 @@ export default function IngredientInventoryManager({
                   value={dashSearch}
                   onChange={(e) => setDashSearch(e.target.value)}
                   placeholder="Search stock item..."
-                  className="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold"
+                  className="bg-zinc-50 border border-zinc-200 rounded-md px-3 py-2 text-xs font-bold"
                 />
                 <select
                   value={dashCatFilter}
                   onChange={(e) => setDashCatFilter(e.target.value)}
-                  className="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold"
+                  className="bg-zinc-50 border border-zinc-200 rounded-md px-3 py-2 text-xs font-bold"
                 >
                   <option value="all">All Categories</option>
                   {INVENTORY_CATEGORIES.map(c => <option key={c} value={c}>{c}</option>)}
@@ -1127,7 +1127,7 @@ export default function IngredientInventoryManager({
                 <button
                   type="button"
                   onClick={() => setSectionView('movements')}
-                  className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black flex items-center gap-1.5"
+                  className="px-3.5 py-2 rounded-md bg-zinc-950 hover:bg-zinc-800 text-white text-xs font-black flex items-center gap-1.5"
                 >
                   <Plus className="w-3.5 h-3.5" />
                   <span>Receive / Adjust</span>
@@ -1138,7 +1138,7 @@ export default function IngredientInventoryManager({
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs border-collapse">
                 <thead>
-                  <tr className="bg-slate-50 text-slate-500 font-black border-b border-slate-200">
+                  <tr className="bg-zinc-50 text-zinc-500 font-black border-b border-zinc-200">
                     <th className="py-3 px-3">Stock Item</th>
                     <th className="py-3 px-3 text-right">Stock</th>
                     <th className="py-3 px-3 text-right">Avg Cost / Value</th>
@@ -1146,32 +1146,32 @@ export default function IngredientInventoryManager({
                     <th className="py-3 px-3 text-right">Action</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100">
+                <tbody className="divide-y divide-zinc-100">
                   {filteredDashboardIngs.map(ing => {
                     const isExpanded = expandedIngId === ing.id;
                     return (
                       <React.Fragment key={ing.id}>
                         <tr
                           onClick={() => setExpandedIngId(isExpanded ? null : ing.id)}
-                          className="cursor-pointer hover:bg-slate-50/90 transition-colors"
+                          className="cursor-pointer hover:bg-zinc-50/90 transition-colors"
                         >
-                          <td className="py-3 px-3 font-black text-slate-900">
+                          <td className="py-3 px-3 font-black text-zinc-900">
                             <div className="flex items-center gap-2">
-                              <span className="text-lg">{ing.emoji || '📦'}</span>
+                              <span className="text-lg">{ing.emoji || ''}</span>
                               <div>
                                 <span className="block">{ing.displayName}</span>
-                                <span className="text-[10px] text-slate-400 font-bold">
+                                <span className="text-[10px] text-zinc-400 font-bold">
                                   {ing.category}{ing.expirationDate ? ` • Exp: ${ing.expirationDate}` : ''}
                                 </span>
                               </div>
                             </div>
                           </td>
-                          <td className="py-3 px-3 text-right font-black text-slate-900 tabular-nums">
-                            {ing.currentStock} <span className="text-slate-500 font-bold">{ing.purchaseUnit}</span>
+                          <td className="py-3 px-3 text-right font-black text-zinc-900 tabular-nums">
+                            {ing.currentStock} <span className="text-zinc-500 font-bold">{ing.purchaseUnit}</span>
                           </td>
-                          <td className="py-3 px-3 text-right font-bold text-slate-700 tabular-nums">
+                          <td className="py-3 px-3 text-right font-bold text-zinc-700 tabular-nums">
                             <span className="block">{ing.stockValue.toLocaleString()} ETB</span>
-                            <span className="text-[10px] text-slate-400">@{ing.averageCost.toLocaleString()} / {ing.purchaseUnit}</span>
+                            <span className="text-[10px] text-zinc-400">@{ing.averageCost.toLocaleString()} / {ing.purchaseUnit}</span>
                           </td>
                           <td className="py-3 px-3">{statusBadge(ing)}</td>
                           <td className="py-3 px-3 text-right" onClick={(e) => e.stopPropagation()}>
@@ -1184,14 +1184,14 @@ export default function IngredientInventoryManager({
                                   if (ing.suggestedPurchaseQty > 0) setPurQty(String(ing.suggestedPurchaseQty));
                                   setSectionView('movements');
                                 }}
-                                className="px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-[11px] font-black"
+                                className="px-2.5 py-1 rounded-lg bg-zinc-100 hover:bg-zinc-100 text-zinc-950 border border-zinc-200 text-[11px] font-black"
                               >
                                 + Buy
                               </button>
                               <button
                                 type="button"
                                 onClick={() => setExpandedIngId(isExpanded ? null : ing.id)}
-                                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100"
+                                className="p-1.5 rounded-lg text-zinc-400 hover:text-zinc-700 hover:bg-zinc-100"
                               >
                                 {isExpanded ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
                               </button>
@@ -1199,41 +1199,41 @@ export default function IngredientInventoryManager({
                           </td>
                         </tr>
                         {isExpanded && (
-                          <tr className="bg-slate-50/70">
+                          <tr className="bg-zinc-50/70">
                             <td colSpan={5} className="p-4 space-y-2.5">
                               <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 text-[11px]">
-                                <div className="bg-white p-2.5 rounded-xl border border-slate-200">
-                                  <span className="text-slate-400 font-bold block">Total Purchased</span>
-                                  <strong className="font-black text-emerald-700">+{ing.purchasedQty} {ing.purchaseUnit}</strong>
+                                <div className="bg-white p-2.5 rounded-md border border-zinc-200">
+                                  <span className="text-zinc-400 font-bold block">Total Purchased</span>
+                                  <strong className="font-black text-zinc-950">+{ing.purchasedQty} {ing.purchaseUnit}</strong>
                                 </div>
-                                <div className="bg-white p-2.5 rounded-xl border border-slate-200">
-                                  <span className="text-slate-400 font-bold block">Consumed (All Orders)</span>
-                                  <strong className="font-black text-slate-900">−{ing.usedQty} {ing.purchaseUnit}</strong>
+                                <div className="bg-white p-2.5 rounded-md border border-zinc-200">
+                                  <span className="text-zinc-400 font-bold block">Consumed (All Orders)</span>
+                                  <strong className="font-black text-zinc-900">−{ing.usedQty} {ing.purchaseUnit}</strong>
                                 </div>
-                                <div className="bg-white p-2.5 rounded-xl border border-slate-200">
-                                  <span className="text-slate-400 font-bold block">Wasted / Damaged / Exp</span>
+                                <div className="bg-white p-2.5 rounded-md border border-zinc-200">
+                                  <span className="text-zinc-400 font-bold block">Wasted / Damaged / Exp</span>
                                   <strong className="font-black text-rose-600">−{ing.wastedQty} {ing.purchaseUnit}</strong>
                                 </div>
-                                <div className="bg-white p-2.5 rounded-xl border border-slate-200">
-                                  <span className="text-slate-400 font-bold block">Adjustments / Returns</span>
-                                  <strong className="font-black text-slate-900">{ing.adjustmentQty >= 0 ? `+${ing.adjustmentQty}` : ing.adjustmentQty} {ing.purchaseUnit}</strong>
+                                <div className="bg-white p-2.5 rounded-md border border-zinc-200">
+                                  <span className="text-zinc-400 font-bold block">Adjustments / Returns</span>
+                                  <strong className="font-black text-zinc-900">{ing.adjustmentQty >= 0 ? `+${ing.adjustmentQty}` : ing.adjustmentQty} {ing.purchaseUnit}</strong>
                                 </div>
-                                <div className="bg-white p-2.5 rounded-xl border border-slate-200">
-                                  <span className="text-slate-400 font-bold block">Supplier & Storage</span>
-                                  <strong className="font-black text-slate-800">{ing.supplier || '—'} • {ing.storageLocation || '—'}</strong>
+                                <div className="bg-white p-2.5 rounded-md border border-zinc-200">
+                                  <span className="text-zinc-400 font-bold block">Supplier & Storage</span>
+                                  <strong className="font-black text-zinc-800">{ing.supplier || '—'} • {ing.storageLocation || '—'}</strong>
                                 </div>
-                                <div className="bg-white p-2.5 rounded-xl border border-emerald-200">
-                                  <span className="text-emerald-700 font-bold block">Min / Reorder / Yield</span>
-                                  <strong className="font-black text-slate-900">
+                                <div className="bg-white p-2.5 rounded-md border border-zinc-200">
+                                  <span className="text-zinc-950 font-bold block">Min / Reorder / Yield</span>
+                                  <strong className="font-black text-zinc-900">
                                     {ing.minStockLevel} / {ing.reorderLevel} {ing.purchaseUnit}
                                   </strong>
                                 </div>
                               </div>
                               {ing.capacityPerProduct.length > 0 && (
                                 <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
-                                  <span className="font-black text-slate-600 mr-1">Shared Menu Capacity:</span>
+                                  <span className="font-black text-zinc-600 mr-1">Shared Menu Capacity:</span>
                                   {ing.capacityPerProduct.map(cp => (
-                                    <span key={cp.productId} className="px-2.5 py-1 rounded-lg bg-white border border-slate-200 font-bold text-slate-700">
+                                    <span key={cp.productId} className="px-2.5 py-1 rounded-lg bg-white border border-zinc-200 font-bold text-zinc-700">
                                       {cp.productName}: <strong>{cp.estimatedServings} {cp.yieldUnit}s</strong> ({cp.qtyPerUnit} {cp.unit})
                                     </span>
                                   ))}
@@ -1260,22 +1260,22 @@ export default function IngredientInventoryManager({
         <div className="space-y-5">
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
             {/* STOCK RECEIVING */}
-            <form onSubmit={handleRecordPurchase} className="bg-white p-5 rounded-3xl border border-emerald-200 shadow-xs space-y-4">
-              <div className="border-b border-slate-100 pb-3">
-                <h2 className="text-sm font-black text-slate-900 flex items-center gap-2">
-                  <ShoppingCart className="w-4 h-4 text-emerald-600" />
+            <form onSubmit={handleRecordPurchase} className="bg-white p-5 rounded-lg border border-zinc-200  space-y-4">
+              <div className="border-b border-zinc-100 pb-3">
+                <h2 className="text-sm font-black text-zinc-900 flex items-center gap-2">
+                  <ShoppingCart className="w-4 h-4 text-zinc-950" />
                   <span>Receive Stock / Record Purchase (+ Increase Stock)</span>
                 </h2>
-                <p className="text-[11px] text-slate-400 font-bold">
+                <p className="text-[11px] text-zinc-400 font-bold">
                   Automatically increases stock, updates weighted average cost, and logs batch receipt to Supabase
                 </p>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="text-[11px] font-black text-slate-700 block mb-1">Ingredient *</label>
+                  <label className="text-[11px] font-black text-zinc-700 block mb-1">Ingredient *</label>
                   {ingredients.length === 0 ? (
-                    <div className="flex flex-wrap items-center justify-between gap-2 bg-amber-50 border border-amber-300 rounded-xl px-3 py-2 text-xs font-bold text-amber-950">
+                    <div className="flex flex-wrap items-center justify-between gap-2 bg-amber-50 border border-amber-300 rounded-md px-3 py-2 text-xs font-bold text-amber-950">
                       <span>
                         {isSyncingInitial
                           ? 'Syncing ingredients from Supabase...'
@@ -1287,7 +1287,7 @@ export default function IngredientInventoryManager({
                         <button
                           type="button"
                           onClick={handleRestoreDefaults}
-                          className="px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-[11px] font-black"
+                          className="px-2.5 py-1 rounded-lg bg-zinc-950 text-white text-[11px] font-black"
                         >
                           Load Starters
                         </button>
@@ -1302,18 +1302,18 @@ export default function IngredientInventoryManager({
                         const matched = ingredients.find(i => i.id === nextId);
                         if (matched) setPurUnit(matched.purchaseUnit);
                       }}
-                      className="w-full bg-slate-50 dark:bg-slate-900 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-xs font-black"
+                      className="w-full bg-zinc-50  text-zinc-900  border border-zinc-200  rounded-md px-3 py-2 text-xs font-black"
                     >
                       {ingredients.map(i => (
-                        <option key={i.id} value={i.id} className="bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100">
-                          {i.emoji || '📦'} {i.englishName || i.name} ({i.purchaseUnit}) — Stock: {Number(i.currentStock ?? 0)}
+                        <option key={i.id} value={i.id} className="bg-white  text-zinc-900 ">
+                          {i.emoji || ''} {i.englishName || i.name} ({i.purchaseUnit}) — Stock: {Number(i.currentStock ?? 0)}
                         </option>
                       ))}
                     </select>
                   )}
                 </div>
                 <div>
-                  <label className="text-[11px] font-black text-slate-700 block mb-1">Quantity & Unit *</label>
+                  <label className="text-[11px] font-black text-zinc-700 block mb-1">Quantity & Unit *</label>
                   <div className="flex items-center gap-1.5 w-full">
                     <input
                       type="number"
@@ -1332,12 +1332,12 @@ export default function IngredientInventoryManager({
                         }
                       }}
                       placeholder="e.g. 100"
-                      className="min-w-0 flex-1 bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-2 text-xs font-black"
+                      className="min-w-0 flex-1 bg-zinc-50 border border-zinc-200 rounded-md px-2.5 py-2 text-xs font-black"
                     />
                     <select
                       value={purUnit}
                       onChange={(e) => setPurUnit(e.target.value)}
-                      className="shrink-0 w-20 sm:w-24 bg-slate-50 border border-slate-200 rounded-xl px-2 py-2 text-xs font-black"
+                      className="shrink-0 w-20 sm:w-24 bg-zinc-50 border border-zinc-200 rounded-md px-2 py-2 text-xs font-black"
                     >
                       {PURCHASE_UNITS.map(u => <option key={u} value={u}>{u}</option>)}
                     </select>
@@ -1345,7 +1345,7 @@ export default function IngredientInventoryManager({
                 </div>
 
                 <div>
-                  <label className="text-[11px] font-black text-slate-700 block mb-1">
+                  <label className="text-[11px] font-black text-zinc-700 block mb-1">
                     Unit Price (ETB per 1 {purUnit})
                   </label>
                   <input
@@ -1361,12 +1361,12 @@ export default function IngredientInventoryManager({
                       }
                     }}
                     placeholder="Price for 1 unit (e.g. 80)"
-                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-black"
+                    className="w-full bg-zinc-50 border border-zinc-200 rounded-md px-3 py-2 text-xs font-black"
                   />
-                  <span className="text-[10px] text-slate-400 font-bold">Cost of 1 {purUnit} (auto-calculates Total)</span>
+                  <span className="text-[10px] text-zinc-400 font-bold">Cost of 1 {purUnit} (auto-calculates Total)</span>
                 </div>
                 <div>
-                  <label className="text-[11px] font-black text-slate-700 block mb-1">
+                  <label className="text-[11px] font-black text-zinc-700 block mb-1">
                     Total Paid / Total Cost (ETB)
                   </label>
                   <input
@@ -1382,78 +1382,78 @@ export default function IngredientInventoryManager({
                       }
                     }}
                     placeholder="Full receipt amount (e.g. 8000)"
-                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-black"
+                    className="w-full bg-zinc-50 border border-zinc-200 rounded-md px-3 py-2 text-xs font-black"
                   />
-                  <span className="text-[10px] text-slate-400 font-bold">Full batch bill (auto-calculates Unit Price)</span>
+                  <span className="text-[10px] text-zinc-400 font-bold">Full batch bill (auto-calculates Unit Price)</span>
                 </div>
 
                 <div>
-                  <label className="text-[11px] font-black text-slate-700 block mb-1">Supplier (optional)</label>
+                  <label className="text-[11px] font-black text-zinc-700 block mb-1">Supplier (optional)</label>
                   <input
                     type="text"
                     value={purSupplier}
                     onChange={(e) => setPurSupplier(e.target.value)}
                     placeholder="Optional (e.g. Atkilt Tera / Merkato)"
-                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold"
+                    className="w-full bg-zinc-50 border border-zinc-200 rounded-md px-3 py-2 text-xs font-bold"
                   />
                 </div>
                 <div>
-                  <label className="text-[11px] font-black text-slate-700 block mb-1">Invoice / Ref # (optional)</label>
+                  <label className="text-[11px] font-black text-zinc-700 block mb-1">Invoice / Ref # (optional)</label>
                   <input
                     type="text"
                     value={purInvoiceRef}
                     onChange={(e) => setPurInvoiceRef(e.target.value)}
                     placeholder="Optional (auto-ref if no invoice)"
-                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold"
+                    className="w-full bg-zinc-50 border border-zinc-200 rounded-md px-3 py-2 text-xs font-bold"
                   />
                 </div>
 
                 <div>
-                  <label className="text-[11px] font-black text-slate-700 block mb-1">Purchase Date</label>
+                  <label className="text-[11px] font-black text-zinc-700 block mb-1">Purchase Date</label>
                   <input
                     type="date"
                     value={purDate}
                     onChange={(e) => setPurDate(e.target.value)}
-                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold"
+                    className="w-full bg-zinc-50 border border-zinc-200 rounded-md px-3 py-2 text-xs font-bold"
                   />
                 </div>
                 <div>
-                  <label className="text-[11px] font-black text-slate-700 block mb-1">Expiration Date (optional)</label>
+                  <label className="text-[11px] font-black text-zinc-700 block mb-1">Expiration Date (optional)</label>
                   <input
                     type="date"
                     value={purExpDate}
                     onChange={(e) => setPurExpDate(e.target.value)}
-                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold"
+                    className="w-full bg-zinc-50 border border-zinc-200 rounded-md px-3 py-2 text-xs font-bold"
                   />
                 </div>
 
                 <div>
-                  <label className="text-[11px] font-black text-slate-700 block mb-1">Received By</label>
+                  <label className="text-[11px] font-black text-zinc-700 block mb-1">Received By</label>
                   <input
                     type="text"
                     value={purStaff}
                     onChange={(e) => setPurStaff(e.target.value)}
-                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold"
+                    className="w-full bg-zinc-50 border border-zinc-200 rounded-md px-3 py-2 text-xs font-bold"
                   />
                 </div>
                 <div>
-                  <label className="text-[11px] font-black text-slate-700 block mb-1">Notes</label>
+                  <label className="text-[11px] font-black text-zinc-700 block mb-1">Notes</label>
                   <input
                     type="text"
                     value={purNote}
                     onChange={(e) => setPurNote(e.target.value)}
                     placeholder="Batch quality or storage notes..."
-                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold"
+                    className="w-full bg-zinc-50 border border-zinc-200 rounded-md px-3 py-2 text-xs font-bold"
                   />
                 </div>
               </div>
 
-              <label className="flex items-center gap-2 text-xs font-bold text-slate-700 cursor-pointer">
+              <label className="flex items-center gap-2 text-xs font-bold text-zinc-700 cursor-pointer">
                 <input
                   type="checkbox"
                   checked={purLogFinance}
                   onChange={(e) => setPurLogFinance(e.target.checked)}
-                  className="rounded border-slate-300 text-emerald-600"
+                  className="rounded border-zinc-300 text-zinc-950"
                 />
                 <span>Also log this purchase cost inside Finance Expenses Ledger</span>
               </label>
@@ -1461,7 +1461,7 @@ export default function IngredientInventoryManager({
               <button
                 type="submit"
                 disabled={isBusy}
-                className="w-full py-2.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black flex items-center justify-center gap-1.5 shadow-sm disabled:opacity-50"
+                className="w-full py-2.5 rounded-md bg-zinc-950 hover:bg-zinc-800 text-white text-xs font-black flex items-center justify-center gap-1.5  disabled:opacity-50"
               >
                 <Plus className="w-4 h-4" />
                 <span>Save Stock Receipt & Increase Inventory</span>
@@ -1469,24 +1469,24 @@ export default function IngredientInventoryManager({
             </form>
 
             {/* ADJUSTMENTS & WASTAGE */}
-            <form onSubmit={handleRecordAdjustment} className="bg-white p-5 rounded-3xl border border-slate-200 shadow-xs space-y-4">
-              <div className="border-b border-slate-100 pb-3 space-y-1.5">
-                <h2 className="text-sm font-black text-slate-900 flex items-center gap-2">
+            <form onSubmit={handleRecordAdjustment} className="bg-white p-5 rounded-lg border border-zinc-200  space-y-4">
+              <div className="border-b border-zinc-100 pb-3 space-y-1.5">
+                <h2 className="text-sm font-black text-zinc-900 flex items-center gap-2">
                   <SlidersHorizontal className="w-4 h-4 text-rose-600" />
                   <span>Wastage, Spoilage, Damage & Adjustments (Optional)</span>
                 </h2>
-                <p className="text-[11px] text-emerald-700 font-bold bg-emerald-50 border border-emerald-200 rounded-xl px-3 py-1.5">
+                <p className="text-[11px] text-zinc-950 font-bold bg-zinc-100 border border-zinc-200 rounded-md px-3 py-1.5">
                   Log extra spoilage, damage, expiration, or manual stock counts to keep physical stock accurate.
                 </p>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="text-[11px] font-black text-slate-700 block mb-1">Adjustment Type *</label>
+                  <label className="text-[11px] font-black text-zinc-700 block mb-1">Adjustment Type *</label>
                   <select
                     value={adjType}
                     onChange={(e) => setAdjType(e.target.value)}
-                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-black"
+                    className="w-full bg-zinc-50 border border-zinc-200 rounded-md px-3 py-2 text-xs font-black"
                   >
                     {ADJUSTMENT_TRANSACTION_TYPES.map(t => (
                       <option key={t.id} value={t.id}>{t.label}</option>
@@ -1494,11 +1494,11 @@ export default function IngredientInventoryManager({
                   </select>
                 </div>
                 <div>
-                  <label className="text-[11px] font-black text-slate-700 block mb-1">Ingredient *</label>
+                  <label className="text-[11px] font-black text-zinc-700 block mb-1">Ingredient *</label>
                   <select
                     value={adjIngId}
                     onChange={(e) => setAdjIngId(e.target.value)}
-                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-black"
+                    className="w-full bg-zinc-50 border border-zinc-200 rounded-md px-3 py-2 text-xs font-black"
                   >
                     {ingredients.map(i => (
                       <option key={i.id} value={i.id}>
@@ -1509,7 +1509,7 @@ export default function IngredientInventoryManager({
                 </div>
 
                 <div>
-                  <label className="text-[11px] font-black text-slate-700 block mb-1">
+                  <label className="text-[11px] font-black text-zinc-700 block mb-1">
                     Quantity ({ingredients.find(i => i.id === adjIngId)?.purchaseUnit || 'unit'}) *
                   </label>
                   <input
@@ -1520,7 +1520,7 @@ export default function IngredientInventoryManager({
                     value={adjQty}
                     onChange={(e) => setAdjQty(e.target.value)}
                     placeholder="e.g. 2"
-                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-black"
+                    className="w-full bg-zinc-50 border border-zinc-200 rounded-md px-3 py-2 text-xs font-black"
                   />
                   {(() => {
                     const selIng = ingredients.find(i => i.id === adjIngId);
@@ -1528,7 +1528,7 @@ export default function IngredientInventoryManager({
                     if (!selIng || cur <= 0) return null;
                     return (
                       <div className="flex flex-wrap items-center gap-1 mt-1.5">
-                        <span className="text-[10px] font-bold text-slate-500">Auto avg:</span>
+                        <span className="text-[10px] font-bold text-zinc-500">Auto avg:</span>
                         {[2, 3, 5].map(pct => (
                           <button
                             key={pct}
@@ -1537,7 +1537,7 @@ export default function IngredientInventoryManager({
                               setAdjQty(String(roundQty(cur * (pct / 100), 3)));
                               if (!adjNote.trim()) setAdjNote(`System ${pct}% average spoilage/shrinkage`);
                             }}
-                            className="px-1.5 py-0.5 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-700 text-[10px] font-black border border-slate-200"
+                            className="px-1.5 py-0.5 rounded-md bg-zinc-100 hover:bg-zinc-200 text-zinc-700 text-[10px] font-black border border-zinc-200"
                           >
                             {pct}% ({roundQty(cur * (pct / 100), 2)} {selIng.purchaseUnit})
                           </button>
@@ -1547,35 +1547,35 @@ export default function IngredientInventoryManager({
                   })()}
                 </div>
                 <div>
-                  <label className="text-[11px] font-black text-slate-700 block mb-1">Date</label>
+                  <label className="text-[11px] font-black text-zinc-700 block mb-1">Date</label>
                   <input
                     type="date"
                     value={adjDate}
                     onChange={(e) => setAdjDate(e.target.value)}
-                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold"
+                    className="w-full bg-zinc-50 border border-zinc-200 rounded-md px-3 py-2 text-xs font-bold"
                   />
                 </div>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="text-[11px] font-black text-slate-700 block mb-1">Performed By *</label>
+                  <label className="text-[11px] font-black text-zinc-700 block mb-1">Performed By *</label>
                   <input
                     type="text"
                     required
                     value={adjStaff}
                     onChange={(e) => setAdjStaff(e.target.value)}
-                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold"
+                    className="w-full bg-zinc-50 border border-zinc-200 rounded-md px-3 py-2 text-xs font-bold"
                   />
                 </div>
                 <div>
-                  <label className="text-[11px] font-black text-slate-700 block mb-1">Reason / Note (optional)</label>
+                  <label className="text-[11px] font-black text-zinc-700 block mb-1">Reason / Note (optional)</label>
                   <input
                     type="text"
                     value={adjNote}
                     onChange={(e) => setAdjNote(e.target.value)}
                     placeholder="Optional (auto-fills system reason if blank)"
-                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold"
+                    className="w-full bg-zinc-50 border border-zinc-200 rounded-md px-3 py-2 text-xs font-bold"
                   />
                 </div>
               </div>
@@ -1583,7 +1583,7 @@ export default function IngredientInventoryManager({
               <button
                 type="submit"
                 disabled={isBusy}
-                className="w-full py-2.5 rounded-2xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-black flex items-center justify-center gap-1.5 shadow-sm disabled:opacity-50"
+                className="w-full py-2.5 rounded-md bg-zinc-900 hover:bg-zinc-800 text-white text-xs font-black flex items-center justify-center gap-1.5  disabled:opacity-50"
               >
                 <Save className="w-4 h-4" />
                 <span>Record Audited Adjustment</span>
@@ -1592,15 +1592,15 @@ export default function IngredientInventoryManager({
           </div>
 
           {/* RECENT STOCK RECEIPTS */}
-          <div className="bg-white p-5 rounded-3xl border border-slate-200 shadow-xs space-y-3">
-            <h2 className="text-sm font-black text-slate-900">Recent Purchase Receipts ({receipts.length})</h2>
+          <div className="bg-white p-5 rounded-lg border border-zinc-200  space-y-3">
+            <h2 className="text-sm font-black text-zinc-900">Recent Purchase Receipts ({receipts.length})</h2>
             {receipts.length === 0 ? (
-              <p className="text-xs text-slate-400 font-bold py-4 text-center">No purchase receipts logged yet.</p>
+              <p className="text-xs text-zinc-400 font-bold py-4 text-center">No purchase receipts logged yet.</p>
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs">
                   <thead>
-                    <tr className="bg-slate-50 text-slate-500 font-black border-b border-slate-200">
+                    <tr className="bg-zinc-50 text-zinc-500 font-black border-b border-zinc-200">
                       <th className="py-2 px-3">Date</th>
                       <th className="py-2 px-3">Invoice</th>
                       <th className="py-2 px-3">Ingredient</th>
@@ -1610,16 +1610,16 @@ export default function IngredientInventoryManager({
                       <th className="py-2 px-3">Expiration</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100">
+                  <tbody className="divide-y divide-zinc-100">
                     {receipts.slice(0, 15).map(r => (
                       <tr key={r.id}>
-                        <td className="py-2 px-3 font-bold text-slate-500">{r.purchaseDate}</td>
-                        <td className="py-2 px-3 font-mono text-[11px] text-slate-600">{r.invoiceRef || r.id}</td>
-                        <td className="py-2 px-3 font-black text-slate-900">{r.ingredientName}</td>
-                        <td className="py-2 px-3 text-right font-black text-emerald-700">+{r.quantity} {r.unit}</td>
+                        <td className="py-2 px-3 font-bold text-zinc-500">{r.purchaseDate}</td>
+                        <td className="py-2 px-3 font-mono text-[11px] text-zinc-600">{r.invoiceRef || r.id}</td>
+                        <td className="py-2 px-3 font-black text-zinc-900">{r.ingredientName}</td>
+                        <td className="py-2 px-3 text-right font-black text-zinc-950">+{r.quantity} {r.unit}</td>
                         <td className="py-2 px-3 text-right font-black">{Number(r.totalCost || 0).toLocaleString()} ETB</td>
-                        <td className="py-2 px-3 font-bold text-slate-600">{r.supplier || '—'}</td>
-                        <td className="py-2 px-3 font-bold text-slate-500">{r.expirationDate || '—'}</td>
+                        <td className="py-2 px-3 font-bold text-zinc-600">{r.supplier || '—'}</td>
+                        <td className="py-2 px-3 font-bold text-zinc-500">{r.expirationDate || '—'}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -1635,13 +1635,13 @@ export default function IngredientInventoryManager({
       {/* VIEW 4: INGREDIENTS CATALOG, SKUs & AVERAGE YIELDS             */}
       {/* ============================================================== */}
       {sectionView === 'ingredients' && (
-        <div className="bg-white p-5 rounded-3xl border border-slate-200 shadow-xs space-y-4">
+        <div className="bg-white p-5 rounded-lg border border-zinc-200  space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h2 className="text-sm sm:text-base font-black text-slate-900">
+              <h2 className="text-sm sm:text-base font-black text-zinc-900">
                 Stock Items Catalog
               </h2>
-              <p className="text-[11px] text-slate-500 font-bold">
+              <p className="text-[11px] text-zinc-500 font-bold">
                 Add, edit, or remove stock items, units, storage locations, expiration dates, suppliers & alert thresholds
               </p>
             </div>
@@ -1651,12 +1651,12 @@ export default function IngredientInventoryManager({
                 value={ingCatalogSearch}
                 onChange={(e) => setIngCatalogSearch(e.target.value)}
                 placeholder="Search stock item..."
-                className="bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5 text-xs font-bold"
+                className="bg-zinc-50 border border-zinc-200 rounded-md px-3 py-1.5 text-xs font-bold"
               />
               <select
                 value={ingCatalogFilter}
                 onChange={(e) => setIngCatalogFilter(e.target.value)}
-                className="bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1.5 text-xs font-bold"
+                className="bg-zinc-50 border border-zinc-200 rounded-md px-2.5 py-1.5 text-xs font-bold"
               >
                 <option value="all">All Status</option>
                 <option value="ACTIVE">ACTIVE</option>
@@ -1665,7 +1665,7 @@ export default function IngredientInventoryManager({
               <button
                 type="button"
                 onClick={handleRestoreDefaults}
-                className="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-black flex items-center gap-1 border border-slate-200"
+                className="px-3 py-2 rounded-md bg-zinc-100 hover:bg-zinc-200 text-zinc-700 text-xs font-black flex items-center gap-1 border border-zinc-200"
               >
                 <RotateCcw className="w-3.5 h-3.5" />
                 <span>Restore Starters</span>
@@ -1673,7 +1673,7 @@ export default function IngredientInventoryManager({
               <button
                 type="button"
                 onClick={openNewIngredientModal}
-                className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black flex items-center gap-1.5"
+                className="px-4 py-2 rounded-md bg-zinc-950 hover:bg-zinc-800 text-white text-xs font-black flex items-center gap-1.5"
               >
                 <Plus className="w-3.5 h-3.5" />
                 <span>Add New Stock Item</span>
@@ -1684,7 +1684,7 @@ export default function IngredientInventoryManager({
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead>
-                <tr className="bg-slate-50 text-slate-500 font-black border-b border-slate-200">
+                <tr className="bg-zinc-50 text-zinc-500 font-black border-b border-zinc-200">
                   <th className="py-2.5 px-3">Stock Item</th>
                   <th className="py-2.5 px-3">Category & Location</th>
                   <th className="py-2.5 px-3">Unit</th>
@@ -1694,23 +1694,23 @@ export default function IngredientInventoryManager({
                   <th className="py-2.5 px-3 text-right">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-zinc-100">
                 {filteredCatalogIngs.map(ing => (
-                  <tr key={ing.id} className="hover:bg-slate-50">
-                    <td className="py-2.5 px-3 font-black text-slate-900">
-                      <span className="mr-1.5">{ing.emoji || '📦'}</span>
+                  <tr key={ing.id} className="hover:bg-zinc-50">
+                    <td className="py-2.5 px-3 font-black text-zinc-900">
+                      <span className="mr-1.5">{ing.emoji || ''}</span>
                       {ing.displayName}
                     </td>
-                    <td className="py-2.5 px-3 font-bold text-slate-700">
+                    <td className="py-2.5 px-3 font-bold text-zinc-700">
                       <span className="block">{ing.category}</span>
-                      <span className="text-[10px] text-slate-400">{ing.storageLocation || 'No location'}</span>
+                      <span className="text-[10px] text-zinc-400">{ing.storageLocation || 'No location'}</span>
                     </td>
-                    <td className="py-2.5 px-3 font-bold text-slate-700">
+                    <td className="py-2.5 px-3 font-bold text-zinc-700">
                       {ing.purchaseUnit}
                     </td>
                     <td className="py-2.5 px-3 text-right font-black tabular-nums">
                       {ing.currentStock} {ing.purchaseUnit}
-                      <span className="block text-[10px] text-slate-400">@{ing.averageCost} ETB</span>
+                      <span className="block text-[10px] text-zinc-400">@{ing.averageCost} ETB</span>
                     </td>
                     <td className="py-2.5 px-3 text-right font-bold">
                       <span className="text-amber-700">{ing.minStockLevel}</span> / <span className="text-rose-700">{ing.reorderLevel}</span> {ing.purchaseUnit}
@@ -1722,13 +1722,13 @@ export default function IngredientInventoryManager({
                           type="button"
                           onClick={() => handleToggleIngredientStatus(ing)}
                           title="Pause (INACTIVE) or resume (ACTIVE) stock deduction without deleting"
-                          className="px-2 py-0.5 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-700 text-[10px] font-black border border-slate-200"
+                          className="px-2 py-0.5 rounded-md bg-zinc-100 hover:bg-zinc-200 text-zinc-700 text-[10px] font-black border border-zinc-200"
                         >
                           {ing.status === 'INACTIVE' ? 'Activate' : 'Pause'}
                         </button>
                       </div>
                       {ing.expirationDate && (
-                        <span className="block text-[10px] font-bold text-slate-500 mt-0.5">Exp: {ing.expirationDate}</span>
+                        <span className="block text-[10px] font-bold text-zinc-500 mt-0.5">Exp: {ing.expirationDate}</span>
                       )}
                     </td>
                     <td className="py-2.5 px-3 text-right">
@@ -1745,7 +1745,7 @@ export default function IngredientInventoryManager({
                           <button
                             type="button"
                             onClick={() => setConfirmDeleteIngId(null)}
-                            className="px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-black"
+                            className="px-2 py-1 rounded-lg bg-zinc-100 hover:bg-zinc-200 text-zinc-700 text-[11px] font-black"
                           >
                             Cancel
                           </button>
@@ -1755,7 +1755,7 @@ export default function IngredientInventoryManager({
                           <button
                             type="button"
                             onClick={() => setIngModal({ ...ing, isNew: false })}
-                            className="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 text-[11px] font-black inline-flex items-center gap-1"
+                            className="px-2.5 py-1 rounded-lg bg-zinc-100 hover:bg-zinc-200 text-zinc-800 text-[11px] font-black inline-flex items-center gap-1"
                           >
                             <Pencil className="w-3 h-3" />
                             <span>Edit</span>
@@ -1763,7 +1763,7 @@ export default function IngredientInventoryManager({
                           <button
                             type="button"
                             onClick={() => setConfirmDeleteIngId(ing.id)}
-                            className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50"
+                            className="p-1.5 rounded-lg text-zinc-400 hover:text-rose-600 hover:bg-rose-50"
                             title="Permanently delete ingredient (stop tracking in stock)"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
@@ -1783,13 +1783,13 @@ export default function IngredientInventoryManager({
       {/* VIEW 5: IMMUTABLE INVENTORY AUDIT HISTORY                      */}
       {/* ============================================================== */}
       {sectionView === 'history' && (
-        <div className="bg-white p-5 rounded-3xl border border-slate-200 shadow-xs space-y-4">
+        <div className="bg-white p-5 rounded-lg border border-zinc-200  space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h2 className="text-sm sm:text-base font-black text-slate-900">
+              <h2 className="text-sm sm:text-base font-black text-zinc-900">
                 Stock Audit Ledger ({filteredHistory.length})
               </h2>
-              <p className="text-[11px] text-slate-500 font-bold">
+              <p className="text-[11px] text-zinc-500 font-bold">
                 Full before/after stock traceability for every Purchase, Wastage, Damage & Adjustment
               </p>
             </div>
@@ -1797,7 +1797,7 @@ export default function IngredientInventoryManager({
               <select
                 value={histTypeFilter}
                 onChange={(e) => setHistTypeFilter(e.target.value)}
-                className="bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1.5 text-xs font-bold"
+                className="bg-zinc-50 border border-zinc-200 rounded-md px-2.5 py-1.5 text-xs font-bold"
               >
                 <option value="all">All Stock Movements</option>
                 <option value="PURCHASE">Purchases / Stock In</option>
@@ -1807,7 +1807,7 @@ export default function IngredientInventoryManager({
               <select
                 value={histIngFilter}
                 onChange={(e) => setHistIngFilter(e.target.value)}
-                className="bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1.5 text-xs font-bold"
+                className="bg-zinc-50 border border-zinc-200 rounded-md px-2.5 py-1.5 text-xs font-bold"
               >
                 <option value="all">All Ingredients</option>
                 {ingredients.map(i => (
@@ -1818,31 +1818,31 @@ export default function IngredientInventoryManager({
                 type="date"
                 value={histDateFrom}
                 onChange={(e) => setHistDateFrom(e.target.value)}
-                className="bg-slate-50 border border-slate-200 rounded-xl px-2 py-1.5 text-xs font-bold"
+                className="bg-zinc-50 border border-zinc-200 rounded-md px-2 py-1.5 text-xs font-bold"
               />
               <input
                 type="date"
                 value={histDateTo}
                 onChange={(e) => setHistDateTo(e.target.value)}
-                className="bg-slate-50 border border-slate-200 rounded-xl px-2 py-1.5 text-xs font-bold"
+                className="bg-zinc-50 border border-zinc-200 rounded-md px-2 py-1.5 text-xs font-bold"
               />
               <input
                 type="text"
                 value={histSearch}
                 onChange={(e) => setHistSearch(e.target.value)}
                 placeholder="Search order/ref/note..."
-                className="bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5 text-xs font-bold"
+                className="bg-zinc-50 border border-zinc-200 rounded-md px-3 py-1.5 text-xs font-bold"
               />
             </div>
           </div>
 
           {filteredHistory.length === 0 ? (
-            <p className="text-xs text-slate-400 font-bold py-6 text-center">No matching audit movements yet.</p>
+            <p className="text-xs text-zinc-400 font-bold py-6 text-center">No matching audit movements yet.</p>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
                 <thead>
-                  <tr className="bg-slate-50 text-slate-500 font-black border-b border-slate-200">
+                  <tr className="bg-zinc-50 text-zinc-500 font-black border-b border-zinc-200">
                     <th className="py-2.5 px-3">Date / Ref</th>
                     <th className="py-2.5 px-3">Ingredient</th>
                     <th className="py-2.5 px-3">Movement</th>
@@ -1852,41 +1852,41 @@ export default function IngredientInventoryManager({
                     <th className="py-2.5 px-3">Reason / Note</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100">
+                <tbody className="divide-y divide-zinc-100">
                   {filteredHistory.map(tx => {
                     const isPositive = Number(tx.signedQty) > 0;
                     const tUp = String(tx.type || '').toUpperCase();
                     return (
-                      <tr key={tx.id} className="hover:bg-slate-50">
+                      <tr key={tx.id} className="hover:bg-zinc-50">
                         <td className="py-2.5 px-3 whitespace-nowrap">
-                          <span className="font-bold text-slate-700 block">{tx.date}</span>
-                          <span className="text-[10px] font-mono text-slate-400">{tx.referenceCode || tx.orderId || tx.id}</span>
+                          <span className="font-bold text-zinc-700 block">{tx.date}</span>
+                          <span className="text-[10px] font-mono text-zinc-400">{tx.referenceCode || tx.orderId || tx.id}</span>
                         </td>
-                        <td className="py-2.5 px-3 font-black text-slate-900">{tx.ingredientName}</td>
+                        <td className="py-2.5 px-3 font-black text-zinc-900">{tx.ingredientName}</td>
                         <td className="py-2.5 px-3">
                           <span className={`px-2 py-0.5 rounded-full text-[10px] font-black ${
                             ['PURCHASE', 'REVERSAL', 'RETURN', 'ORDER_REVERSAL', 'RETURN_STOCK'].includes(tUp)
-                              ? 'bg-emerald-100 text-emerald-800'
+                              ? 'bg-zinc-100 text-zinc-950'
                               : ['ORDER_CONSUMPTION', 'ORDER_SALE'].includes(tUp)
-                                ? 'bg-slate-100 text-slate-700'
+                                ? 'bg-zinc-100 text-zinc-700'
                                 : 'bg-rose-100 text-rose-800'
                           }`}>
                             {tx.reason || tx.type}
                           </span>
                         </td>
-                        <td className={`py-2.5 px-3 text-right font-black tabular-nums ${isPositive ? 'text-emerald-700' : 'text-rose-700'}`}>
+                        <td className={`py-2.5 px-3 text-right font-black tabular-nums ${isPositive ? 'text-zinc-950' : 'text-rose-700'}`}>
                           {isPositive ? `+${tx.qty}` : Number(tx.signedQty) === 0 ? '0' : `−${tx.qty}`} {tx.unit}
-                          {Number(tx.cost) > 0 && <span className="block text-[10px] text-slate-500">{Number(tx.cost).toLocaleString()} ETB</span>}
+                          {Number(tx.cost) > 0 && <span className="block text-[10px] text-zinc-500">{Number(tx.cost).toLocaleString()} ETB</span>}
                         </td>
-                        <td className="py-2.5 px-3 text-right font-bold text-slate-600 tabular-nums">
+                        <td className="py-2.5 px-3 text-right font-bold text-zinc-600 tabular-nums">
                           {tx.stockBefore !== null && tx.stockBefore !== undefined
                             ? `${tx.stockBefore} → ${tx.stockAfter} ${tx.unit}`
                             : '—'}
                         </td>
-                        <td className="py-2.5 px-3 font-bold text-slate-600">
+                        <td className="py-2.5 px-3 font-bold text-zinc-600">
                           {tx.supplier ? `${tx.supplier} • ` : ''}{tx.staffName}
                         </td>
-                        <td className="py-2.5 px-3 text-slate-500 max-w-xs truncate">{tx.note || tx.orderId || '—'}</td>
+                        <td className="py-2.5 px-3 text-zinc-500 max-w-xs truncate">{tx.note || tx.orderId || '—'}</td>
                       </tr>
                     );
                   })}
@@ -1903,53 +1903,53 @@ export default function IngredientInventoryManager({
       {/* ============================================================== */}
       {ingModal && (
         <div
-          className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto"
+          className="fixed inset-0 z-50 bg-zinc-950/70  flex items-center justify-center p-4 overflow-y-auto"
           onClick={() => setIngModal(null)}
         >
           <form
             onSubmit={handleSaveIngredientModal}
             onClick={(e) => e.stopPropagation()}
-            className="bg-white rounded-3xl p-6 max-w-2xl w-full shadow-2xl border border-emerald-200 space-y-4 my-8"
+            className="bg-white rounded-lg p-6 max-w-2xl w-full  border border-zinc-200 space-y-4 my-8"
           >
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-              <h3 className="text-sm sm:text-base font-black text-slate-900">
-                {ingModal.isNew ? '➕ Add New Stock Item' : `✏️ Edit Stock Item: ${ingModal.englishName}`}
+            <div className="flex items-center justify-between border-b border-zinc-100 pb-3">
+              <h3 className="text-sm sm:text-base font-black text-zinc-900">
+                {ingModal.isNew ? ' Add New Stock Item' : ` Edit Stock Item: ${ingModal.englishName}`}
               </h3>
-              <button type="button" onClick={() => setIngModal(null)} className="text-slate-400 hover:text-slate-700">
+              <button type="button" onClick={() => setIngModal(null)} className="text-zinc-400 hover:text-zinc-700">
                 <X className="w-4 h-4" />
               </button>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="text-[11px] font-black text-slate-700 block mb-1">English Name *</label>
+                <label className="text-[11px] font-black text-zinc-700 block mb-1">English Name *</label>
                 <input
                   type="text"
                   required
                   value={ingModal.englishName}
                   onChange={(e) => setIngModal(p => ({ ...p, englishName: e.target.value }))}
                   placeholder="e.g. Avocado, Papaya, Milk"
-                  className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-black"
+                  className="w-full bg-zinc-50 border border-zinc-200 rounded-md px-3 py-2 text-xs font-black"
                 />
               </div>
               <div>
-                <label className="text-[11px] font-black text-slate-700 block mb-1">Display / Amharic Name</label>
+                <label className="text-[11px] font-black text-zinc-700 block mb-1">Display / Amharic Name</label>
                 <input
                   type="text"
                   value={ingModal.name}
                   onChange={(e) => setIngModal(p => ({ ...p, name: e.target.value }))}
                   placeholder="e.g. አቮካዶ (Avocado)"
-                  className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold"
+                  className="w-full bg-zinc-50 border border-zinc-200 rounded-md px-3 py-2 text-xs font-bold"
                 />
               </div>
 
               <div>
-                <label className="text-[11px] font-black text-slate-700 block mb-1">Category & Emoji</label>
+                <label className="text-[11px] font-black text-zinc-700 block mb-1">Category & Emoji</label>
                 <div className="flex gap-2">
                   <select
                     value={ingModal.category}
                     onChange={(e) => setIngModal(p => ({ ...p, category: e.target.value }))}
-                    className="flex-1 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold"
+                    className="flex-1 bg-zinc-50 border border-zinc-200 rounded-md px-3 py-2 text-xs font-bold"
                   >
                     {INVENTORY_CATEGORIES.map(c => <option key={c} value={c}>{c}</option>)}
                   </select>
@@ -1957,24 +1957,24 @@ export default function IngredientInventoryManager({
                     type="text"
                     value={ingModal.emoji}
                     onChange={(e) => setIngModal(p => ({ ...p, emoji: e.target.value }))}
-                    className="w-12 bg-slate-50 border border-slate-200 rounded-xl px-2 py-2 text-center text-sm"
+                    className="w-12 bg-zinc-50 border border-zinc-200 rounded-md px-2 py-2 text-center text-sm"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="text-[11px] font-black text-slate-700 block mb-1">Purchase Unit (Stock Unit)</label>
+                <label className="text-[11px] font-black text-zinc-700 block mb-1">Purchase Unit (Stock Unit)</label>
                 <select
                   value={ingModal.purchaseUnit}
                   onChange={(e) => setIngModal(p => ({ ...p, purchaseUnit: e.target.value }))}
-                  className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-black"
+                  className="w-full bg-zinc-50 border border-zinc-200 rounded-md px-3 py-2 text-xs font-black"
                 >
                   {PURCHASE_UNITS.map(u => <option key={u} value={u}>{u}</option>)}
                 </select>
               </div>
 
               <div>
-                <label className="text-[11px] font-black text-slate-700 block mb-1">
+                <label className="text-[11px] font-black text-zinc-700 block mb-1">
                   {ingModal.isNew ? `Initial Stock (${ingModal.purchaseUnit})` : `Current Stock (${ingModal.purchaseUnit})`}
                 </label>
                 <input
@@ -1988,80 +1988,80 @@ export default function IngredientInventoryManager({
                         : { ...p, currentStock: e.target.value }
                     )
                   }
-                  className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-black"
+                  className="w-full bg-zinc-50 border border-zinc-200 rounded-md px-3 py-2 text-xs font-black"
                 />
               </div>
               <div>
-                <label className="text-[11px] font-black text-slate-700 block mb-1">Average Cost / {ingModal.purchaseUnit} (ETB)</label>
+                <label className="text-[11px] font-black text-zinc-700 block mb-1">Average Cost / {ingModal.purchaseUnit} (ETB)</label>
                 <input
                   type="number"
                   step="any"
                   min="0"
                   value={ingModal.averageCost ?? 0}
                   onChange={(e) => setIngModal(p => ({ ...p, averageCost: e.target.value }))}
-                  className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-black"
+                  className="w-full bg-zinc-50 border border-zinc-200 rounded-md px-3 py-2 text-xs font-black"
                 />
               </div>
 
               <div>
-                <label className="text-[11px] font-black text-amber-800 block mb-1">🟡 Min Alert Level ({ingModal.purchaseUnit})</label>
+                <label className="text-[11px] font-black text-amber-800 block mb-1"> Min Alert Level ({ingModal.purchaseUnit})</label>
                 <input
                   type="number"
                   step="any"
                   min="0"
                   value={ingModal.minStockLevel}
                   onChange={(e) => setIngModal(p => ({ ...p, minStockLevel: e.target.value }))}
-                  className="w-full bg-amber-50 border border-amber-200 rounded-xl px-3 py-2 text-xs font-black"
+                  className="w-full bg-amber-50 border border-amber-200 rounded-md px-3 py-2 text-xs font-black"
                 />
               </div>
               <div>
-                <label className="text-[11px] font-black text-rose-800 block mb-1">🔴 Reorder Level ({ingModal.purchaseUnit})</label>
+                <label className="text-[11px] font-black text-rose-800 block mb-1"> Reorder Level ({ingModal.purchaseUnit})</label>
                 <input
                   type="number"
                   step="any"
                   min="0"
                   value={ingModal.reorderLevel}
                   onChange={(e) => setIngModal(p => ({ ...p, reorderLevel: e.target.value }))}
-                  className="w-full bg-rose-50 border border-rose-200 rounded-xl px-3 py-2 text-xs font-black"
+                  className="w-full bg-rose-50 border border-rose-200 rounded-md px-3 py-2 text-xs font-black"
                 />
               </div>
 
               <div>
-                <label className="text-[11px] font-black text-slate-700 block mb-1">Default Supplier</label>
+                <label className="text-[11px] font-black text-zinc-700 block mb-1">Default Supplier</label>
                 <input
                   type="text"
                   value={ingModal.supplier || ''}
                   onChange={(e) => setIngModal(p => ({ ...p, supplier: e.target.value }))}
                   placeholder="Optional"
-                  className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold"
+                  className="w-full bg-zinc-50 border border-zinc-200 rounded-md px-3 py-2 text-xs font-bold"
                 />
               </div>
               <div>
-                <label className="text-[11px] font-black text-slate-700 block mb-1">Storage Location</label>
+                <label className="text-[11px] font-black text-zinc-700 block mb-1">Storage Location</label>
                 <input
                   type="text"
                   value={ingModal.storageLocation || ''}
                   onChange={(e) => setIngModal(p => ({ ...p, storageLocation: e.target.value }))}
                   placeholder="e.g. Cooler / Dry Store"
-                  className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold"
+                  className="w-full bg-zinc-50 border border-zinc-200 rounded-md px-3 py-2 text-xs font-bold"
                 />
               </div>
 
               <div>
-                <label className="text-[11px] font-black text-slate-700 block mb-1">Expiration Date (optional)</label>
+                <label className="text-[11px] font-black text-zinc-700 block mb-1">Expiration Date (optional)</label>
                 <input
                   type="date"
                   value={ingModal.expirationDate || ''}
                   onChange={(e) => setIngModal(p => ({ ...p, expirationDate: e.target.value }))}
-                  className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold"
+                  className="w-full bg-zinc-50 border border-zinc-200 rounded-md px-3 py-2 text-xs font-bold"
                 />
               </div>
               <div>
-                <label className="text-[11px] font-black text-slate-700 block mb-1">Status</label>
+                <label className="text-[11px] font-black text-zinc-700 block mb-1">Status</label>
                 <select
                   value={ingModal.status || 'ACTIVE'}
                   onChange={(e) => setIngModal(p => ({ ...p, status: e.target.value }))}
-                  className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-black"
+                  className="w-full bg-zinc-50 border border-zinc-200 rounded-md px-3 py-2 text-xs font-black"
                 >
                   <option value="ACTIVE">ACTIVE</option>
                   <option value="INACTIVE">INACTIVE</option>
@@ -2069,14 +2069,14 @@ export default function IngredientInventoryManager({
               </div>
             </div>
 
-            <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
-              <button type="button" onClick={() => setIngModal(null)} className="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 text-xs font-black">
+            <div className="flex justify-end gap-2 pt-2 border-t border-zinc-100">
+              <button type="button" onClick={() => setIngModal(null)} className="px-4 py-2 rounded-md bg-zinc-100 text-zinc-700 text-xs font-black">
                 Cancel
               </button>
               <button
                 type="submit"
                 disabled={isBusy}
-                className="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black flex items-center gap-1.5 disabled:opacity-50"
+                className="px-5 py-2 rounded-md bg-zinc-950 hover:bg-zinc-800 text-white text-xs font-black flex items-center gap-1.5 disabled:opacity-50"
               >
                 <Save className="w-3.5 h-3.5" />
                 <span>Save to Supabase</span>

@@ -1,9 +1,11 @@
 import 'dart:convert';
+import 'package:crypto/crypto.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../models/kitchen_models.dart';
 import '../utils/ethiopian_date.dart';
+import '../utils/offline_outbox.dart';
 
 class KitchenSupabaseService {
   static const String chefBoxDailyKey = 'maraki_chef_box_daily_v1';
@@ -19,13 +21,18 @@ class KitchenSupabaseService {
   static const String waitersKey = 'maraki_waiters_list_v3';
 
   static bool isConfigured = false;
+  static String _activeJwt = '';
+  static const String _offlinePinHashKey = 'maraki_offline_chef_pin_hash_v1';
 
   static Future<void> init() async {
     try {
       await dotenv.load(fileName: 'assets/env.txt');
     } catch (_) {}
     final url = (dotenv.env['VITE_SUPABASE_URL'] ?? '').trim();
-    final anonKey = (dotenv.env['VITE_SUPABASE_ANON_KEY'] ?? '').trim();
+    final anonKey = (dotenv.env['VITE_SUPABASE_PUBLISHABLE_KEY'] ??
+            dotenv.env['VITE_SUPABASE_ANON_KEY'] ??
+            '')
+        .trim();
     if (url.isNotEmpty &&
         anonKey.isNotEmpty &&
         !url.contains('your-project-id')) {
@@ -36,6 +43,58 @@ class KitchenSupabaseService {
 
   static SupabaseClient? get _client =>
       isConfigured ? Supabase.instance.client : null;
+
+  static String _hashPin(String pin) =>
+      sha256.convert(utf8.encode('maraki:chef:$pin')).toString();
+
+  static Future<Map<String, dynamic>> pinLogin(String pin) async {
+    final cleanPin = pin.trim();
+    if (cleanPin.isEmpty) return {'ok': false, 'error': 'PIN_REQUIRED'};
+    final client = _client;
+    if (client != null) {
+      try {
+        final res = await client.functions.invoke(
+          'pin-login',
+          body: {'role': 'chef', 'pin': cleanPin},
+        );
+        final data = res.data is Map
+            ? Map<String, dynamic>.from(res.data as Map)
+            : <String, dynamic>{};
+        if (res.status == 200 && data['ok'] == true && data['access_token'] != null) {
+          _activeJwt = data['access_token'].toString();
+          client.rest.headers['Authorization'] = 'Bearer $_activeJwt';
+          final prefs = await SharedPreferences.getInstance();
+          await prefs.setString(_offlinePinHashKey, _hashPin(cleanPin));
+          await OfflineOutbox.resume(_rpcExecutor);
+          return {'ok': true, 'mode': 'online'};
+        }
+        if (res.status == 401 || res.status == 429) {
+          return data;
+        }
+      } catch (_) {
+        // Network offline -> fall back to salted local hash
+      }
+    }
+
+    final prefs = await SharedPreferences.getInstance();
+    final cachedHash = prefs.getString(_offlinePinHashKey);
+    if (cachedHash != null && cachedHash == _hashPin(cleanPin)) {
+      return {'ok': true, 'mode': 'offline_cached'};
+    }
+    return {'ok': false, 'error': 'INVALID_CREDENTIALS'};
+  }
+
+  static Future<void> _rpcExecutor(
+      String rpcName, Map<String, dynamic> payload) async {
+    final client = _client;
+    if (client == null) throw Exception('Supabase not configured');
+    if (_activeJwt.isNotEmpty) {
+      client.rest.headers['Authorization'] = 'Bearer $_activeJwt';
+    }
+    await client.rpc(rpcName, params: payload);
+  }
+
+  static Future<void> drainOutbox() => OfflineOutbox.drain(_rpcExecutor);
 
   static Future<Map<String, dynamic>?> fetchAllAppState() async {
     final client = _client;
@@ -111,12 +170,38 @@ class KitchenSupabaseService {
   }
 
   static Future<bool> saveOrder(OrderModel order) async {
-    final client = _client;
-    if (client == null) return false;
+    final isoDate = getOrderIsoDate(order.createdAt);
+    final rpcPayload = {
+      'p_idempotency_key': order.id,
+      'p_business_date_gregorian': isoDate,
+      'p_ethiopian_date': order.ethiopianDate,
+      'p_shift_type': order.shift.toLowerCase().contains('night') ? 'Night' : 'Day',
+      'p_order_type': order.orderType == 'Home' ? 'Home' : 'Takeaway',
+      'p_channel': order.channel == 'BEU Delivery' ? 'BEU Delivery' : 'In-Store',
+      'p_waiter_name': order.waiterName,
+      'p_payment_method': order.paymentMethod,
+      'p_beu_order_id': order.beuOrderId,
+      'p_adari_customer_name': order.waiterName,
+      'p_adari_phone': null,
+      'p_items': order.items
+          .map((i) => {
+                'id': i['id'],
+                'qty': i['qty'] ?? 1,
+                'name': i['name'],
+                'price': i['price'],
+              })
+          .toList(),
+    };
+
     try {
-      await client.from('orders').upsert(
-        [order.toDbRow()],
-        onConflict: 'id',
+      await OfflineOutbox.enqueue(
+        'rpc_place_order',
+        rpcPayload,
+        meta: {
+          'orderId': order.id,
+          'label': '${order.waiterName} (${order.totalAmount.toStringAsFixed(0)} ETB)',
+        },
+        executor: _rpcExecutor,
       );
       return true;
     } catch (_) {

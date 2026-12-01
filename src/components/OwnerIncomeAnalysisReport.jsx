@@ -85,7 +85,7 @@ export default function OwnerIncomeAnalysisReport({
         price: Number(item.price || 0),
         containerType: item.containerType || 'box',
         imageUrl: item.imageUrl || '',
-        emoji: item.emoji || (item.containerType === 'cup' ? '🥤' : '🥗')
+        emoji: item.emoji || (item.containerType === 'cup' ? '' : '')
       });
     });
     return Array.from(map.values());
@@ -487,7 +487,7 @@ export default function OwnerIncomeAnalysisReport({
             englishName: ref?.englishName || item.englishName || '',
             category: ref?.category || item.category || 'Food',
             imageUrl: ref?.imageUrl || item.imageUrl || '',
-            emoji: ref?.emoji || (ref?.containerType === 'cup' ? '🥤' : '🥗'),
+            emoji: ref?.emoji || (ref?.containerType === 'cup' ? '' : ''),
             qty: 0,
             revenue: 0,
             takeawayQty: 0,
@@ -512,7 +512,7 @@ export default function OwnerIncomeAnalysisReport({
           englishName: dm.englishName || '',
           category: ref?.category || 'Food',
           imageUrl: ref?.imageUrl || '',
-          emoji: ref?.emoji || '🥗',
+          emoji: ref?.emoji || '',
           qty: dm.incomeQty,
           revenue: roundPricePrecision(dm.incomeQty * Number(dm.price || 0)),
           takeawayQty: dm.incomeQty,
@@ -803,21 +803,21 @@ export default function OwnerIncomeAnalysisReport({
   // 1-Click Copy Daily Owner Brief
   const handleCopyBrief = () => {
     const brief = [
-      `📊 MARAKI JUICE & SALAD — OWNER BRIEF`,
-      `📅 Period: ${rangeTitle} (${shiftFilter === 'all' ? 'All Shifts' : shiftFilter})`,
-      `🍱 Food Boxes: ${metrics.totalBoxes} (${metrics.totalFoodRevenue.toLocaleString()} ETB)`,
-      `🧾 Kitchen Orders: ${metrics.totalOrdersCount} (☀️ ${metrics.dayOrdersCount} / 🌙 ${metrics.nightOrdersCount} / 🛵 ${metrics.beuFoodOrdersCount} BEU)`,
+      ` MARAKI JUICE & SALAD — OWNER BRIEF`,
+      ` Period: ${rangeTitle} (${shiftFilter === 'all' ? 'All Shifts' : shiftFilter})`,
+      ` Food Boxes: ${metrics.totalBoxes} (${metrics.totalFoodRevenue.toLocaleString()} ETB)`,
+      ` Kitchen Orders: ${metrics.totalOrdersCount} ( ${metrics.dayOrdersCount} /  ${metrics.nightOrdersCount} /  ${metrics.beuFoodOrdersCount} BEU)`,
       ...(metrics.beuFoodOrdersCount > 0
-        ? [`🛵 BEU Food (${metrics.beuFoodBoxes} boxes): Normal ${formatEtb(metrics.beuFoodNormalRevenue)} ETB • -15% Deduction: -${formatEtb(metrics.beuFoodDeduction)} ETB • Net BEU: ${formatEtb(metrics.beuFoodNetRevenue)} ETB`]
+        ? [` BEU Food (${metrics.beuFoodBoxes} boxes): Normal ${formatEtb(metrics.beuFoodNormalRevenue)} ETB • -15% Deduction: -${formatEtb(metrics.beuFoodDeduction)} ETB • Net BEU: ${formatEtb(metrics.beuFoodNetRevenue)} ETB`]
         : []),
-      `🥤 Juice Cups: ${metrics.totalJuiceCups} (${metrics.inHouseJuiceCups} in-house + ${metrics.totalBeuCups} beU)`,
-      `🛵 beU Cups Deduction: -${metrics.totalBeuDeduction.toLocaleString()} ETB`,
-      `💰 Gross Sales: ${metrics.totalGrossSales.toLocaleString()} ETB`,
-      `💸 Expenses (Shift + Owner): -${metrics.totalAllExpenses.toLocaleString()} ETB`,
-      `🏦 Bank Transfers: -${metrics.totalBankTransfers.toLocaleString()} ETB`,
+      ` Juice Cups: ${metrics.totalJuiceCups} (${metrics.inHouseJuiceCups} in-house + ${metrics.totalBeuCups} beU)`,
+      ` beU Cups Deduction: -${metrics.totalBeuDeduction.toLocaleString()} ETB`,
+      ` Gross Sales: ${metrics.totalGrossSales.toLocaleString()} ETB`,
+      ` Expenses (Shift + Owner): -${metrics.totalAllExpenses.toLocaleString()} ETB`,
+      ` Bank Transfers: -${metrics.totalBankTransfers.toLocaleString()} ETB`,
       `⏳ Pending New / Recovered: -${metrics.totalPendingDeducted.toLocaleString()} / +${metrics.totalRecoveredAdded.toLocaleString()} ETB`,
-      `💵 Physical Cash in Drawer: ${metrics.totalPhysicalCash.toLocaleString()} ETB`,
-      mismatchAlerts.length > 0 ? `🚨 ALARMS: ${mismatchAlerts.length} Chef-vs-Sheet Mismatch(es)!` : `✅ Chef vs Sheet Audit: Clean`
+      ` Physical Cash in Drawer: ${metrics.totalPhysicalCash.toLocaleString()} ETB`,
+      mismatchAlerts.length > 0 ? ` ALARMS: ${mismatchAlerts.length} Chef-vs-Sheet Mismatch(es)!` : ` Chef vs Sheet Audit: Clean`
     ].join('\n');
 
     navigator.clipboard?.writeText(brief).then(() => {
@@ -829,25 +829,25 @@ export default function OwnerIncomeAnalysisReport({
   const maxDailySales = Math.max(1, ...dailySeries.map(d => d.grossSales));
 
   return (
-    <div className="space-y-5 text-slate-800 antialiased font-sans">
+    <div className="space-y-5 text-zinc-800 antialiased font-sans">
       {/* 1. HEADER BAR */}
-      <div className="bg-white p-5 rounded-3xl border border-slate-200/80 shadow-sm flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-4">
+      <div className="bg-white p-5 rounded-lg border border-zinc-200/80  flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-4">
         <div className="flex items-center gap-3">
-          <div className="w-11 h-11 rounded-2xl bg-emerald-100 text-emerald-800 flex items-center justify-center text-xl font-black">
-            📈
+          <div className="w-11 h-11 rounded-md bg-zinc-100 text-zinc-950 flex items-center justify-center text-xl font-black">
+            
           </div>
           <div>
             <div className="flex items-center gap-2 flex-wrap">
-              <h1 className="text-lg sm:text-xl font-black text-slate-900 tracking-tight">
+              <h1 className="text-lg sm:text-xl font-black text-zinc-900 tracking-tight">
                 Deep Income Analysis & Separated Reports
               </h1>
               {mismatchAlerts.length > 0 && (
                 <span className="text-[10px] font-black uppercase bg-rose-600 text-white px-2.5 py-0.5 rounded-full animate-pulse">
-                  🚨 {mismatchAlerts.length} Mismatch Alarm
+                   {mismatchAlerts.length} Mismatch Alarm
                 </span>
               )}
             </div>
-            <p className="text-xs text-slate-500 font-bold mt-0.5">
+            <p className="text-xs text-zinc-500 font-bold mt-0.5">
               Calendar-filtered Cups, beU, Food, Separated Expenses, Pending Debts, Transfers & Chef Audit
             </p>
           </div>
@@ -857,9 +857,9 @@ export default function OwnerIncomeAnalysisReport({
           <button
             type="button"
             onClick={handleCopyBrief}
-            className="px-3.5 py-2 rounded-2xl bg-emerald-50 hover:bg-emerald-100 text-emerald-900 font-black text-xs flex items-center gap-1.5 border border-emerald-200 active:scale-95"
+            className="px-3.5 py-2 rounded-md bg-zinc-100 hover:bg-zinc-100 text-zinc-950 font-black text-xs flex items-center gap-1.5 border border-zinc-200 active:scale-95"
           >
-            {copiedBrief ? <Check className="w-3.5 h-3.5 text-emerald-700" /> : <Copy className="w-3.5 h-3.5 text-emerald-700" />}
+            {copiedBrief ? <Check className="w-3.5 h-3.5 text-zinc-950" /> : <Copy className="w-3.5 h-3.5 text-zinc-950" />}
             <span>{copiedBrief ? 'Copied Brief!' : 'Copy Brief'}</span>
           </button>
 
@@ -867,7 +867,7 @@ export default function OwnerIncomeAnalysisReport({
             <button
               type="button"
               onClick={onOpenShiftReconciliation}
-              className="px-3.5 py-2 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs flex items-center gap-1.5 shadow-sm active:scale-95"
+              className="px-3.5 py-2 rounded-md bg-zinc-950 hover:bg-zinc-800 text-white font-black text-xs flex items-center gap-1.5  active:scale-95"
             >
               <FileText className="w-3.5 h-3.5" />
               <span>Shift Reconciliation</span>
@@ -877,28 +877,28 @@ export default function OwnerIncomeAnalysisReport({
           <button
             type="button"
             onClick={handleExportCSV}
-            className="px-3.5 py-2 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-black text-xs flex items-center gap-1.5 border border-slate-200 active:scale-95"
+            className="px-3.5 py-2 rounded-md bg-zinc-100 hover:bg-zinc-200 text-zinc-800 font-black text-xs flex items-center gap-1.5 border border-zinc-200 active:scale-95"
           >
-            <Download className="w-3.5 h-3.5 text-emerald-700" />
+            <Download className="w-3.5 h-3.5 text-zinc-950" />
             <span>CSV</span>
           </button>
 
           <button
             type="button"
             onClick={() => window.print()}
-            className="px-3.5 py-2 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-black text-xs flex items-center gap-1.5 border border-slate-200 active:scale-95"
+            className="px-3.5 py-2 rounded-md bg-zinc-100 hover:bg-zinc-200 text-zinc-800 font-black text-xs flex items-center gap-1.5 border border-zinc-200 active:scale-95"
           >
-            <Printer className="w-3.5 h-3.5 text-emerald-700" />
+            <Printer className="w-3.5 h-3.5 text-zinc-950" />
             <span>Print</span>
           </button>
         </div>
       </div>
 
       {/* 2. CALENDAR & TIMEFRAME TOOLBAR */}
-      <div className="bg-white p-4 rounded-3xl border border-slate-200/80 shadow-sm space-y-3">
+      <div className="bg-white p-4 rounded-lg border border-zinc-200/80  space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
           {/* Time Range Buttons */}
-          <div className="flex flex-wrap items-center gap-1 bg-slate-100 p-1 rounded-2xl border border-slate-200">
+          <div className="flex flex-wrap items-center gap-1 bg-zinc-100 p-1 rounded-md border border-zinc-200">
             {[
               { id: 'daily', label: 'Daily', icon: Calendar },
               { id: 'weekly', label: 'Weekly (7d)', icon: BarChart3 },
@@ -911,8 +911,8 @@ export default function OwnerIncomeAnalysisReport({
                   key={tab.id}
                   type="button"
                   onClick={() => setTimeRange(tab.id)}
-                  className={`px-3.5 py-1.5 rounded-xl text-xs font-black transition-all flex items-center gap-1.5 ${
-                    timeRange === tab.id ? 'bg-emerald-600 text-white shadow-sm' : 'text-slate-600 hover:text-slate-900'
+                  className={`px-3.5 py-1.5 rounded-md text-xs font-black transition-all flex items-center gap-1.5 ${
+                    timeRange === tab.id ? 'bg-zinc-950 text-white ' : 'text-zinc-600 hover:text-zinc-900'
                   }`}
                 >
                   <Icon className="w-3.5 h-3.5" />
@@ -927,10 +927,10 @@ export default function OwnerIncomeAnalysisReport({
             <button
               type="button"
               onClick={() => setShowCalendarGrid(prev => !prev)}
-              className={`px-3 py-1.5 rounded-2xl text-xs font-black flex items-center gap-1.5 border transition-all ${
+              className={`px-3 py-1.5 rounded-md text-xs font-black flex items-center gap-1.5 border transition-all ${
                 showCalendarGrid
-                  ? 'bg-slate-900 text-white border-slate-900'
-                  : 'bg-emerald-50 text-emerald-900 border-emerald-200 hover:bg-emerald-100'
+                  ? 'bg-zinc-900 text-white border-zinc-900'
+                  : 'bg-zinc-100 text-zinc-950 border-zinc-200 hover:bg-zinc-100'
               }`}
             >
               <CalendarDays className="w-3.5 h-3.5" />
@@ -938,18 +938,18 @@ export default function OwnerIncomeAnalysisReport({
             </button>
 
             {/* Shift Filter */}
-            <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-2xl border border-slate-200 text-xs">
+            <div className="flex items-center gap-1 bg-zinc-100 p-1 rounded-md border border-zinc-200 text-xs">
               {[
                 { id: 'all', label: 'All Shifts' },
-                { id: 'Day', label: '☀️ Day' },
-                { id: 'Night', label: '🌙 Night' }
+                { id: 'Day', label: ' Day' },
+                { id: 'Night', label: ' Night' }
               ].map(sf => (
                 <button
                   key={sf.id}
                   type="button"
                   onClick={() => setShiftFilter(sf.id)}
-                  className={`px-2.5 py-1 rounded-xl font-black transition-all ${
-                    shiftFilter === sf.id ? 'bg-white text-emerald-900 shadow-2xs' : 'text-slate-600 hover:text-slate-900'
+                  className={`px-2.5 py-1 rounded-md font-black transition-all ${
+                    shiftFilter === sf.id ? 'bg-white text-zinc-950 ' : 'text-zinc-600 hover:text-zinc-900'
                   }`}
                 >
                   {sf.label}
@@ -960,22 +960,22 @@ export default function OwnerIncomeAnalysisReport({
         </div>
 
         {/* Date Picker Sub-Bar */}
-        <div className="pt-2 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3 text-xs">
+        <div className="pt-2 border-t border-zinc-100 flex flex-wrap items-center justify-between gap-3 text-xs">
           {timeRange === 'custom' ? (
             <div className="flex flex-wrap items-center gap-2">
-              <span className="text-slate-500 font-bold">From:</span>
+              <span className="text-zinc-500 font-bold">From:</span>
               <input
                 type="date"
                 value={customStartDate}
                 onChange={(e) => setCustomStartDate(e.target.value)}
-                className="bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1 font-bold text-slate-800 outline-none focus:border-emerald-500"
+                className="bg-zinc-50 border border-zinc-200 rounded-md px-2.5 py-1 font-bold text-zinc-800 outline-none focus:border-zinc-200"
               />
-              <span className="text-slate-500 font-bold">To:</span>
+              <span className="text-zinc-500 font-bold">To:</span>
               <input
                 type="date"
                 value={customEndDate}
                 onChange={(e) => setCustomEndDate(e.target.value)}
-                className="bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1 font-bold text-slate-800 outline-none focus:border-emerald-500"
+                className="bg-zinc-50 border border-zinc-200 rounded-md px-2.5 py-1 font-bold text-zinc-800 outline-none focus:border-zinc-200"
               />
             </div>
           ) : (
@@ -983,7 +983,7 @@ export default function OwnerIncomeAnalysisReport({
               <button
                 type="button"
                 onClick={() => handleShiftDate(-1)}
-                className="p-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl"
+                className="p-1.5 bg-zinc-100 hover:bg-zinc-200 text-zinc-700 rounded-md"
               >
                 <ChevronLeft className="w-4 h-4" />
               </button>
@@ -994,12 +994,12 @@ export default function OwnerIncomeAnalysisReport({
                   setSelectedDate(e.target.value);
                   if (e.target.value) setCalendarMonth(e.target.value.slice(0, 7));
                 }}
-                className="bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1 font-bold text-slate-800 outline-none focus:border-emerald-500"
+                className="bg-zinc-50 border border-zinc-200 rounded-md px-2.5 py-1 font-bold text-zinc-800 outline-none focus:border-zinc-200"
               />
               <button
                 type="button"
                 onClick={() => handleShiftDate(1)}
-                className="p-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl"
+                className="p-1.5 bg-zinc-100 hover:bg-zinc-200 text-zinc-700 rounded-md"
               >
                 <ChevronRight className="w-4 h-4" />
               </button>
@@ -1010,23 +1010,23 @@ export default function OwnerIncomeAnalysisReport({
                   setSelectedDate(today);
                   setCalendarMonth(today.slice(0, 7));
                 }}
-                className="px-2.5 py-1 bg-slate-100 hover:bg-emerald-50 text-emerald-800 rounded-xl font-black text-[11px] border border-slate-200"
+                className="px-2.5 py-1 bg-zinc-100 hover:bg-zinc-100 text-zinc-950 rounded-md font-black text-[11px] border border-zinc-200"
               >
                 Today
               </button>
             </div>
           )}
 
-          <div className="text-xs text-slate-500 font-bold">
+          <div className="text-xs text-zinc-500 font-bold">
             <span>Active Period: </span>
-            <strong className="text-emerald-800">{rangeTitle}</strong>
-            <span className="ml-2 text-slate-400">({metrics.settlementsCount} shifts • {metrics.totalOrdersCount} orders)</span>
+            <strong className="text-zinc-950">{rangeTitle}</strong>
+            <span className="ml-2 text-zinc-400">({metrics.settlementsCount} shifts • {metrics.totalOrdersCount} orders)</span>
           </div>
         </div>
 
         {/* EXPANDABLE INTERACTIVE VISUAL CALENDAR */}
         {showCalendarGrid && (
-          <div className="mt-3 pt-3 border-t border-slate-200 space-y-3">
+          <div className="mt-3 pt-3 border-t border-zinc-200 space-y-3">
             <div className="flex items-center justify-between">
               <button
                 type="button"
@@ -1035,17 +1035,17 @@ export default function OwnerIncomeAnalysisReport({
                   const d = new Date(y, m - 2, 1);
                   setCalendarMonth(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`);
                 }}
-                className="px-2.5 py-1 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-black"
+                className="px-2.5 py-1 rounded-md bg-zinc-100 hover:bg-zinc-200 text-xs font-black"
               >
                 ← Prev Month
               </button>
               <div className="text-center">
-                <h4 className="text-sm font-black text-slate-900">
+                <h4 className="text-sm font-black text-zinc-900">
                   {new Date(`${calendarMonth}-15T12:00:00`).toLocaleString('en-US', { month: 'long', year: 'numeric' })}
                 </h4>
-                <div className="flex items-center justify-center gap-3 text-[10px] font-bold text-slate-500 mt-0.5">
-                  <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-emerald-500 inline-block" /> Reconciled</span>
-                  <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-sky-500 inline-block" /> Orders</span>
+                <div className="flex items-center justify-center gap-3 text-[10px] font-bold text-zinc-500 mt-0.5">
+                  <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-zinc-200 inline-block" /> Reconciled</span>
+                  <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-zinc-200 inline-block" /> Orders</span>
                   <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-rose-600 inline-block" /> Mismatch Alarm</span>
                 </div>
               </div>
@@ -1056,20 +1056,20 @@ export default function OwnerIncomeAnalysisReport({
                   const d = new Date(y, m, 1);
                   setCalendarMonth(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`);
                 }}
-                className="px-2.5 py-1 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-black"
+                className="px-2.5 py-1 rounded-md bg-zinc-100 hover:bg-zinc-200 text-xs font-black"
               >
                 Next Month →
               </button>
             </div>
 
-            <div className="grid grid-cols-7 gap-1.5 text-center text-[10px] font-black text-slate-400 uppercase">
+            <div className="grid grid-cols-7 gap-1.5 text-center text-[10px] font-black text-zinc-400 uppercase">
               {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map(d => (
                 <div key={d} className="py-1">{d}</div>
               ))}
             </div>
             <div className="grid grid-cols-7 gap-1.5">
               {calendarDays.map((cell, idx) => {
-                if (!cell) return <div key={`empty-${idx}`} className="h-14 rounded-xl bg-slate-50/40" />;
+                if (!cell) return <div key={`empty-${idx}`} className="h-14 rounded-md bg-zinc-50/40" />;
                 const isSelected = cell.iso === selectedDate;
                 return (
                   <button
@@ -1079,25 +1079,25 @@ export default function OwnerIncomeAnalysisReport({
                       setSelectedDate(cell.iso);
                       if (timeRange === 'custom') setTimeRange('daily');
                     }}
-                    className={`h-14 rounded-xl p-1.5 border text-left flex flex-col justify-between transition-all ${
+                    className={`h-14 rounded-md p-1.5 border text-left flex flex-col justify-between transition-all ${
                       isSelected
-                        ? 'bg-emerald-600 text-white border-emerald-700 shadow-md'
+                        ? 'bg-zinc-950 text-white border-zinc-200 '
                         : cell.activity?.mismatch
                           ? 'bg-rose-50 border-rose-300 hover:border-rose-500'
                           : cell.activity
-                            ? 'bg-emerald-50/60 border-emerald-200 hover:border-emerald-400'
-                            : 'bg-white border-slate-200 hover:border-slate-300'
+                            ? 'bg-zinc-100/60 border-zinc-200 hover:border-zinc-200'
+                            : 'bg-white border-zinc-200 hover:border-zinc-300'
                     }`}
                   >
                     <div className="flex items-center justify-between w-full">
                       <span className="text-xs font-black">{cell.day}</span>
                       <div className="flex items-center gap-0.5">
-                        {cell.activity?.settlements > 0 && <span className={`w-1.5 h-1.5 rounded-full ${isSelected ? 'bg-white' : 'bg-emerald-500'}`} />}
-                        {cell.activity?.orders > 0 && <span className={`w-1.5 h-1.5 rounded-full ${isSelected ? 'bg-emerald-200' : 'bg-sky-500'}`} />}
+                        {cell.activity?.settlements > 0 && <span className={`w-1.5 h-1.5 rounded-full ${isSelected ? 'bg-white' : 'bg-zinc-200'}`} />}
+                        {cell.activity?.orders > 0 && <span className={`w-1.5 h-1.5 rounded-full ${isSelected ? 'bg-zinc-200' : 'bg-zinc-200'}`} />}
                         {cell.activity?.mismatch && <span className="w-2 h-2 rounded-full bg-rose-600 animate-pulse" />}
                       </div>
                     </div>
-                    <span className={`text-[9px] font-bold truncate block ${isSelected ? 'text-emerald-100' : 'text-slate-400'}`}>
+                    <span className={`text-[9px] font-bold truncate block ${isSelected ? 'text-zinc-400' : 'text-zinc-400'}`}>
                       {cell.ethShort}
                     </span>
                   </button>
@@ -1109,37 +1109,37 @@ export default function OwnerIncomeAnalysisReport({
       </div>
 
       {/* 3. SEPARATED DEEP-DIVE SUB-NAVIGATION */}
-      <div className="bg-white p-2 rounded-2xl border border-slate-200/80 shadow-xs flex items-center gap-1.5 overflow-x-auto">
+      <div className="bg-white p-2 rounded-md border border-zinc-200/80  flex items-center gap-1.5 overflow-x-auto">
         {[
-          { id: 'overview', label: '📈 Overview & Cash Flow', badge: mismatchAlerts.length > 0 ? `${mismatchAlerts.length} 🚨` : null, alert: mismatchAlerts.length > 0 },
-          { id: 'cups', label: '🥤 Juice Cups', badge: metrics.totalJuiceCups },
-          { id: 'beu', label: '🛵 BEU Delivery', badge: metrics.beuFoodOrdersCount + metrics.totalBeuCups },
-          { id: 'food', label: '🏆 Most Ordered & Food', badge: metrics.mostOrderedDishes.length || metrics.totalBoxes },
-          { id: 'expenses', label: '💸 Expenses (Salary/Utils)', badge: combinedExpenses.length },
+          { id: 'overview', label: ' Overview & Cash Flow', badge: mismatchAlerts.length > 0 ? `${mismatchAlerts.length} ` : null, alert: mismatchAlerts.length > 0 },
+          { id: 'cups', label: ' Juice Cups', badge: metrics.totalJuiceCups },
+          { id: 'beu', label: ' BEU Delivery', badge: metrics.beuFoodOrdersCount + metrics.totalBeuCups },
+          { id: 'food', label: ' Most Ordered & Food', badge: metrics.mostOrderedDishes.length || metrics.totalBoxes },
+          { id: 'expenses', label: ' Expenses (Salary/Utils)', badge: combinedExpenses.length },
           { id: 'pending', label: '⏳ Pending & Waiters', badge: filteredPendingDebts.length },
-          { id: 'settlements', label: '🏦 Transfers & Day Closes', badge: filteredSettlements.length },
-          ...(ordersAuditContent ? [{ id: 'orders', label: '🧾 Orders Log', badge: resolvedOrders.length }] : [])
+          { id: 'settlements', label: ' Transfers & Day Closes', badge: filteredSettlements.length },
+          ...(ordersAuditContent ? [{ id: 'orders', label: ' Orders Log', badge: resolvedOrders.length }] : [])
         ].map(tab => (
           <button
             key={tab.id}
             type="button"
             onClick={() => setSubView(tab.id)}
-            className={`px-3.5 py-2 rounded-xl text-xs font-black whitespace-nowrap transition-all flex items-center gap-1.5 ${
+            className={`px-3.5 py-2 rounded-md text-xs font-black whitespace-nowrap transition-all flex items-center gap-1.5 ${
               subView === tab.id
-                ? 'bg-slate-900 text-white shadow-sm'
+                ? 'bg-zinc-900 text-white '
                 : tab.alert
                   ? 'bg-rose-50 text-rose-700 hover:bg-rose-100'
-                  : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                  : 'text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900'
             }`}
           >
             <span>{tab.label}</span>
             {tab.badge !== null && tab.badge !== undefined && (
               <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-black ${
                 subView === tab.id
-                  ? 'bg-emerald-500 text-white'
+                  ? 'bg-zinc-200 text-white'
                   : tab.alert
                     ? 'bg-rose-600 text-white'
-                    : 'bg-slate-200 text-slate-700'
+                    : 'bg-zinc-200 text-zinc-700'
               }`}>
                 {tab.badge}
               </span>
@@ -1155,25 +1155,25 @@ export default function OwnerIncomeAnalysisReport({
         <div className="space-y-5">
           {/* Mismatch Alarm Banner if any shift in period had a Chef vs Sheet mismatch */}
           {mismatchAlerts.length > 0 && (
-            <div className="bg-rose-50 border-2 border-rose-500 rounded-3xl p-4 space-y-2 shadow-sm">
+            <div className="bg-rose-50 border-2 border-rose-500 rounded-lg p-4 space-y-2 ">
               <div className="flex items-center justify-between flex-wrap gap-2">
                 <div className="flex items-center gap-2 text-rose-900">
                   <BellRing className="w-5 h-5 text-rose-600 animate-pulse" />
                   <h3 className="text-sm font-black">
-                    🚨 RED ALARM: {mismatchAlerts.length} Shift(s) Have Waiter/Income Sheet ≠ Chef Sent Orders!
+                     RED ALARM: {mismatchAlerts.length} Shift(s) Have Waiter/Income Sheet ≠ Chef Sent Orders!
                   </h3>
                 </div>
                 <button
                   type="button"
                   onClick={() => setSubView('food')}
-                  className="px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-black"
+                  className="px-3 py-1.5 rounded-md bg-rose-600 hover:bg-rose-700 text-white text-xs font-black"
                 >
                   Inspect Mismatches →
                 </button>
               </div>
               <div className="flex flex-wrap gap-2">
                 {mismatchAlerts.map(({ settlement, comparison }) => (
-                  <div key={settlement.id} className="bg-white border border-rose-200 px-3 py-2 rounded-xl text-xs font-bold text-rose-900">
+                  <div key={settlement.id} className="bg-white border border-rose-200 px-3 py-2 rounded-md text-xs font-bold text-rose-900">
                     <strong>{settlement.date} ({settlement.shift})</strong>: Chef sent {comparison.chefTotalFood} vs Sheet {comparison.incomeSheetTotal} ({comparison.dishDiffs?.length || 0} dish diffs)
                   </div>
                 ))}
@@ -1183,65 +1183,65 @@ export default function OwnerIncomeAnalysisReport({
 
           {/* ALL INCOMES BREAKDOWN + NET PROFIT (BEU + FOOD + JUICE - EXPENSES = PROFIT) */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            <div onClick={() => setSubView('beu')} className="cursor-pointer bg-white p-5 rounded-3xl border border-teal-200 hover:border-teal-400 shadow-xs space-y-2 transition-all">
-              <div className="flex items-center justify-between text-slate-500 text-xs font-bold">
-                <span className="flex items-center gap-1.5"><Truck className="w-4 h-4 text-teal-600" /> BEU Income (Net)</span>
-                <span className="text-[10px] px-2 py-0.5 rounded-full bg-teal-50 text-teal-800 font-black">
+            <div onClick={() => setSubView('beu')} className="cursor-pointer bg-white p-5 rounded-lg border border-zinc-200 hover:border-zinc-200  space-y-2 transition-all">
+              <div className="flex items-center justify-between text-zinc-500 text-xs font-bold">
+                <span className="flex items-center gap-1.5"><Truck className="w-4 h-4 text-zinc-950" /> BEU Income (Net)</span>
+                <span className="text-[10px] px-2 py-0.5 rounded-full bg-zinc-100 text-zinc-950 font-black">
                   {metrics.beuFoodOrdersCount} food • {metrics.totalBeuCups} cups
                 </span>
               </div>
-              <p className="text-2xl sm:text-3xl font-black text-teal-800 tabular-nums">
-                {formatEtb(metrics.totalBeuCombinedNet)} <span className="text-xs text-slate-400 font-bold">ETB</span>
+              <p className="text-2xl sm:text-3xl font-black text-zinc-950 tabular-nums">
+                {formatEtb(metrics.totalBeuCombinedNet)} <span className="text-xs text-zinc-400 font-bold">ETB</span>
               </p>
-              <div className="pt-2 border-t border-slate-100 text-[11px] text-slate-500 flex justify-between gap-1">
+              <div className="pt-2 border-t border-zinc-100 text-[11px] text-zinc-500 flex justify-between gap-1">
                 <span>Food 85% / Cups:</span>
-                <strong className="text-teal-800 font-black">
+                <strong className="text-zinc-950 font-black">
                   {formatEtb(metrics.beuFoodNetRevenue)} • {formatEtb(metrics.expectedBeuNetPayout)}
                 </strong>
               </div>
             </div>
 
-            <div onClick={() => setSubView('food')} className="cursor-pointer bg-white p-5 rounded-3xl border border-emerald-200 hover:border-emerald-400 shadow-xs space-y-2 transition-all">
-              <div className="flex items-center justify-between text-slate-500 text-xs font-bold">
-                <span className="flex items-center gap-1.5"><Package className="w-4 h-4 text-emerald-600" /> Food Income</span>
-                <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-800 font-black">
+            <div onClick={() => setSubView('food')} className="cursor-pointer bg-white p-5 rounded-lg border border-zinc-200 hover:border-zinc-200  space-y-2 transition-all">
+              <div className="flex items-center justify-between text-zinc-500 text-xs font-bold">
+                <span className="flex items-center gap-1.5"><Package className="w-4 h-4 text-zinc-950" /> Food Income</span>
+                <span className="text-[10px] px-2 py-0.5 rounded-full bg-zinc-100 text-zinc-950 font-black">
                   {metrics.totalBoxes} boxes • Top Dish
                 </span>
               </div>
-              <p className="text-2xl sm:text-3xl font-black text-slate-900 tabular-nums">
-                {formatEtb(metrics.totalFoodIncomeAll)} <span className="text-xs text-slate-400 font-bold">ETB</span>
+              <p className="text-2xl sm:text-3xl font-black text-zinc-900 tabular-nums">
+                {formatEtb(metrics.totalFoodIncomeAll)} <span className="text-xs text-zinc-400 font-bold">ETB</span>
               </p>
-              <div className="pt-2 border-t border-slate-100 text-[11px] text-slate-500 flex justify-between">
+              <div className="pt-2 border-t border-zinc-100 text-[11px] text-zinc-500 flex justify-between">
                 <span>Settled / Live Chef:</span>
-                <strong className="text-emerald-800 font-black">{formatEtb(metrics.totalFoodRevenue)} • {formatEtb(metrics.unsavedInStoreFoodIncome)}</strong>
+                <strong className="text-zinc-950 font-black">{formatEtb(metrics.totalFoodRevenue)} • {formatEtb(metrics.unsavedInStoreFoodIncome)}</strong>
               </div>
             </div>
 
-            <div onClick={() => setSubView('cups')} className="cursor-pointer bg-white p-5 rounded-3xl border border-slate-200 hover:border-emerald-400 shadow-xs space-y-2 transition-all">
-              <div className="flex items-center justify-between text-slate-500 text-xs font-bold">
-                <span className="flex items-center gap-1.5"><Coffee className="w-4 h-4 text-emerald-600" /> Juice Income</span>
-                <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-800 font-black">{metrics.totalJuiceCups} cups @ {effectiveJuicePrice}</span>
+            <div onClick={() => setSubView('cups')} className="cursor-pointer bg-white p-5 rounded-lg border border-zinc-200 hover:border-zinc-200  space-y-2 transition-all">
+              <div className="flex items-center justify-between text-zinc-500 text-xs font-bold">
+                <span className="flex items-center gap-1.5"><Coffee className="w-4 h-4 text-zinc-950" /> Juice Income</span>
+                <span className="text-[10px] px-2 py-0.5 rounded-full bg-zinc-100 text-zinc-950 font-black">{metrics.totalJuiceCups} cups @ {effectiveJuicePrice}</span>
               </div>
-              <p className="text-2xl sm:text-3xl font-black text-slate-900 tabular-nums">
-                {formatEtb(metrics.totalInHouseJuiceRevenue)} <span className="text-xs text-slate-400 font-bold">ETB</span>
+              <p className="text-2xl sm:text-3xl font-black text-zinc-900 tabular-nums">
+                {formatEtb(metrics.totalInHouseJuiceRevenue)} <span className="text-xs text-zinc-400 font-bold">ETB</span>
               </p>
-              <div className="pt-2 border-t border-slate-100 text-[11px] text-slate-500 flex justify-between">
+              <div className="pt-2 border-t border-zinc-100 text-[11px] text-zinc-500 flex justify-between">
                 <span>In-House ({metrics.inHouseJuiceCups}) / BEU ({metrics.totalBeuCups}):</span>
-                <strong className="text-slate-700 font-black">{formatEtb(metrics.grossJuiceRevenue)} gross</strong>
+                <strong className="text-zinc-700 font-black">{formatEtb(metrics.grossJuiceRevenue)} gross</strong>
               </div>
             </div>
 
-            <div onClick={() => setSubView('expenses')} className="cursor-pointer bg-emerald-50 p-5 rounded-3xl border-2 border-emerald-400 shadow-xs space-y-2 transition-all">
-              <div className="flex items-center justify-between text-emerald-900 text-xs font-black">
-                <span className="flex items-center gap-1.5"><TrendingUp className="w-4 h-4 text-emerald-700" /> Combined Total Income</span>
-                <span className="text-[10px] px-2 py-0.5 rounded-full bg-white text-emerald-800 font-black">{metrics.totalOrdersCount} orders</span>
+            <div onClick={() => setSubView('expenses')} className="cursor-pointer bg-zinc-100 p-5 rounded-lg border-2 border-zinc-200  space-y-2 transition-all">
+              <div className="flex items-center justify-between text-zinc-950 text-xs font-black">
+                <span className="flex items-center gap-1.5"><TrendingUp className="w-4 h-4 text-zinc-950" /> Combined Total Income</span>
+                <span className="text-[10px] px-2 py-0.5 rounded-full bg-white text-zinc-950 font-black">{metrics.totalOrdersCount} orders</span>
               </div>
-              <p className="text-2xl sm:text-3xl font-black text-emerald-950 tabular-nums">
-                {formatEtb(metrics.totalCombinedAllIncome)} <span className="text-xs text-emerald-700 font-bold">ETB</span>
+              <p className="text-2xl sm:text-3xl font-black text-zinc-950 tabular-nums">
+                {formatEtb(metrics.totalCombinedAllIncome)} <span className="text-xs text-zinc-950 font-bold">ETB</span>
               </p>
-              <div className="pt-2 border-t border-emerald-200/70 text-[11px] flex justify-between">
-                <span className="text-emerald-800 font-bold">Net Profit (−Exp):</span>
-                <strong className={`font-black ${metrics.estimatedNetProfit >= 0 ? 'text-emerald-900' : 'text-rose-700'}`}>
+              <div className="pt-2 border-t border-zinc-200/70 text-[11px] flex justify-between">
+                <span className="text-zinc-950 font-bold">Net Profit (−Exp):</span>
+                <strong className={`font-black ${metrics.estimatedNetProfit >= 0 ? 'text-zinc-950' : 'text-rose-700'}`}>
                   {formatEtb(metrics.estimatedNetProfit)} ETB
                 </strong>
               </div>
@@ -1250,15 +1250,15 @@ export default function OwnerIncomeAnalysisReport({
 
           {/* TOP MOST-ORDERED DISHES QUICK WIDGET */}
           {metrics.mostOrderedDishes.length > 0 && (
-            <div className="bg-white p-5 rounded-3xl border border-slate-200 shadow-xs space-y-3">
+            <div className="bg-white p-5 rounded-lg border border-zinc-200  space-y-3">
               <div className="flex items-center justify-between gap-2">
-                <h3 className="text-sm font-black text-slate-900 flex items-center gap-2">
-                  <span>🏆 Top Ordered Foods & Drinks ({rangeTitle})</span>
+                <h3 className="text-sm font-black text-zinc-900 flex items-center gap-2">
+                  <span> Top Ordered Foods & Drinks ({rangeTitle})</span>
                 </h3>
                 <button
                   type="button"
                   onClick={() => setSubView('food')}
-                  className="text-xs font-black text-emerald-700 hover:underline"
+                  className="text-xs font-black text-zinc-950 hover:underline"
                 >
                   Full Most-Ordered Analysis →
                 </button>
@@ -1267,8 +1267,8 @@ export default function OwnerIncomeAnalysisReport({
                 {metrics.mostOrderedDishes.slice(0, 5).map((dish, idx) => {
                   const pct = metrics.totalOrderedUnits > 0 ? Math.round((dish.qty / metrics.totalOrderedUnits) * 100) : 0;
                   return (
-                    <div key={dish.id} className={`p-3 rounded-2xl border flex items-center gap-2.5 ${idx === 0 ? 'bg-amber-50/70 border-amber-300' : 'bg-slate-50 border-slate-200'}`}>
-                      <div className="w-10 h-10 rounded-xl bg-white border border-slate-200 overflow-hidden flex items-center justify-center shrink-0">
+                    <div key={dish.id} className={`p-3 rounded-md border flex items-center gap-2.5 ${idx === 0 ? 'bg-amber-50/70 border-amber-300' : 'bg-zinc-50 border-zinc-200'}`}>
+                      <div className="w-10 h-10 rounded-md bg-white border border-zinc-200 overflow-hidden flex items-center justify-center shrink-0">
                         {dish.imageUrl ? (
                           <img src={dish.imageUrl} alt={dish.name} className="w-full h-full object-cover" />
                         ) : (
@@ -1277,11 +1277,11 @@ export default function OwnerIncomeAnalysisReport({
                       </div>
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center justify-between gap-1">
-                          <span className="text-[10px] font-black text-emerald-700">#{idx + 1}</span>
-                          <span className="text-[10px] font-black text-slate-500">{pct}% share</span>
+                          <span className="text-[10px] font-black text-zinc-950">#{idx + 1}</span>
+                          <span className="text-[10px] font-black text-zinc-500">{pct}% share</span>
                         </div>
-                        <p className="text-xs font-black text-slate-900 truncate">{dish.name}</p>
-                        <p className="text-[11px] font-bold text-slate-600">{dish.qty} ordered • {formatEtb(dish.revenue)} ETB</p>
+                        <p className="text-xs font-black text-zinc-900 truncate">{dish.name}</p>
+                        <p className="text-[11px] font-bold text-zinc-600">{dish.qty} ordered • {formatEtb(dish.revenue)} ETB</p>
                       </div>
                     </div>
                   );
@@ -1292,11 +1292,11 @@ export default function OwnerIncomeAnalysisReport({
 
           {/* DAILY REVENUE TREND BAR CHART (when multiple days in range) */}
           {dailySeries.length > 0 && (
-            <div className="bg-white p-5 rounded-3xl border border-slate-200 shadow-xs space-y-4">
+            <div className="bg-white p-5 rounded-lg border border-zinc-200  space-y-4">
               <div className="flex items-center justify-between">
-                <h3 className="text-sm font-black text-slate-900">Daily Sales vs Expenses Trend ({dailySeries.length} active days)</h3>
+                <h3 className="text-sm font-black text-zinc-900">Daily Sales vs Expenses Trend ({dailySeries.length} active days)</h3>
                 <div className="flex items-center gap-3 text-[11px] font-bold">
-                  <span className="flex items-center gap-1 text-emerald-700"><span className="w-2.5 h-2.5 rounded bg-emerald-500 inline-block" /> Gross Sales</span>
+                  <span className="flex items-center gap-1 text-zinc-950"><span className="w-2.5 h-2.5 rounded bg-zinc-200 inline-block" /> Gross Sales</span>
                   <span className="flex items-center gap-1 text-rose-600"><span className="w-2.5 h-2.5 rounded bg-rose-400 inline-block" /> Expenses</span>
                 </div>
               </div>
@@ -1312,14 +1312,14 @@ export default function OwnerIncomeAnalysisReport({
                       className="flex-1 min-w-[52px] flex flex-col items-center gap-1 group"
                       title={`${d.date}: Sales ${d.grossSales.toLocaleString()} ETB | Expenses ${d.expenses.toLocaleString()} ETB`}
                     >
-                      <span className="text-[9px] font-black text-slate-500 group-hover:text-emerald-700">
+                      <span className="text-[9px] font-black text-zinc-500 group-hover:text-zinc-950">
                         {d.grossSales > 0 ? `${Math.round(d.grossSales / 1000)}k` : '0'}
                       </span>
-                      <div className="w-full h-24 bg-slate-50 rounded-xl flex items-end justify-center gap-1 px-1.5 border border-slate-100 group-hover:border-emerald-300">
-                        <div className="w-3 bg-emerald-500 rounded-t-md transition-all" style={{ height: `${salesPct}%` }} />
+                      <div className="w-full h-24 bg-zinc-50 rounded-md flex items-end justify-center gap-1 px-1.5 border border-zinc-100 group-hover:border-zinc-200">
+                        <div className="w-3 bg-zinc-200 rounded-t-md transition-all" style={{ height: `${salesPct}%` }} />
                         {d.expenses > 0 && <div className="w-2 bg-rose-400 rounded-t-md transition-all" style={{ height: `${Math.max(4, expPct)}%` }} />}
                       </div>
-                      <span className="text-[9px] font-bold text-slate-500 truncate w-full text-center">{d.date.slice(5)}</span>
+                      <span className="text-[9px] font-bold text-zinc-500 truncate w-full text-center">{d.date.slice(5)}</span>
                     </button>
                   );
                 })}
@@ -1328,58 +1328,58 @@ export default function OwnerIncomeAnalysisReport({
           )}
 
           {/* FINANCIAL AUDIT & TRUE NET PROFIT CARD */}
-          <div className="bg-white dark:bg-slate-900 text-slate-900 dark:text-white rounded-3xl p-6 shadow-sm border border-slate-200 dark:border-slate-800 space-y-5">
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 dark:border-white/15 pb-4">
+          <div className="bg-white  text-zinc-900  rounded-lg p-6  border border-zinc-200  space-y-5">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-200  pb-4">
               <div>
                 <h2 className="text-base sm:text-lg font-black tracking-tight">Financial Cash Flow & Estimated Net Profit</h2>
-                <p className="text-xs text-slate-500 dark:text-emerald-200/80 font-bold">{rangeTitle} • {metrics.settlementsCount} reconciled shifts</p>
+                <p className="text-xs text-zinc-500  font-bold">{rangeTitle} • {metrics.settlementsCount} reconciled shifts</p>
               </div>
-              <span className="px-3 py-1 bg-emerald-500/15 border border-emerald-500/30 rounded-full text-xs font-black text-emerald-700 dark:text-emerald-200">
+              <span className="px-3 py-1 bg-zinc-200/15 border border-zinc-200/30 rounded-full text-xs font-black text-zinc-950 ">
                 Drawer Cash + Net Profit
               </span>
             </div>
 
             <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 text-xs">
-              <div className="bg-slate-50 dark:bg-white/10 p-3.5 rounded-2xl border border-slate-200 dark:border-white/10">
-                <span className="text-[10px] text-slate-500 dark:text-emerald-200 block font-bold">Combined Income (All Channels)</span>
+              <div className="bg-zinc-50  p-3.5 rounded-md border border-zinc-200 ">
+                <span className="text-[10px] text-zinc-500  block font-bold">Combined Income (All Channels)</span>
                 <span className="text-base font-black tabular-nums mt-1 block">{formatEtb(metrics.totalCombinedAllIncome)} ETB</span>
               </div>
-              <div className="bg-rose-50 dark:bg-white/10 p-3.5 rounded-2xl border border-rose-200 dark:border-white/10">
-                <span className="text-[10px] text-rose-600 dark:text-rose-300 block font-bold">Salary + Utilities + Rent</span>
-                <span className="text-base font-black text-rose-700 dark:text-rose-200 tabular-nums mt-1 block">-{(metrics.ownerSalaryExp + metrics.ownerUtilitiesExp + metrics.ownerRentExp).toLocaleString()} ETB</span>
+              <div className="bg-rose-50  p-3.5 rounded-md border border-rose-200 ">
+                <span className="text-[10px] text-rose-600  block font-bold">Salary + Utilities + Rent</span>
+                <span className="text-base font-black text-rose-700  tabular-nums mt-1 block">-{(metrics.ownerSalaryExp + metrics.ownerUtilitiesExp + metrics.ownerRentExp).toLocaleString()} ETB</span>
               </div>
-              <div className="bg-rose-50 dark:bg-white/10 p-3.5 rounded-2xl border border-rose-200 dark:border-white/10">
-                <span className="text-[10px] text-rose-600 dark:text-rose-300 block font-bold">All Expenses (Total)</span>
-                <span className="text-base font-black text-rose-700 dark:text-rose-200 tabular-nums mt-1 block">-{(metrics.totalAllExpenses + metrics.periodPackagingSpend).toLocaleString()} ETB</span>
+              <div className="bg-rose-50  p-3.5 rounded-md border border-rose-200 ">
+                <span className="text-[10px] text-rose-600  block font-bold">All Expenses (Total)</span>
+                <span className="text-base font-black text-rose-700  tabular-nums mt-1 block">-{(metrics.totalAllExpenses + metrics.periodPackagingSpend).toLocaleString()} ETB</span>
               </div>
-              <div className="bg-slate-50 dark:bg-white/10 p-3.5 rounded-2xl border border-slate-200 dark:border-white/10">
-                <span className="text-[10px] text-slate-500 dark:text-emerald-200 block font-bold">Bank Transfers</span>
-                <span className="text-base font-black text-emerald-700 dark:text-emerald-200 tabular-nums mt-1 block">-{metrics.totalBankTransfers.toLocaleString()} ETB</span>
+              <div className="bg-zinc-50  p-3.5 rounded-md border border-zinc-200 ">
+                <span className="text-[10px] text-zinc-500  block font-bold">Bank Transfers</span>
+                <span className="text-base font-black text-zinc-950  tabular-nums mt-1 block">-{metrics.totalBankTransfers.toLocaleString()} ETB</span>
               </div>
-              <div className="bg-emerald-50 dark:bg-white/10 p-3.5 rounded-2xl border border-emerald-200 dark:border-white/10">
-                <span className="text-[10px] text-emerald-700 dark:text-emerald-200 block font-bold">Recovered Debts</span>
-                <span className="text-base font-black text-emerald-700 dark:text-emerald-300 tabular-nums mt-1 block">+{metrics.totalRecoveredAdded.toLocaleString()} ETB</span>
+              <div className="bg-zinc-100  p-3.5 rounded-md border border-zinc-200 ">
+                <span className="text-[10px] text-zinc-950  block font-bold">Recovered Debts</span>
+                <span className="text-base font-black text-zinc-950  tabular-nums mt-1 block">+{metrics.totalRecoveredAdded.toLocaleString()} ETB</span>
               </div>
-              <div className="bg-rose-50 dark:bg-white/10 p-3.5 rounded-2xl border border-rose-200 dark:border-white/10">
-                <span className="text-[10px] text-rose-600 dark:text-rose-300 block font-bold">New Pending Debt</span>
-                <span className="text-base font-black text-rose-700 dark:text-rose-200 tabular-nums mt-1 block">-{metrics.totalPendingDeducted.toLocaleString()} ETB</span>
+              <div className="bg-rose-50  p-3.5 rounded-md border border-rose-200 ">
+                <span className="text-[10px] text-rose-600  block font-bold">New Pending Debt</span>
+                <span className="text-base font-black text-rose-700  tabular-nums mt-1 block">-{metrics.totalPendingDeducted.toLocaleString()} ETB</span>
               </div>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div className="bg-emerald-50 dark:bg-white/15 rounded-2xl p-4 border border-emerald-200 dark:border-emerald-400/30">
-                <span className="text-[11px] font-black uppercase tracking-wider text-emerald-800 dark:text-emerald-200 block">
+              <div className="bg-zinc-100  rounded-md p-4 border border-zinc-200 ">
+                <span className="text-[11px] font-black uppercase tracking-wider text-zinc-950  block">
                   Physical Cash Collected in Drawer
                 </span>
-                <p className="text-3xl font-black text-slate-900 dark:text-white tabular-nums mt-1">
-                  {metrics.totalPhysicalCash.toLocaleString()} <span className="text-sm text-emerald-600 dark:text-emerald-300">ETB</span>
+                <p className="text-3xl font-black text-zinc-900  tabular-nums mt-1">
+                  {metrics.totalPhysicalCash.toLocaleString()} <span className="text-sm text-zinc-950 ">ETB</span>
                 </p>
               </div>
-              <div className="bg-slate-50 dark:bg-white/10 rounded-2xl p-4 border border-slate-200 dark:border-white/15">
-                <span className="text-[11px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-300 block">
+              <div className="bg-zinc-50  rounded-md p-4 border border-zinc-200 ">
+                <span className="text-[11px] font-black uppercase tracking-wider text-zinc-500  block">
                   Estimated Net Profit (All Income − Expenses & Salary/Utils − Restock)
                 </span>
-                <p className={`text-3xl font-black tabular-nums mt-1 ${metrics.estimatedNetProfit >= 0 ? 'text-emerald-600 dark:text-emerald-300' : 'text-rose-600 dark:text-rose-300'}`}>
+                <p className={`text-3xl font-black tabular-nums mt-1 ${metrics.estimatedNetProfit >= 0 ? 'text-zinc-950 ' : 'text-rose-600 '}`}>
                   {metrics.estimatedNetProfit.toLocaleString()} <span className="text-sm">ETB</span>
                 </p>
               </div>
@@ -1388,10 +1388,10 @@ export default function OwnerIncomeAnalysisReport({
             {(metrics.beuFoodOrdersCount > 0 || metrics.totalBeuCups > 0) && (
               <div
                 onClick={() => setSubView('beu')}
-                className="cursor-pointer bg-teal-500/15 hover:bg-teal-500/20 border border-teal-400/30 rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs transition-colors"
+                className="cursor-pointer bg-zinc-200/15 hover:bg-zinc-100/20 border border-zinc-200/30 rounded-md px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs transition-colors"
               >
                 <div className="flex flex-wrap items-center gap-3">
-                  <span className="font-black text-teal-200">🛵 BEU Audit Income:</span>
+                  <span className="font-black text-zinc-400"> BEU Audit Income:</span>
                   <span className="text-white/90 font-bold">
                     Food (85%): <strong className="text-white">{formatEtb(metrics.beuFoodNetRevenue)} ETB</strong>{' '}
                     <span className="text-rose-300 text-[11px]">(-{formatEtb(metrics.beuFoodDeduction)} 15%)</span>
@@ -1401,7 +1401,7 @@ export default function OwnerIncomeAnalysisReport({
                     Cups ({metrics.totalBeuCups}): <strong className="text-white">{formatEtb(metrics.expectedBeuNetPayout)} ETB</strong>
                   </span>
                 </div>
-                <span className="font-black text-teal-200 underline underline-offset-2">
+                <span className="font-black text-zinc-400 underline underline-offset-2">
                   Total BEU Net: {formatEtb(metrics.totalBeuCombinedNet)} ETB →
                 </span>
               </div>
@@ -1415,66 +1415,66 @@ export default function OwnerIncomeAnalysisReport({
       {/* ============================================================== */}
       {subView === 'cups' && (
         <div className="space-y-5">
-          <div className="bg-white p-5 rounded-3xl border border-slate-200 shadow-xs flex flex-wrap items-center justify-between gap-3">
+          <div className="bg-white p-5 rounded-lg border border-zinc-200  flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h3 className="text-sm font-black text-slate-900 flex items-center gap-2">
-                <Coffee className="w-4 h-4 text-emerald-600" />
+              <h3 className="text-sm font-black text-zinc-900 flex items-center gap-2">
+                <Coffee className="w-4 h-4 text-zinc-950" />
                 <span>Juice Cups Inventory & Daily Sheet Audit</span>
               </h3>
-              <p className="text-xs text-slate-500 font-bold mt-0.5">
+              <p className="text-xs text-zinc-500 font-bold mt-0.5">
                 Includes In-House cups and beU Delivery cups deducted from the physical cash drawer ({rangeTitle}).
               </p>
             </div>
             <button
               type="button"
               onClick={() => setSubView('beu')}
-              className="text-xs font-black px-3.5 py-2 rounded-xl bg-teal-50 text-teal-900 border border-teal-200 hover:bg-teal-100 transition-colors cursor-pointer"
+              className="text-xs font-black px-3.5 py-2 rounded-md bg-zinc-100 text-zinc-950 border border-zinc-200 hover:bg-zinc-100 transition-colors cursor-pointer"
             >
-              🛵 Open Separate BEU Delivery Audit →
+               Open Separate BEU Delivery Audit →
             </button>
           </div>
 
           <div className="grid grid-cols-2 lg:grid-cols-5 gap-3.5">
-            <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs">
-              <span className="text-[10px] font-black uppercase text-slate-400">Cups Given</span>
-              <p className="text-2xl font-black text-slate-900 mt-1 tabular-nums">{metrics.totalCupsGiven.toLocaleString()}</p>
+            <div className="bg-white p-4 rounded-md border border-zinc-200 ">
+              <span className="text-[10px] font-black uppercase text-zinc-400">Cups Given</span>
+              <p className="text-2xl font-black text-zinc-900 mt-1 tabular-nums">{metrics.totalCupsGiven.toLocaleString()}</p>
             </div>
-            <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs">
-              <span className="text-[10px] font-black uppercase text-slate-400">Cups Left</span>
-              <p className="text-2xl font-black text-slate-600 mt-1 tabular-nums">{metrics.totalCupsLeft.toLocaleString()}</p>
+            <div className="bg-white p-4 rounded-md border border-zinc-200 ">
+              <span className="text-[10px] font-black uppercase text-zinc-400">Cups Left</span>
+              <p className="text-2xl font-black text-zinc-600 mt-1 tabular-nums">{metrics.totalCupsLeft.toLocaleString()}</p>
             </div>
-            <div className="bg-white p-4 rounded-2xl border border-emerald-200 shadow-xs">
-              <span className="text-[10px] font-black uppercase text-emerald-700">Total Cups Sold</span>
-              <p className="text-2xl font-black text-emerald-800 mt-1 tabular-nums">{metrics.totalJuiceCups.toLocaleString()}</p>
-              <span className="text-[10px] font-bold text-slate-500">{metrics.grossJuiceRevenue.toLocaleString()} ETB</span>
+            <div className="bg-white p-4 rounded-md border border-zinc-200 ">
+              <span className="text-[10px] font-black uppercase text-zinc-950">Total Cups Sold</span>
+              <p className="text-2xl font-black text-zinc-950 mt-1 tabular-nums">{metrics.totalJuiceCups.toLocaleString()}</p>
+              <span className="text-[10px] font-bold text-zinc-500">{metrics.grossJuiceRevenue.toLocaleString()} ETB</span>
             </div>
-            <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs">
-              <span className="text-[10px] font-black uppercase text-slate-400">In-House Cups</span>
-              <p className="text-2xl font-black text-slate-900 mt-1 tabular-nums">{metrics.inHouseJuiceCups.toLocaleString()}</p>
-              <span className="text-[10px] font-bold text-slate-500">Cash/Transfer</span>
+            <div className="bg-white p-4 rounded-md border border-zinc-200 ">
+              <span className="text-[10px] font-black uppercase text-zinc-400">In-House Cups</span>
+              <p className="text-2xl font-black text-zinc-900 mt-1 tabular-nums">{metrics.inHouseJuiceCups.toLocaleString()}</p>
+              <span className="text-[10px] font-bold text-zinc-500">Cash/Transfer</span>
             </div>
-            <div className="bg-emerald-50 p-4 rounded-2xl border border-emerald-300 shadow-xs">
-              <span className="text-[10px] font-black uppercase text-emerald-800">beU Cups ({metrics.beuSharePercent}%)</span>
-              <p className="text-2xl font-black text-emerald-900 mt-1 tabular-nums">{metrics.totalBeuCups.toLocaleString()}</p>
+            <div className="bg-zinc-100 p-4 rounded-md border border-zinc-200 ">
+              <span className="text-[10px] font-black uppercase text-zinc-950">beU Cups ({metrics.beuSharePercent}%)</span>
+              <p className="text-2xl font-black text-zinc-950 mt-1 tabular-nums">{metrics.totalBeuCups.toLocaleString()}</p>
               <span className="text-[10px] font-bold text-rose-700">-{metrics.totalBeuDeduction.toLocaleString()} ETB</span>
             </div>
           </div>
 
           {/* beU Cup Bank Payout Verifier */}
-          <div className="bg-white p-5 rounded-3xl border border-slate-200 shadow-xs flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+          <div className="bg-white p-5 rounded-lg border border-zinc-200  flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
             <div>
-              <h3 className="text-sm font-black text-slate-900 flex items-center gap-2">
-                <Truck className="w-4 h-4 text-emerald-600" />
+              <h3 className="text-sm font-black text-zinc-900 flex items-center gap-2">
+                <Truck className="w-4 h-4 text-zinc-950" />
                 <span>beU Juice Cups Drawer Deduction & Bank Payout Check</span>
               </h3>
-              <p className="text-xs text-slate-500 font-bold mt-0.5">
+              <p className="text-xs text-zinc-500 font-bold mt-0.5">
                 Gross beU Cup Value: <strong>{metrics.totalBeuDeduction.toLocaleString()} ETB</strong> •
                 beU Cup Fee ({beuCommissionPct}%): <strong className="text-rose-600">-{metrics.beuFee.toLocaleString()} ETB</strong> •
-                Expected Cup Bank Payout: <strong className="text-emerald-700">{metrics.expectedBeuNetPayout.toLocaleString()} ETB</strong>
+                Expected Cup Bank Payout: <strong className="text-zinc-950">{metrics.expectedBeuNetPayout.toLocaleString()} ETB</strong>
               </p>
             </div>
             <div className="flex items-center gap-2">
-              <label className="text-xs font-black text-slate-600">beU Fee %:</label>
+              <label className="text-xs font-black text-zinc-600">beU Fee %:</label>
               <input
                 type="number"
                 min="0"
@@ -1485,20 +1485,20 @@ export default function OwnerIncomeAnalysisReport({
                   setBeuCommissionPct(v);
                   localStorage.setItem('maraki_beu_commission_pct', String(v));
                 }}
-                className="w-20 bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1.5 text-xs font-black text-center"
+                className="w-20 bg-zinc-50 border border-zinc-200 rounded-md px-2.5 py-1.5 text-xs font-black text-center"
               />
             </div>
           </div>
 
           {/* Day-by-Day Cups Table */}
-          <div className="bg-white p-5 rounded-3xl border border-slate-200 shadow-xs space-y-3">
-            <h3 className="text-sm font-black text-slate-900">Day-by-Day Cups & beU Breakdown ({rangeTitle})</h3>
+          <div className="bg-white p-5 rounded-lg border border-zinc-200  space-y-3">
+            <h3 className="text-sm font-black text-zinc-900">Day-by-Day Cups & beU Breakdown ({rangeTitle})</h3>
             {dailySeries.length === 0 ? (
-              <p className="text-xs text-slate-400 font-bold py-6 text-center">No shift data in this calendar period.</p>
+              <p className="text-xs text-zinc-400 font-bold py-6 text-center">No shift data in this calendar period.</p>
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs">
-                  <thead className="bg-slate-50 text-slate-500 font-black border-b border-slate-200">
+                  <thead className="bg-zinc-50 text-zinc-500 font-black border-b border-zinc-200">
                     <tr>
                       <th className="py-2.5 px-3">Date</th>
                       <th className="py-2.5 px-3 text-right">Total Cups</th>
@@ -1507,15 +1507,15 @@ export default function OwnerIncomeAnalysisReport({
                       <th className="py-2.5 px-3 text-right">beU Value (ETB)</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100">
+                  <tbody className="divide-y divide-zinc-100">
                     {dailySeries.map(row => (
-                      <tr key={row.date} className="hover:bg-slate-50">
-                        <td className="py-2.5 px-3 font-black text-slate-900">
-                          {row.date} <span className="text-[10px] text-slate-400 font-bold">({toEthiopianDateString(`${row.date}T12:00:00`)})</span>
+                      <tr key={row.date} className="hover:bg-zinc-50">
+                        <td className="py-2.5 px-3 font-black text-zinc-900">
+                          {row.date} <span className="text-[10px] text-zinc-400 font-bold">({toEthiopianDateString(`${row.date}T12:00:00`)})</span>
                         </td>
                         <td className="py-2.5 px-3 text-right font-black">{row.cups}</td>
-                        <td className="py-2.5 px-3 text-right font-bold text-slate-700">{row.inHouseCups}</td>
-                        <td className="py-2.5 px-3 text-right font-black text-emerald-700">{row.beuCups}</td>
+                        <td className="py-2.5 px-3 text-right font-bold text-zinc-700">{row.inHouseCups}</td>
+                        <td className="py-2.5 px-3 text-right font-black text-zinc-950">{row.beuCups}</td>
                         <td className="py-2.5 px-3 text-right font-bold text-rose-700">{row.beuDeduction.toLocaleString()} ETB</td>
                       </tr>
                     ))}
@@ -1533,18 +1533,18 @@ export default function OwnerIncomeAnalysisReport({
       {subView === 'beu' && (
         <div className="space-y-5">
           {/* 1. BEU Total Audit Income Overview */}
-          <div className="bg-white p-5 rounded-3xl border border-teal-200 shadow-xs space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
+          <div className="bg-white p-5 rounded-lg border border-zinc-200  space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-100 pb-3">
               <div>
-                <h3 className="text-base font-black text-slate-900 flex items-center gap-2">
-                  <span>🛵 BEU Delivery Income & Order-Type Audit</span>
+                <h3 className="text-base font-black text-zinc-900 flex items-center gap-2">
+                  <span> BEU Delivery Income & Order-Type Audit</span>
                 </h3>
-                <p className="text-xs text-slate-500 font-bold mt-0.5">
+                <p className="text-xs text-zinc-500 font-bold mt-0.5">
                   Full audit of how much BEU Delivery earned and exact breakdown of Food & Juice order types ({rangeTitle})
                 </p>
               </div>
               <div className="flex items-center gap-2">
-                <label className="text-xs font-black text-slate-600">Cup BEU Fee %:</label>
+                <label className="text-xs font-black text-zinc-600">Cup BEU Fee %:</label>
                 <input
                   type="number"
                   min="0"
@@ -1555,33 +1555,33 @@ export default function OwnerIncomeAnalysisReport({
                     setBeuCommissionPct(v);
                     localStorage.setItem('maraki_beu_commission_pct', String(v));
                   }}
-                  className="w-20 bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1.5 text-xs font-black text-center"
+                  className="w-20 bg-zinc-50 border border-zinc-200 rounded-md px-2.5 py-1.5 text-xs font-black text-center"
                 />
               </div>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
-              <div className="bg-teal-950 text-white p-4 rounded-2xl border border-teal-800 shadow-xs">
-                <span className="text-[10px] font-black uppercase text-teal-300">Total BEU Net Income (Audit)</span>
+              <div className="bg-zinc-950 text-white p-4 rounded-md border border-zinc-200 ">
+                <span className="text-[10px] font-black uppercase text-zinc-400">Total BEU Net Income (Audit)</span>
                 <p className="text-2xl font-black text-white mt-1 tabular-nums">
-                  {formatEtb(metrics.totalBeuCombinedNet)} <span className="text-xs text-teal-300">ETB</span>
+                  {formatEtb(metrics.totalBeuCombinedNet)} <span className="text-xs text-zinc-400">ETB</span>
                 </p>
-                <span className="text-[11px] font-bold text-teal-200/90 mt-1 block">
+                <span className="text-[11px] font-bold text-zinc-400/90 mt-1 block">
                   Food: {formatEtb(metrics.beuFoodNetRevenue)} + Cups: {formatEtb(metrics.expectedBeuNetPayout)}
                 </span>
               </div>
 
-              <div className="bg-teal-50 p-4 rounded-2xl border border-teal-200">
-                <span className="text-[10px] font-black uppercase text-teal-800">BEU Food Orders (85% Net)</span>
-                <p className="text-2xl font-black text-teal-950 mt-1 tabular-nums">
+              <div className="bg-zinc-100 p-4 rounded-md border border-zinc-200">
+                <span className="text-[10px] font-black uppercase text-zinc-950">BEU Food Orders (85% Net)</span>
+                <p className="text-2xl font-black text-zinc-950 mt-1 tabular-nums">
                   {formatEtb(metrics.beuFoodNetRevenue)} <span className="text-xs">ETB</span>
                 </p>
-                <span className="text-[11px] font-bold text-slate-600 mt-1 block">
+                <span className="text-[11px] font-bold text-zinc-600 mt-1 block">
                   {metrics.beuFoodOrdersCount} order(s) • {metrics.beuFoodBoxes} items • Normal {formatEtb(metrics.beuFoodNormalRevenue)} ETB
                 </span>
               </div>
 
-              <div className="bg-rose-50 p-4 rounded-2xl border border-rose-200">
+              <div className="bg-rose-50 p-4 rounded-md border border-rose-200">
                 <span className="text-[10px] font-black uppercase text-rose-700">Total BEU Fees / Deductions</span>
                 <p className="text-2xl font-black text-rose-700 mt-1 tabular-nums">
                   -{formatEtb(metrics.totalBeuCombinedDeduction)} <span className="text-xs">ETB</span>
@@ -1591,12 +1591,12 @@ export default function OwnerIncomeAnalysisReport({
                 </span>
               </div>
 
-              <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200">
-                <span className="text-[10px] font-black uppercase text-slate-500">BEU Juice Cups ({metrics.totalBeuCups} cups)</span>
-                <p className="text-2xl font-black text-slate-900 mt-1 tabular-nums">
-                  {formatEtb(metrics.expectedBeuNetPayout)} <span className="text-xs text-slate-500">ETB</span>
+              <div className="bg-zinc-50 p-4 rounded-md border border-zinc-200">
+                <span className="text-[10px] font-black uppercase text-zinc-500">BEU Juice Cups ({metrics.totalBeuCups} cups)</span>
+                <p className="text-2xl font-black text-zinc-900 mt-1 tabular-nums">
+                  {formatEtb(metrics.expectedBeuNetPayout)} <span className="text-xs text-zinc-500">ETB</span>
                 </p>
-                <span className="text-[11px] font-bold text-slate-500 mt-1 block">
+                <span className="text-[11px] font-bold text-zinc-500 mt-1 block">
                   Gross from Cups: {metrics.totalBeuDeduction.toLocaleString()} ETB
                 </span>
               </div>
@@ -1604,15 +1604,15 @@ export default function OwnerIncomeAnalysisReport({
           </div>
 
           {/* 2. What Type of Orders Are BEU (Category + Dish Breakdown) */}
-          <div className="bg-white p-5 rounded-3xl border border-slate-200 shadow-xs space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+          <div className="bg-white p-5 rounded-lg border border-zinc-200  space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-100 pb-3">
               <div>
-                <h3 className="text-sm font-black text-slate-900">What Type of Orders Are BEU (By Category & Dish)</h3>
-                <p className="text-[11px] text-slate-500 font-bold">
+                <h3 className="text-sm font-black text-zinc-900">What Type of Orders Are BEU (By Category & Dish)</h3>
+                <p className="text-[11px] text-zinc-500 font-bold">
                   Shows every food item & juice cup share sent via BEU Delivery with unit Final Price vs BEU 85% Price
                 </p>
               </div>
-              <span className="text-xs font-black bg-slate-100 text-slate-700 px-3 py-1 rounded-xl">
+              <span className="text-xs font-black bg-zinc-100 text-zinc-700 px-3 py-1 rounded-md">
                 {metrics.beuOrderTypeBreakdown.length} Food Type(s){metrics.totalBeuCups > 0 ? ' + Juice Cups' : ''}
               </span>
             </div>
@@ -1626,14 +1626,14 @@ export default function OwnerIncomeAnalysisReport({
                   return (
                     <div
                       key={cat.category}
-                      className="px-3.5 py-2 rounded-2xl bg-teal-50/70 border border-teal-200 text-xs flex items-center gap-2"
+                      className="px-3.5 py-2 rounded-md bg-zinc-100/70 border border-zinc-200 text-xs flex items-center gap-2"
                     >
-                      <span className="font-black text-teal-950">{cat.category}</span>
-                      <span className="px-2 py-0.5 rounded-lg bg-white text-slate-700 font-bold border border-teal-100">
+                      <span className="font-black text-zinc-950">{cat.category}</span>
+                      <span className="px-2 py-0.5 rounded-lg bg-white text-zinc-700 font-bold border border-zinc-200">
                         {cat.qty} qty
                       </span>
-                      <span className="font-black text-teal-800 tabular-nums">{formatEtb(cat.netTotal)} ETB</span>
-                      <span className="text-[10px] font-bold text-slate-500">({sharePct}%)</span>
+                      <span className="font-black text-zinc-950 tabular-nums">{formatEtb(cat.netTotal)} ETB</span>
+                      <span className="text-[10px] font-bold text-zinc-500">({sharePct}%)</span>
                     </div>
                   );
                 })}
@@ -1641,13 +1641,13 @@ export default function OwnerIncomeAnalysisReport({
             )}
 
             {metrics.beuOrderTypeBreakdown.length === 0 && metrics.totalBeuCups === 0 ? (
-              <p className="text-xs text-slate-400 font-bold py-6 text-center bg-slate-50 rounded-2xl border border-dashed border-slate-200">
+              <p className="text-xs text-zinc-400 font-bold py-6 text-center bg-zinc-50 rounded-md border border-dashed border-zinc-200">
                 No BEU Delivery food items or juice cups recorded in this calendar period.
               </p>
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs">
-                  <thead className="bg-slate-50 text-slate-600 font-black border-b border-slate-200">
+                  <thead className="bg-zinc-50 text-zinc-600 font-black border-b border-zinc-200">
                     <tr>
                       <th className="py-2.5 px-3">Order / Dish Type</th>
                       <th className="py-2.5 px-3">Category</th>
@@ -1659,56 +1659,56 @@ export default function OwnerIncomeAnalysisReport({
                       <th className="py-2.5 px-3 text-right">BEU Net Income</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100">
+                  <tbody className="divide-y divide-zinc-100">
                     {metrics.beuOrderTypeBreakdown.map(row => (
-                      <tr key={row.id} className="hover:bg-teal-50/30">
-                        <td className="py-2.5 px-3 font-black text-slate-900">
+                      <tr key={row.id} className="hover:bg-zinc-100/30">
+                        <td className="py-2.5 px-3 font-black text-zinc-900">
                           {row.name}
                           {row.englishName && row.englishName !== row.name && (
-                            <span className="block text-[10px] text-slate-400 font-bold">{row.englishName}</span>
+                            <span className="block text-[10px] text-zinc-400 font-bold">{row.englishName}</span>
                           )}
                         </td>
                         <td className="py-2.5 px-3">
-                          <span className="px-2 py-0.5 rounded-lg bg-slate-100 text-slate-700 font-bold text-[11px]">
+                          <span className="px-2 py-0.5 rounded-lg bg-zinc-100 text-zinc-700 font-bold text-[11px]">
                             {row.category}
                           </span>
                         </td>
-                        <td className="py-2.5 px-3 text-right font-black text-slate-900 tabular-nums">{row.qty}</td>
-                        <td className="py-2.5 px-3 text-right font-bold text-slate-500 tabular-nums">{formatEtb(row.unitNormalPrice)} ETB</td>
-                        <td className="py-2.5 px-3 text-right font-black text-teal-800 tabular-nums">{formatEtb(row.unitBeuPrice)} ETB</td>
-                        <td className="py-2.5 px-3 text-right font-bold text-slate-700 tabular-nums">{formatEtb(row.normalTotal)} ETB</td>
+                        <td className="py-2.5 px-3 text-right font-black text-zinc-900 tabular-nums">{row.qty}</td>
+                        <td className="py-2.5 px-3 text-right font-bold text-zinc-500 tabular-nums">{formatEtb(row.unitNormalPrice)} ETB</td>
+                        <td className="py-2.5 px-3 text-right font-black text-zinc-950 tabular-nums">{formatEtb(row.unitBeuPrice)} ETB</td>
+                        <td className="py-2.5 px-3 text-right font-bold text-zinc-700 tabular-nums">{formatEtb(row.normalTotal)} ETB</td>
                         <td className="py-2.5 px-3 text-right font-black text-rose-600 tabular-nums">-{formatEtb(row.deductionTotal)} ETB</td>
-                        <td className="py-2.5 px-3 text-right font-black text-teal-900 tabular-nums">{formatEtb(row.beuNetTotal)} ETB</td>
+                        <td className="py-2.5 px-3 text-right font-black text-zinc-950 tabular-nums">{formatEtb(row.beuNetTotal)} ETB</td>
                       </tr>
                     ))}
                     {metrics.totalBeuCups > 0 && (
-                      <tr className="bg-emerald-50/40 hover:bg-emerald-50/70">
-                        <td className="py-2.5 px-3 font-black text-emerald-950">
-                          🥤 BEU Delivery Juice Cups
-                          <span className="block text-[10px] text-emerald-700 font-bold">From Daily Sheet Cups Audit</span>
+                      <tr className="bg-zinc-100/40 hover:bg-zinc-100/70">
+                        <td className="py-2.5 px-3 font-black text-zinc-950">
+                           BEU Delivery Juice Cups
+                          <span className="block text-[10px] text-zinc-950 font-bold">From Daily Sheet Cups Audit</span>
                         </td>
                         <td className="py-2.5 px-3">
-                          <span className="px-2 py-0.5 rounded-lg bg-emerald-100 text-emerald-800 font-bold text-[11px]">Juice Cups</span>
+                          <span className="px-2 py-0.5 rounded-lg bg-zinc-100 text-zinc-950 font-bold text-[11px]">Juice Cups</span>
                         </td>
-                        <td className="py-2.5 px-3 text-right font-black text-emerald-900 tabular-nums">{metrics.totalBeuCups}</td>
-                        <td className="py-2.5 px-3 text-right font-bold text-slate-500 tabular-nums">{effectiveJuicePrice} ETB</td>
-                        <td className="py-2.5 px-3 text-right font-black text-emerald-800 tabular-nums">
+                        <td className="py-2.5 px-3 text-right font-black text-zinc-950 tabular-nums">{metrics.totalBeuCups}</td>
+                        <td className="py-2.5 px-3 text-right font-bold text-zinc-500 tabular-nums">{effectiveJuicePrice} ETB</td>
+                        <td className="py-2.5 px-3 text-right font-black text-zinc-950 tabular-nums">
                           {metrics.totalBeuCups > 0 ? `${formatEtb(roundPricePrecision(metrics.expectedBeuNetPayout / metrics.totalBeuCups))} ETB` : '—'}
                         </td>
-                        <td className="py-2.5 px-3 text-right font-bold text-slate-700 tabular-nums">{metrics.totalBeuDeduction.toLocaleString()} ETB</td>
+                        <td className="py-2.5 px-3 text-right font-bold text-zinc-700 tabular-nums">{metrics.totalBeuDeduction.toLocaleString()} ETB</td>
                         <td className="py-2.5 px-3 text-right font-black text-rose-600 tabular-nums">-{metrics.beuFee.toLocaleString()} ETB</td>
-                        <td className="py-2.5 px-3 text-right font-black text-emerald-900 tabular-nums">{metrics.expectedBeuNetPayout.toLocaleString()} ETB</td>
+                        <td className="py-2.5 px-3 text-right font-black text-zinc-950 tabular-nums">{metrics.expectedBeuNetPayout.toLocaleString()} ETB</td>
                       </tr>
                     )}
                   </tbody>
-                  <tfoot className="bg-slate-900 text-white font-black">
+                  <tfoot className="bg-zinc-900 text-white font-black">
                     <tr>
                       <td className="py-2.5 px-3" colSpan={2}>Total BEU Audit ({rangeTitle})</td>
                       <td className="py-2.5 px-3 text-right tabular-nums">{metrics.beuFoodBoxes + metrics.totalBeuCups}</td>
                       <td className="py-2.5 px-3 text-right" colSpan={2}>—</td>
                       <td className="py-2.5 px-3 text-right tabular-nums">{formatEtb(metrics.totalBeuCombinedNormal)} ETB</td>
                       <td className="py-2.5 px-3 text-right text-rose-300 tabular-nums">-{formatEtb(metrics.totalBeuCombinedDeduction)} ETB</td>
-                      <td className="py-2.5 px-3 text-right text-teal-300 tabular-nums">{formatEtb(metrics.totalBeuCombinedNet)} ETB</td>
+                      <td className="py-2.5 px-3 text-right text-zinc-400 tabular-nums">{formatEtb(metrics.totalBeuCombinedNet)} ETB</td>
                     </tr>
                   </tfoot>
                 </table>
@@ -1717,27 +1717,27 @@ export default function OwnerIncomeAnalysisReport({
           </div>
 
           {/* 3. Itemized BEU Food Orders Log */}
-          <div className="bg-white p-5 rounded-3xl border border-slate-200 shadow-xs space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+          <div className="bg-white p-5 rounded-lg border border-zinc-200  space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-100 pb-3">
               <div>
-                <h3 className="text-sm font-black text-slate-900">Itemized BEU Delivery Food Orders</h3>
-                <p className="text-[11px] text-slate-500 font-bold">
+                <h3 className="text-sm font-black text-zinc-900">Itemized BEU Delivery Food Orders</h3>
+                <p className="text-[11px] text-zinc-500 font-bold">
                   Each Chef POS order taken for BEU Delivery, automatically calculated at 85% with historical prices preserved
                 </p>
               </div>
-              <span className="text-xs font-black bg-teal-50 text-teal-900 border border-teal-200 px-3 py-1 rounded-xl">
+              <span className="text-xs font-black bg-zinc-100 text-zinc-950 border border-zinc-200 px-3 py-1 rounded-md">
                 {metrics.beuFoodOrdersCount} Order(s)
               </span>
             </div>
 
             {metrics.beuFoodOrdersList.length === 0 ? (
-              <p className="text-xs text-slate-400 font-bold py-5 text-center bg-slate-50 rounded-2xl border border-dashed border-slate-200">
+              <p className="text-xs text-zinc-400 font-bold py-5 text-center bg-zinc-50 rounded-md border border-dashed border-zinc-200">
                 No BEU Delivery food orders logged in Chef POS for this period.
               </p>
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs">
-                  <thead className="bg-teal-50/70 text-slate-600 font-black border-b border-teal-100">
+                  <thead className="bg-zinc-100/70 text-zinc-600 font-black border-b border-zinc-200">
                     <tr>
                       <th className="py-2.5 px-3">Date / Time</th>
                       <th className="py-2.5 px-3">Order & BEU #</th>
@@ -1748,32 +1748,32 @@ export default function OwnerIncomeAnalysisReport({
                       <th className="py-2.5 px-3 text-right">BEU Total (85%)</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100">
+                  <tbody className="divide-y divide-zinc-100">
                     {metrics.beuFoodOrdersList.map(o => {
                       const bm = getOrderBeuMetrics(o);
                       return (
-                        <tr key={o.id} className="hover:bg-teal-50/30">
-                          <td className="py-2.5 px-3 whitespace-nowrap font-bold text-slate-700">
+                        <tr key={o.id} className="hover:bg-zinc-100/30">
+                          <td className="py-2.5 px-3 whitespace-nowrap font-bold text-zinc-700">
                             {o.ethiopianDate || getOrderIsoDate(o)}
-                            <span className="block text-[10px] text-slate-400">{o.timestamp}</span>
+                            <span className="block text-[10px] text-zinc-400">{o.timestamp}</span>
                           </td>
                           <td className="py-2.5 px-3">
-                            <span className="font-mono font-black text-slate-900">#{String(o.id).slice(-6).toUpperCase()}</span>
-                            <span className="block text-[10px] font-bold text-teal-700">{o.beuOrderId || 'BEU-Direct'}</span>
+                            <span className="font-mono font-black text-zinc-900">#{String(o.id).slice(-6).toUpperCase()}</span>
+                            <span className="block text-[10px] font-bold text-zinc-950">{o.beuOrderId || 'BEU-Direct'}</span>
                           </td>
-                          <td className="py-2.5 px-3 font-bold text-slate-700">
+                          <td className="py-2.5 px-3 font-bold text-zinc-700">
                             {o.waiterName || o.channel || 'BEU Delivery'}
                           </td>
                           <td className="py-2.5 px-3">
                             {(o.items || []).map((i, idx) => (
-                              <span key={idx} className="inline-block mr-1.5 mb-0.5 px-2 py-0.5 rounded-lg bg-slate-100 text-[11px] font-bold text-slate-800">
+                              <span key={idx} className="inline-block mr-1.5 mb-0.5 px-2 py-0.5 rounded-lg bg-zinc-100 text-[11px] font-bold text-zinc-800">
                                 {i.qty}× {i.name} ({formatEtb(i.price)} ETB)
                               </span>
                             ))}
                           </td>
-                          <td className="py-2.5 px-3 text-right font-bold text-slate-600 tabular-nums">{formatEtb(bm.normalSubtotal)} ETB</td>
+                          <td className="py-2.5 px-3 text-right font-bold text-zinc-600 tabular-nums">{formatEtb(bm.normalSubtotal)} ETB</td>
                           <td className="py-2.5 px-3 text-right font-black text-rose-600 tabular-nums">-{formatEtb(bm.deductionAmount)} ETB</td>
-                          <td className="py-2.5 px-3 text-right font-black text-teal-900 tabular-nums">{formatEtb(bm.netTotal)} ETB</td>
+                          <td className="py-2.5 px-3 text-right font-black text-zinc-950 tabular-nums">{formatEtb(bm.netTotal)} ETB</td>
                         </tr>
                       );
                     })}
@@ -1785,11 +1785,11 @@ export default function OwnerIncomeAnalysisReport({
 
           {/* 4. Day-by-Day BEU Summary (Food + Cups) */}
           {dailySeries.some(d => d.beuFoodOrders > 0 || d.beuCups > 0) && (
-            <div className="bg-white p-5 rounded-3xl border border-slate-200 shadow-xs space-y-3">
-              <h3 className="text-sm font-black text-slate-900">Day-by-Day BEU Delivery Breakdown ({rangeTitle})</h3>
+            <div className="bg-white p-5 rounded-lg border border-zinc-200  space-y-3">
+              <h3 className="text-sm font-black text-zinc-900">Day-by-Day BEU Delivery Breakdown ({rangeTitle})</h3>
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs">
-                  <thead className="bg-slate-50 text-slate-500 font-black border-b border-slate-200">
+                  <thead className="bg-zinc-50 text-zinc-500 font-black border-b border-zinc-200">
                     <tr>
                       <th className="py-2.5 px-3">Date</th>
                       <th className="py-2.5 px-3 text-right">Food Orders</th>
@@ -1800,22 +1800,22 @@ export default function OwnerIncomeAnalysisReport({
                       <th className="py-2.5 px-3 text-right">Total Day BEU</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100">
+                  <tbody className="divide-y divide-zinc-100">
                     {dailySeries.filter(d => d.beuFoodOrders > 0 || d.beuCups > 0).map(row => {
                       const cupFeeDay = Math.round(row.beuDeduction * (Number(beuCommissionPct || 0) / 100));
                       const cupNetDay = Math.max(0, row.beuDeduction - cupFeeDay);
                       const combinedDay = roundPricePrecision(row.beuFoodNet + cupNetDay);
                       return (
-                        <tr key={row.date} className="hover:bg-slate-50">
-                          <td className="py-2.5 px-3 font-black text-slate-900">
-                            {row.date} <span className="text-[10px] text-slate-400 font-bold">({toEthiopianDateString(`${row.date}T12:00:00`)})</span>
+                        <tr key={row.date} className="hover:bg-zinc-50">
+                          <td className="py-2.5 px-3 font-black text-zinc-900">
+                            {row.date} <span className="text-[10px] text-zinc-400 font-bold">({toEthiopianDateString(`${row.date}T12:00:00`)})</span>
                           </td>
                           <td className="py-2.5 px-3 text-right font-bold">{row.beuFoodOrders}</td>
                           <td className="py-2.5 px-3 text-right font-bold">{row.beuFoodBoxes}</td>
-                          <td className="py-2.5 px-3 text-right font-black text-teal-800 tabular-nums">{formatEtb(row.beuFoodNet)} ETB</td>
-                          <td className="py-2.5 px-3 text-right font-bold text-emerald-700">{row.beuCups}</td>
-                          <td className="py-2.5 px-3 text-right font-bold text-slate-700 tabular-nums">{row.beuDeduction.toLocaleString()} ETB</td>
-                          <td className="py-2.5 px-3 text-right font-black text-slate-900 tabular-nums">{formatEtb(combinedDay)} ETB</td>
+                          <td className="py-2.5 px-3 text-right font-black text-zinc-950 tabular-nums">{formatEtb(row.beuFoodNet)} ETB</td>
+                          <td className="py-2.5 px-3 text-right font-bold text-zinc-950">{row.beuCups}</td>
+                          <td className="py-2.5 px-3 text-right font-bold text-zinc-700 tabular-nums">{row.beuDeduction.toLocaleString()} ETB</td>
+                          <td className="py-2.5 px-3 text-right font-black text-zinc-900 tabular-nums">{formatEtb(combinedDay)} ETB</td>
                         </tr>
                       );
                     })}
@@ -1834,43 +1834,43 @@ export default function OwnerIncomeAnalysisReport({
         <div className="space-y-5">
           {/* Chef Sent vs Income Sheet Comparison Summary */}
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs">
-              <span className="text-[10px] font-black uppercase text-slate-400">Chef POS Sent (Takeaway + Home + BEU)</span>
-              <p className="text-2xl font-black text-slate-900 mt-1">
-                {metrics.chefTotalFood} <span className="text-xs text-slate-500">dishes</span>
+            <div className="bg-white p-4 rounded-md border border-zinc-200 ">
+              <span className="text-[10px] font-black uppercase text-zinc-400">Chef POS Sent (Takeaway + Home + BEU)</span>
+              <p className="text-2xl font-black text-zinc-900 mt-1">
+                {metrics.chefTotalFood} <span className="text-xs text-zinc-500">dishes</span>
               </p>
-              <span className="text-[11px] text-slate-500 font-bold">
+              <span className="text-[11px] text-zinc-500 font-bold">
                 {metrics.boxesFromOrders} Takeaway Boxes ({metrics.beuFoodBoxes} BEU) • {metrics.chefHomeDishes} Home Dine-in
                 {metrics.beuFoodDeduction > 0 && ` • -15% BEU: -${formatEtb(metrics.beuFoodDeduction)} ETB`}
               </span>
             </div>
-            <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs">
-              <span className="text-[10px] font-black uppercase text-slate-400">Income Sheet Food Entered</span>
-              <p className="text-2xl font-black text-emerald-800 mt-1">
-                {metrics.boxesFromSettlements} <span className="text-xs text-slate-500">items</span>
+            <div className="bg-white p-4 rounded-md border border-zinc-200 ">
+              <span className="text-[10px] font-black uppercase text-zinc-400">Income Sheet Food Entered</span>
+              <p className="text-2xl font-black text-zinc-950 mt-1">
+                {metrics.boxesFromSettlements} <span className="text-xs text-zinc-500">items</span>
               </p>
-              <span className="text-[11px] text-emerald-700 font-bold">
+              <span className="text-[11px] text-zinc-950 font-bold">
                 {metrics.totalFoodRevenue.toLocaleString()} ETB recorded
               </span>
             </div>
-            <div className={`p-4 rounded-2xl border shadow-xs ${mismatchAlerts.length > 0 ? 'bg-rose-50 border-rose-400' : 'bg-emerald-50 border-emerald-300'}`}>
-              <span className="text-[10px] font-black uppercase text-slate-500">Chef ≡ Waiter Audit Status</span>
-              <p className={`text-lg font-black mt-1 ${mismatchAlerts.length > 0 ? 'text-rose-700' : 'text-emerald-800'}`}>
-                {mismatchAlerts.length > 0 ? `🚨 ${mismatchAlerts.length} MISMATCH ALARM(S)` : '✅ Matched / No Alarms'}
+            <div className={`p-4 rounded-md border  ${mismatchAlerts.length > 0 ? 'bg-rose-50 border-rose-400' : 'bg-zinc-100 border-zinc-200'}`}>
+              <span className="text-[10px] font-black uppercase text-zinc-500">Chef ≡ Waiter Audit Status</span>
+              <p className={`text-lg font-black mt-1 ${mismatchAlerts.length > 0 ? 'text-rose-700' : 'text-zinc-950'}`}>
+                {mismatchAlerts.length > 0 ? ` ${mismatchAlerts.length} MISMATCH ALARM(S)` : ' Matched / No Alarms'}
               </p>
-              <span className="text-[11px] font-bold text-slate-600">Across {filteredSettlements.length} saved shifts</span>
+              <span className="text-[11px] font-bold text-zinc-600">Across {filteredSettlements.length} saved shifts</span>
             </div>
           </div>
 
           {/* Detailed Shift Mismatch Table */}
           {mismatchAlerts.length > 0 && (
-            <div className="bg-rose-50 rounded-3xl border-2 border-rose-400 p-5 space-y-3">
+            <div className="bg-rose-50 rounded-lg border-2 border-rose-400 p-5 space-y-3">
               <h3 className="text-sm font-black text-rose-900 flex items-center gap-2">
                 <BellRing className="w-4 h-4 text-rose-600" />
                 <span>Detailed Chef Sent vs Income Sheet Mismatches</span>
               </h3>
               {mismatchAlerts.map(({ settlement, comparison }) => (
-                <div key={settlement.id} className="bg-white rounded-2xl p-4 border border-rose-200 space-y-2">
+                <div key={settlement.id} className="bg-white rounded-md p-4 border border-rose-200 space-y-2">
                   <div className="flex items-center justify-between text-xs font-black text-rose-900">
                     <span>{settlement.date} ({toEthiopianDateString(`${settlement.date}T12:00:00`)}) • {settlement.shift} Shift</span>
                     <span>Chef: {comparison.chefTotalFood} vs Income Sheet: {comparison.incomeSheetTotal}</span>
@@ -1878,8 +1878,8 @@ export default function OwnerIncomeAnalysisReport({
                   {comparison.dishDiffs?.length > 0 && (
                     <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2">
                       {comparison.dishDiffs.map(d => (
-                        <div key={d.id} className="p-2.5 rounded-xl bg-rose-50/70 border border-rose-200 text-xs">
-                          <span className="font-black text-slate-900 block">{d.name}</span>
+                        <div key={d.id} className="p-2.5 rounded-md bg-rose-50/70 border border-rose-200 text-xs">
+                          <span className="font-black text-zinc-900 block">{d.name}</span>
                           <span className="text-[11px] font-bold text-rose-800">
                             Chef: {d.chefQty} | Sheet: {d.incomeQty} ({d.diff > 0 ? `+${d.diff}` : d.diff})
                           </span>
@@ -1893,57 +1893,57 @@ export default function OwnerIncomeAnalysisReport({
           )}
 
           {/* MOST ORDERED FOOD & DRINKS ANALYSIS (TOP SELLERS RANKING) */}
-          <div className="bg-white p-5 rounded-3xl border border-emerald-200 shadow-xs space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+          <div className="bg-white p-5 rounded-lg border border-zinc-200  space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-100 pb-3">
               <div>
-                <h3 className="text-sm sm:text-base font-black text-slate-900 flex items-center gap-2">
-                  <span>🏆 Most Ordered Food & Drinks Analysis ({rangeTitle})</span>
+                <h3 className="text-sm sm:text-base font-black text-zinc-900 flex items-center gap-2">
+                  <span> Most Ordered Food & Drinks Analysis ({rangeTitle})</span>
                 </h3>
-                <p className="text-[11px] text-slate-500 font-bold mt-0.5">
+                <p className="text-[11px] text-zinc-500 font-bold mt-0.5">
                   Ranks your fastest-moving dishes & drinks across Takeaway, Home Dine-In & BEU Delivery
                 </p>
               </div>
-              <span className="px-3 py-1 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200 text-xs font-black">
+              <span className="px-3 py-1 rounded-full bg-zinc-100 text-zinc-950 border border-zinc-200 text-xs font-black">
                 {metrics.totalOrderedUnits} Total Units Ordered
               </span>
             </div>
 
             {metrics.mostOrderedDishes.length === 0 ? (
-              <p className="text-xs text-slate-400 font-bold py-6 text-center bg-slate-50 rounded-2xl border border-dashed border-slate-200">
+              <p className="text-xs text-zinc-400 font-bold py-6 text-center bg-zinc-50 rounded-md border border-dashed border-zinc-200">
                 No food or drink orders recorded in this date range yet.
               </p>
             ) : (
               <>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                  <div className="p-3.5 rounded-2xl bg-amber-50/80 border border-amber-200">
-                    <span className="text-[10px] font-black uppercase text-amber-800 block">🥇 #1 Most Ordered Item</span>
-                    <p className="text-sm font-black text-slate-900 mt-1 truncate">{metrics.mostOrderedDishes[0].name}</p>
+                  <div className="p-3.5 rounded-md bg-amber-50/80 border border-amber-200">
+                    <span className="text-[10px] font-black uppercase text-amber-800 block"> #1 Most Ordered Item</span>
+                    <p className="text-sm font-black text-zinc-900 mt-1 truncate">{metrics.mostOrderedDishes[0].name}</p>
                     <span className="text-xs font-bold text-amber-900">
                       {metrics.mostOrderedDishes[0].qty} ordered ({formatEtb(metrics.mostOrderedDishes[0].revenue)} ETB)
                     </span>
                   </div>
-                  <div className="p-3.5 rounded-2xl bg-teal-50/80 border border-teal-200">
-                    <span className="text-[10px] font-black uppercase text-teal-800 block">🛵 Top BEU Ordered Dish</span>
+                  <div className="p-3.5 rounded-md bg-zinc-100/80 border border-zinc-200">
+                    <span className="text-[10px] font-black uppercase text-zinc-950 block"> Top BEU Ordered Dish</span>
                     {(() => {
                       const topBeu = [...metrics.mostOrderedDishes].sort((a, b) => b.beuQty - a.beuQty)[0];
                       return topBeu && topBeu.beuQty > 0 ? (
                         <>
-                          <p className="text-sm font-black text-slate-900 mt-1 truncate">{topBeu.name}</p>
-                          <span className="text-xs font-bold text-teal-900">{topBeu.beuQty} via BEU Delivery</span>
+                          <p className="text-sm font-black text-zinc-900 mt-1 truncate">{topBeu.name}</p>
+                          <span className="text-xs font-bold text-zinc-950">{topBeu.beuQty} via BEU Delivery</span>
                         </>
                       ) : (
-                        <p className="text-xs font-bold text-slate-500 mt-1">No BEU orders in range</p>
+                        <p className="text-xs font-bold text-zinc-500 mt-1">No BEU orders in range</p>
                       );
                     })()}
                   </div>
-                  <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200">
-                    <span className="text-[10px] font-black uppercase text-slate-500 block">📉 Lowest Ordered (Active)</span>
+                  <div className="p-3.5 rounded-md bg-zinc-50 border border-zinc-200">
+                    <span className="text-[10px] font-black uppercase text-zinc-500 block"> Lowest Ordered (Active)</span>
                     {(() => {
                       const least = metrics.mostOrderedDishes[metrics.mostOrderedDishes.length - 1];
                       return (
                         <>
-                          <p className="text-sm font-black text-slate-900 mt-1 truncate">{least.name}</p>
-                          <span className="text-xs font-bold text-slate-600">{least.qty} ordered ({formatEtb(least.revenue)} ETB)</span>
+                          <p className="text-sm font-black text-zinc-900 mt-1 truncate">{least.name}</p>
+                          <span className="text-xs font-bold text-zinc-600">{least.qty} ordered ({formatEtb(least.revenue)} ETB)</span>
                         </>
                       );
                     })()}
@@ -1952,33 +1952,33 @@ export default function OwnerIncomeAnalysisReport({
 
                 <div className="overflow-x-auto">
                   <table className="w-full text-left text-xs">
-                    <thead className="bg-slate-50 text-slate-500 font-black border-b border-slate-200">
+                    <thead className="bg-zinc-50 text-zinc-500 font-black border-b border-zinc-200">
                       <tr>
                         <th className="py-2.5 px-3">Rank</th>
                         <th className="py-2.5 px-3">Food / Drink Item</th>
                         <th className="py-2.5 px-3">Popularity Bar</th>
                         <th className="py-2.5 px-3 text-right">Qty Ordered</th>
-                        <th className="py-2.5 px-3 text-right">Channels (📦 / 🍽️ / 🛵)</th>
+                        <th className="py-2.5 px-3 text-right">Channels ( /  / )</th>
                         <th className="py-2.5 px-3 text-right">Income Earned</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-slate-100">
+                    <tbody className="divide-y divide-zinc-100">
                       {metrics.mostOrderedDishes.map((d, idx) => {
                         const maxQty = metrics.mostOrderedDishes[0].qty || 1;
                         const barWidth = Math.max(6, Math.round((d.qty / maxQty) * 100));
                         const sharePct = metrics.totalOrderedUnits > 0 ? Math.round((d.qty / metrics.totalOrderedUnits) * 100) : 0;
                         return (
-                          <tr key={d.id} className="hover:bg-slate-50">
-                            <td className="py-2.5 px-3 font-black text-slate-700">
+                          <tr key={d.id} className="hover:bg-zinc-50">
+                            <td className="py-2.5 px-3 font-black text-zinc-700">
                               <span className={`px-2 py-0.5 rounded-lg text-[11px] ${
-                                idx === 0 ? 'bg-amber-100 text-amber-900' : idx === 1 ? 'bg-slate-200 text-slate-800' : idx === 2 ? 'bg-orange-100 text-orange-900' : 'bg-slate-100 text-slate-600'
+                                idx === 0 ? 'bg-amber-100 text-amber-900' : idx === 1 ? 'bg-zinc-200 text-zinc-800' : idx === 2 ? 'bg-zinc-100 text-zinc-950' : 'bg-zinc-100 text-zinc-600'
                               }`}>
                                 #{idx + 1}
                               </span>
                             </td>
                             <td className="py-2.5 px-3">
                               <div className="flex items-center gap-2">
-                                <div className="w-8 h-8 rounded-xl bg-emerald-50 border border-emerald-100 overflow-hidden flex items-center justify-center shrink-0">
+                                <div className="w-8 h-8 rounded-md bg-zinc-100 border border-zinc-200 overflow-hidden flex items-center justify-center shrink-0">
                                   {d.imageUrl ? (
                                     <img src={d.imageUrl} alt={d.name} className="w-full h-full object-cover" />
                                   ) : (
@@ -1986,27 +1986,27 @@ export default function OwnerIncomeAnalysisReport({
                                   )}
                                 </div>
                                 <div>
-                                  <span className="font-black text-slate-900 block">{d.name}</span>
-                                  <span className="text-[10px] font-bold text-slate-400">{d.category}</span>
+                                  <span className="font-black text-zinc-900 block">{d.name}</span>
+                                  <span className="text-[10px] font-bold text-zinc-400">{d.category}</span>
                                 </div>
                               </div>
                             </td>
                             <td className="py-2.5 px-3 w-44">
                               <div className="flex items-center gap-2">
-                                <div className="flex-1 h-2 bg-slate-100 rounded-full overflow-hidden">
+                                <div className="flex-1 h-2 bg-zinc-100 rounded-full overflow-hidden">
                                   <div
-                                    className={`h-full rounded-full ${idx === 0 ? 'bg-amber-500' : 'bg-emerald-600'}`}
+                                    className={`h-full rounded-full ${idx === 0 ? 'bg-amber-500' : 'bg-zinc-950'}`}
                                     style={{ width: `${barWidth}%` }}
                                   />
                                 </div>
-                                <span className="text-[10px] font-black text-slate-600 tabular-nums w-8 text-right">{sharePct}%</span>
+                                <span className="text-[10px] font-black text-zinc-600 tabular-nums w-8 text-right">{sharePct}%</span>
                               </div>
                             </td>
-                            <td className="py-2.5 px-3 text-right font-black text-slate-900 tabular-nums">{d.qty}</td>
-                            <td className="py-2.5 px-3 text-right text-[11px] font-bold text-slate-600 tabular-nums">
-                              📦 {d.takeawayQty} • 🍽️ {d.homeQty} • 🛵 {d.beuQty}
+                            <td className="py-2.5 px-3 text-right font-black text-zinc-900 tabular-nums">{d.qty}</td>
+                            <td className="py-2.5 px-3 text-right text-[11px] font-bold text-zinc-600 tabular-nums">
+                               {d.takeawayQty} •  {d.homeQty} •  {d.beuQty}
                             </td>
-                            <td className="py-2.5 px-3 text-right font-black text-emerald-800 tabular-nums">{formatEtb(d.revenue)} ETB</td>
+                            <td className="py-2.5 px-3 text-right font-black text-zinc-950 tabular-nums">{formatEtb(d.revenue)} ETB</td>
                           </tr>
                         );
                       })}
@@ -2018,14 +2018,14 @@ export default function OwnerIncomeAnalysisReport({
           </div>
 
           {/* Dish-by-Dish Comparison Table */}
-          <div className="bg-white p-5 rounded-3xl border border-slate-200 shadow-xs space-y-3">
-            <h3 className="text-sm font-black text-slate-900">Dish-by-Dish Breakdown (Chef POS vs Income Sheet)</h3>
+          <div className="bg-white p-5 rounded-lg border border-zinc-200  space-y-3">
+            <h3 className="text-sm font-black text-zinc-900">Dish-by-Dish Breakdown (Chef POS vs Income Sheet)</h3>
             {Object.keys(metrics.dishMap).length === 0 ? (
-              <p className="text-xs text-slate-400 font-bold py-6 text-center">No food dish sales recorded in this period.</p>
+              <p className="text-xs text-zinc-400 font-bold py-6 text-center">No food dish sales recorded in this period.</p>
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs">
-                  <thead className="bg-slate-50 text-slate-500 font-black border-b border-slate-200">
+                  <thead className="bg-zinc-50 text-zinc-500 font-black border-b border-zinc-200">
                     <tr>
                       <th className="py-2.5 px-3">Dish</th>
                       <th className="py-2.5 px-3 text-right">Unit Price</th>
@@ -2034,24 +2034,24 @@ export default function OwnerIncomeAnalysisReport({
                       <th className="py-2.5 px-3 text-right">Status</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100">
+                  <tbody className="divide-y divide-zinc-100">
                     {Object.values(metrics.dishMap).map(d => {
                       const diff = d.incomeQty - d.chefQty;
                       return (
-                        <tr key={d.id} className="hover:bg-slate-50">
-                          <td className="py-2.5 px-3 font-black text-slate-900">
-                            {d.name} {d.englishName && <span className="text-[10px] text-slate-400 font-bold">({d.englishName})</span>}
+                        <tr key={d.id} className="hover:bg-zinc-50">
+                          <td className="py-2.5 px-3 font-black text-zinc-900">
+                            {d.name} {d.englishName && <span className="text-[10px] text-zinc-400 font-bold">({d.englishName})</span>}
                           </td>
                           <td className="py-2.5 px-3 text-right font-bold">{d.price} ETB</td>
-                          <td className="py-2.5 px-3 text-right font-black text-slate-800">{d.chefQty}</td>
-                          <td className="py-2.5 px-3 text-right font-black text-emerald-800">{d.incomeQty}</td>
+                          <td className="py-2.5 px-3 text-right font-black text-zinc-800">{d.chefQty}</td>
+                          <td className="py-2.5 px-3 text-right font-black text-zinc-950">{d.incomeQty}</td>
                           <td className="py-2.5 px-3 text-right">
                             {d.chefQty === 0 ? (
-                              <span className="text-[10px] px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 font-bold">Manual Entry</span>
+                              <span className="text-[10px] px-2 py-0.5 rounded-full bg-zinc-100 text-zinc-600 font-bold">Manual Entry</span>
                             ) : diff === 0 ? (
-                              <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-black">✔ Match</span>
+                              <span className="text-[10px] px-2 py-0.5 rounded-full bg-zinc-100 text-zinc-950 font-black"> Match</span>
                             ) : (
-                              <span className="text-[10px] px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 font-black">🚨 {diff > 0 ? `+${diff}` : diff}</span>
+                              <span className="text-[10px] px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 font-black"> {diff > 0 ? `+${diff}` : diff}</span>
                             )}
                           </td>
                         </tr>
@@ -2071,41 +2071,41 @@ export default function OwnerIncomeAnalysisReport({
       {subView === 'expenses' && (
         <div className="space-y-5">
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5">
-            <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs">
-              <span className="text-[10px] font-black uppercase text-indigo-700">👥 Owner Salary</span>
-              <p className="text-xl font-black text-slate-900 mt-1 tabular-nums">{metrics.ownerSalaryExp.toLocaleString()} ETB</p>
-              <span className="text-[11px] font-bold text-slate-400">Staff Salaries & Allowances</span>
+            <div className="bg-white p-4 rounded-md border border-zinc-200 ">
+              <span className="text-[10px] font-black uppercase text-zinc-950"> Owner Salary</span>
+              <p className="text-xl font-black text-zinc-900 mt-1 tabular-nums">{metrics.ownerSalaryExp.toLocaleString()} ETB</p>
+              <span className="text-[11px] font-bold text-zinc-400">Staff Salaries & Allowances</span>
             </div>
-            <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs">
-              <span className="text-[10px] font-black uppercase text-amber-700">⚡ Utilities & Rent</span>
-              <p className="text-xl font-black text-slate-900 mt-1 tabular-nums">{(metrics.ownerUtilitiesExp + metrics.ownerRentExp).toLocaleString()} ETB</p>
-              <span className="text-[11px] font-bold text-slate-400">Power, Water, WiFi & Shop Rent</span>
+            <div className="bg-white p-4 rounded-md border border-zinc-200 ">
+              <span className="text-[10px] font-black uppercase text-amber-700"> Utilities & Rent</span>
+              <p className="text-xl font-black text-zinc-900 mt-1 tabular-nums">{(metrics.ownerUtilitiesExp + metrics.ownerRentExp).toLocaleString()} ETB</p>
+              <span className="text-[11px] font-bold text-zinc-400">Power, Water, WiFi & Shop Rent</span>
             </div>
-            <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs">
-              <span className="text-[10px] font-black uppercase text-slate-400">Operating & Packaging</span>
+            <div className="bg-white p-4 rounded-md border border-zinc-200 ">
+              <span className="text-[10px] font-black uppercase text-zinc-400">Operating & Packaging</span>
               <p className="text-xl font-black text-rose-700 mt-1 tabular-nums">{(metrics.ownerOperatingExp + metrics.periodPackagingSpend).toLocaleString()} ETB</p>
-              <span className="text-[11px] font-bold text-slate-400">Ingredients & Stock Purchases</span>
+              <span className="text-[11px] font-bold text-zinc-400">Ingredients & Stock Purchases</span>
             </div>
-            <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs">
-              <span className="text-[10px] font-black uppercase text-slate-400">Shift Drawer Expenses</span>
+            <div className="bg-white p-4 rounded-md border border-zinc-200 ">
+              <span className="text-[10px] font-black uppercase text-zinc-400">Shift Drawer Expenses</span>
               <p className="text-xl font-black text-rose-700 mt-1 tabular-nums">{metrics.totalShiftExpenses.toLocaleString()} ETB</p>
-              <span className="text-[11px] font-bold text-slate-500">{filteredShiftExpenses.length} shift drawer items</span>
+              <span className="text-[11px] font-bold text-zinc-500">{filteredShiftExpenses.length} shift drawer items</span>
             </div>
-            <div className="bg-rose-50 p-4 rounded-2xl border border-rose-200 shadow-xs">
+            <div className="bg-rose-50 p-4 rounded-md border border-rose-200 ">
               <span className="text-[10px] font-black uppercase text-rose-700">Total Period Expenses</span>
               <p className="text-xl font-black text-rose-900 mt-1 tabular-nums">{(metrics.totalAllExpenses + metrics.periodPackagingSpend).toLocaleString()} ETB</p>
               <span className="text-[11px] font-bold text-rose-700">{rangeTitle}</span>
             </div>
           </div>
 
-          <div className="bg-white p-5 rounded-3xl border border-slate-200 shadow-xs space-y-3">
-            <h3 className="text-sm font-black text-slate-900">Itemized Expenses ({combinedExpenses.length} records)</h3>
+          <div className="bg-white p-5 rounded-lg border border-zinc-200  space-y-3">
+            <h3 className="text-sm font-black text-zinc-900">Itemized Expenses ({combinedExpenses.length} records)</h3>
             {combinedExpenses.length === 0 ? (
-              <p className="text-xs text-slate-400 font-bold py-6 text-center">No expenses recorded in this calendar period.</p>
+              <p className="text-xs text-zinc-400 font-bold py-6 text-center">No expenses recorded in this calendar period.</p>
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs">
-                  <thead className="bg-slate-50 text-slate-500 font-black border-b border-slate-200">
+                  <thead className="bg-zinc-50 text-zinc-500 font-black border-b border-zinc-200">
                     <tr>
                       <th className="py-2.5 px-3">Date</th>
                       <th className="py-2.5 px-3">Item / Description</th>
@@ -2114,15 +2114,15 @@ export default function OwnerIncomeAnalysisReport({
                       <th className="py-2.5 px-3 text-right">Amount</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100">
+                  <tbody className="divide-y divide-zinc-100">
                     {combinedExpenses.map(e => (
-                      <tr key={e.id} className="hover:bg-slate-50">
-                        <td className="py-2.5 px-3 font-bold text-slate-700 whitespace-nowrap">{e.date}</td>
-                        <td className="py-2.5 px-3 font-black text-slate-900">{e.name}</td>
-                        <td className="py-2.5 px-3 text-slate-600 font-bold">{e.category}</td>
+                      <tr key={e.id} className="hover:bg-zinc-50">
+                        <td className="py-2.5 px-3 font-bold text-zinc-700 whitespace-nowrap">{e.date}</td>
+                        <td className="py-2.5 px-3 font-black text-zinc-900">{e.name}</td>
+                        <td className="py-2.5 px-3 text-zinc-600 font-bold">{e.category}</td>
                         <td className="py-2.5 px-3">
                           <span className={`text-[10px] px-2 py-0.5 rounded-full font-black ${
-                            e.source === 'Shift Drawer' ? 'bg-amber-100 text-amber-900' : 'bg-slate-100 text-slate-700'
+                            e.source === 'Shift Drawer' ? 'bg-amber-100 text-amber-900' : 'bg-zinc-100 text-zinc-700'
                           }`}>
                             {e.source} ({e.shift})
                           </span>
@@ -2144,17 +2144,17 @@ export default function OwnerIncomeAnalysisReport({
       {subView === 'pending' && (
         <div className="space-y-5">
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs">
-              <span className="text-[10px] font-black uppercase text-slate-400">New Pending in Period</span>
+            <div className="bg-white p-4 rounded-md border border-zinc-200 ">
+              <span className="text-[10px] font-black uppercase text-zinc-400">New Pending in Period</span>
               <p className="text-2xl font-black text-rose-700 mt-1 tabular-nums">{metrics.totalPendingDeducted.toLocaleString()} ETB</p>
-              <span className="text-[11px] font-bold text-slate-500">{filteredPendingDebts.length} debt entries</span>
+              <span className="text-[11px] font-bold text-zinc-500">{filteredPendingDebts.length} debt entries</span>
             </div>
-            <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs">
-              <span className="text-[10px] font-black uppercase text-slate-400">Recovered Cash in Period</span>
-              <p className="text-2xl font-black text-emerald-700 mt-1 tabular-nums">+{metrics.totalRecoveredAdded.toLocaleString()} ETB</p>
-              <span className="text-[11px] font-bold text-slate-500">Added back to cash drawer</span>
+            <div className="bg-white p-4 rounded-md border border-zinc-200 ">
+              <span className="text-[10px] font-black uppercase text-zinc-400">Recovered Cash in Period</span>
+              <p className="text-2xl font-black text-zinc-950 mt-1 tabular-nums">+{metrics.totalRecoveredAdded.toLocaleString()} ETB</p>
+              <span className="text-[11px] font-bold text-zinc-500">Added back to cash drawer</span>
             </div>
-            <div className="bg-amber-50 p-4 rounded-2xl border border-amber-300 shadow-xs">
+            <div className="bg-amber-50 p-4 rounded-md border border-amber-300 ">
               <span className="text-[10px] font-black uppercase text-amber-800">Total All-Time Still Unpaid</span>
               <p className="text-2xl font-black text-amber-950 mt-1 tabular-nums">
                 {allPendingDebts.filter(d => d.status === 'pending').reduce((s, d) => s + Number(d.remainingAmount || 0), 0).toLocaleString()} ETB
@@ -2164,17 +2164,17 @@ export default function OwnerIncomeAnalysisReport({
           </div>
 
           {/* Waiter Accountability Scorecard */}
-          <div className="bg-white p-5 rounded-3xl border border-slate-200 shadow-xs space-y-3">
-            <h3 className="text-sm font-black text-slate-900 flex items-center gap-2">
-              <Users className="w-4 h-4 text-emerald-600" />
+          <div className="bg-white p-5 rounded-lg border border-zinc-200  space-y-3">
+            <h3 className="text-sm font-black text-zinc-900 flex items-center gap-2">
+              <Users className="w-4 h-4 text-zinc-950" />
               <span>Waiter Performance & Pending Debt Scorecard</span>
             </h3>
             {waiterScorecard.length === 0 ? (
-              <p className="text-xs text-slate-400 font-bold py-4 text-center">No waiter activity in this period.</p>
+              <p className="text-xs text-zinc-400 font-bold py-4 text-center">No waiter activity in this period.</p>
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs">
-                  <thead className="bg-slate-50 text-slate-500 font-black border-b border-slate-200">
+                  <thead className="bg-zinc-50 text-zinc-500 font-black border-b border-zinc-200">
                     <tr>
                       <th className="py-2.5 px-3">Waiter</th>
                       <th className="py-2.5 px-3 text-right">Orders</th>
@@ -2183,18 +2183,18 @@ export default function OwnerIncomeAnalysisReport({
                       <th className="py-2.5 px-3 text-right">All Unpaid Debt</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100">
+                  <tbody className="divide-y divide-zinc-100">
                     {waiterScorecard.map(w => (
-                      <tr key={w.name} className="hover:bg-slate-50">
-                        <td className="py-2.5 px-3 font-black text-slate-900">{w.name}</td>
+                      <tr key={w.name} className="hover:bg-zinc-50">
+                        <td className="py-2.5 px-3 font-black text-zinc-900">{w.name}</td>
                         <td className="py-2.5 px-3 text-right font-bold">{w.orders}</td>
                         <td className="py-2.5 px-3 text-right font-bold">{w.boxes}</td>
-                        <td className="py-2.5 px-3 text-right font-black text-emerald-800">{w.salesETB.toLocaleString()} ETB</td>
+                        <td className="py-2.5 px-3 text-right font-black text-zinc-950">{w.salesETB.toLocaleString()} ETB</td>
                         <td className="py-2.5 px-3 text-right">
                           {w.allUnpaidETB > 0 ? (
                             <span className="px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 font-black">{w.allUnpaidETB.toLocaleString()} ETB</span>
                           ) : (
-                            <span className="text-emerald-700 font-bold">0 ETB ✔</span>
+                            <span className="text-zinc-950 font-bold">0 ETB </span>
                           )}
                         </td>
                       </tr>
@@ -2206,25 +2206,25 @@ export default function OwnerIncomeAnalysisReport({
           </div>
 
           {/* Period Pending Debts Table */}
-          <div className="bg-white p-5 rounded-3xl border border-slate-200 shadow-xs space-y-3">
-            <h3 className="text-sm font-black text-slate-900">Pending Debts Logged in {rangeTitle}</h3>
+          <div className="bg-white p-5 rounded-lg border border-zinc-200  space-y-3">
+            <h3 className="text-sm font-black text-zinc-900">Pending Debts Logged in {rangeTitle}</h3>
             {filteredPendingDebts.length === 0 ? (
-              <p className="text-xs text-slate-400 font-bold py-4 text-center">No pending debts created in this calendar period.</p>
+              <p className="text-xs text-zinc-400 font-bold py-4 text-center">No pending debts created in this calendar period.</p>
             ) : (
               <div className="space-y-2">
                 {filteredPendingDebts.map(d => (
-                  <div key={d.id} className="flex flex-wrap items-center justify-between gap-2 p-3 rounded-2xl bg-slate-50 border border-slate-200 text-xs">
+                  <div key={d.id} className="flex flex-wrap items-center justify-between gap-2 p-3 rounded-md bg-zinc-50 border border-zinc-200 text-xs">
                     <div>
-                      <span className="font-black text-slate-900">{d.waiterName}</span>
-                      <span className="text-slate-500 font-bold ml-2">• {d.dishName} ({d.remainingUnits}/{d.totalUnits} units)</span>
-                      <span className="text-[10px] text-slate-400 block">{d.date} • {d.shift} Shift</span>
+                      <span className="font-black text-zinc-900">{d.waiterName}</span>
+                      <span className="text-zinc-500 font-bold ml-2">• {d.dishName} ({d.remainingUnits}/{d.totalUnits} units)</span>
+                      <span className="text-[10px] text-zinc-400 block">{d.date} • {d.shift} Shift</span>
                     </div>
                     <div className="flex items-center gap-2">
-                      <span className="font-black text-slate-900">{Number(d.remainingAmount || 0).toLocaleString()} ETB left</span>
+                      <span className="font-black text-zinc-900">{Number(d.remainingAmount || 0).toLocaleString()} ETB left</span>
                       <span className={`text-[10px] px-2 py-0.5 rounded-full font-black ${
-                        d.status === 'completed' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-900'
+                        d.status === 'completed' ? 'bg-zinc-100 text-zinc-950' : 'bg-amber-100 text-amber-900'
                       }`}>
-                        {d.status === 'completed' ? 'Paid ✔' : 'Pending'}
+                        {d.status === 'completed' ? 'Paid ' : 'Pending'}
                       </span>
                     </div>
                   </div>
@@ -2241,22 +2241,22 @@ export default function OwnerIncomeAnalysisReport({
       {subView === 'settlements' && (
         <div className="space-y-5">
           {/* Bank & Telebirr Channel Totals */}
-          <div className="bg-white p-5 rounded-3xl border border-slate-200 shadow-xs space-y-3">
+          <div className="bg-white p-5 rounded-lg border border-zinc-200  space-y-3">
             <div className="flex items-center justify-between">
-              <h3 className="text-sm font-black text-slate-900 flex items-center gap-2">
-                <CreditCard className="w-4 h-4 text-emerald-600" />
+              <h3 className="text-sm font-black text-zinc-900 flex items-center gap-2">
+                <CreditCard className="w-4 h-4 text-zinc-950" />
                 <span>Bank & Telebirr Transfers by Channel ({rangeTitle})</span>
               </h3>
-              <span className="text-sm font-black text-emerald-800">{metrics.totalBankTransfers.toLocaleString()} ETB</span>
+              <span className="text-sm font-black text-zinc-950">{metrics.totalBankTransfers.toLocaleString()} ETB</span>
             </div>
             {Object.keys(metrics.transferChannelMap).length === 0 ? (
-              <p className="text-xs text-slate-400 font-bold py-3">No digital transfers in this period.</p>
+              <p className="text-xs text-zinc-400 font-bold py-3">No digital transfers in this period.</p>
             ) : (
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                 {Object.entries(metrics.transferChannelMap).map(([channel, amt]) => (
-                  <div key={channel} className="p-3 rounded-2xl bg-emerald-50/70 border border-emerald-200">
-                    <span className="text-[11px] font-bold text-slate-600 block truncate">{channel}</span>
-                    <span className="text-lg font-black text-emerald-900 tabular-nums">{amt.toLocaleString()} ETB</span>
+                  <div key={channel} className="p-3 rounded-md bg-zinc-100/70 border border-zinc-200">
+                    <span className="text-[11px] font-bold text-zinc-600 block truncate">{channel}</span>
+                    <span className="text-lg font-black text-zinc-950 tabular-nums">{amt.toLocaleString()} ETB</span>
                   </div>
                 ))}
               </div>
@@ -2264,25 +2264,25 @@ export default function OwnerIncomeAnalysisReport({
           </div>
 
           {/* Settlements Table */}
-          <div className="bg-white rounded-3xl p-5 border border-slate-200 shadow-xs space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
+          <div className="bg-white rounded-lg p-5 border border-zinc-200  space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-100 pb-3">
               <div>
-                <h2 className="text-sm sm:text-base font-black text-slate-900">Shift Reconciliation Settlements Log</h2>
-                <p className="text-[11px] text-slate-500 font-bold">Saved Day & Night closes — inspect, print receipt, or check mismatch alarms</p>
+                <h2 className="text-sm sm:text-base font-black text-zinc-900">Shift Reconciliation Settlements Log</h2>
+                <p className="text-[11px] text-zinc-500 font-bold">Saved Day & Night closes — inspect, print receipt, or check mismatch alarms</p>
               </div>
-              <span className="text-xs font-black text-emerald-900 bg-emerald-50 border border-emerald-200 px-3 py-1 rounded-xl">
+              <span className="text-xs font-black text-zinc-950 bg-zinc-100 border border-zinc-200 px-3 py-1 rounded-md">
                 {filteredSettlements.length} Shift Records
               </span>
             </div>
 
             {filteredSettlements.length === 0 ? (
-              <div className="p-8 text-center bg-slate-50 rounded-2xl border border-dashed border-slate-200 space-y-2">
-                <p className="text-sm font-bold text-slate-700">No shift settlements found for {rangeTitle}.</p>
+              <div className="p-8 text-center bg-zinc-50 rounded-md border border-dashed border-zinc-200 space-y-2">
+                <p className="text-sm font-bold text-zinc-700">No shift settlements found for {rangeTitle}.</p>
                 {onOpenShiftReconciliation && (
                   <button
                     type="button"
                     onClick={onOpenShiftReconciliation}
-                    className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-black inline-flex items-center gap-1.5 shadow-sm"
+                    className="px-4 py-2 bg-zinc-950 hover:bg-zinc-800 text-white rounded-md text-xs font-black inline-flex items-center gap-1.5 "
                   >
                     <Plus className="w-3.5 h-3.5" />
                     <span>Open Daily Income Sheet</span>
@@ -2293,7 +2293,7 @@ export default function OwnerIncomeAnalysisReport({
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs border-collapse">
                   <thead>
-                    <tr className="border-b border-slate-200 text-slate-500 font-black text-[11px] uppercase bg-slate-50/80">
+                    <tr className="border-b border-zinc-200 text-zinc-500 font-black text-[11px] uppercase bg-zinc-50/80">
                       <th className="py-3 px-3">Date & Shift</th>
                       <th className="py-3 px-3">Boxes</th>
                       <th className="py-3 px-3">Cups / beU</th>
@@ -2305,40 +2305,40 @@ export default function OwnerIncomeAnalysisReport({
                       <th className="py-3 px-3 text-center">Actions</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100">
+                  <tbody className="divide-y divide-zinc-100">
                     {filteredSettlements.map((s) => (
-                      <tr key={s.id} className={`hover:bg-slate-50/80 ${s.chefAudit?.hasMismatch ? 'bg-rose-50/40' : ''}`}>
+                      <tr key={s.id} className={`hover:bg-zinc-50/80 ${s.chefAudit?.hasMismatch ? 'bg-rose-50/40' : ''}`}>
                         <td className="py-3 px-3 whitespace-nowrap">
                           <div className="flex items-center gap-2">
-                            <span className="font-black text-slate-900">{s.date}</span>
+                            <span className="font-black text-zinc-900">{s.date}</span>
                             <span className={`text-[10px] font-black px-2 py-0.5 rounded-full ${
-                              s.shift === 'Day' ? 'bg-amber-100 text-amber-900' : 'bg-emerald-100 text-emerald-900'
+                              s.shift === 'Day' ? 'bg-amber-100 text-amber-900' : 'bg-zinc-100 text-zinc-950'
                             }`}>
-                              {s.shift === 'Day' ? '☀️ Day' : '🌙 Night'}
+                              {s.shift === 'Day' ? ' Day' : ' Night'}
                             </span>
                           </div>
-                          <span className="text-[10px] text-slate-400 block">{toEthiopianDateString(`${s.date}T12:00:00`)}</span>
+                          <span className="text-[10px] text-zinc-400 block">{toEthiopianDateString(`${s.date}T12:00:00`)}</span>
                         </td>
                         <td className="py-3 px-3 font-bold">{s.assignedBoxes || s.targetFoodSold || 0}</td>
-                        <td className="py-3 px-3 font-bold">{s.juiceSold || 0} <span className="text-slate-400">({s.beuDeliveryCups || 0} beU)</span></td>
+                        <td className="py-3 px-3 font-bold">{s.juiceSold || 0} <span className="text-zinc-400">({s.beuDeliveryCups || 0} beU)</span></td>
                         <td className="py-3 px-3 font-black">{(s.totalGrossSales || 0).toLocaleString()} ETB</td>
                         <td className="py-3 px-3 font-bold text-rose-700">-{(s.totalDailyExpenses || 0).toLocaleString()}</td>
-                        <td className="py-3 px-3 font-bold text-emerald-800">-{(s.totalBankTransfers || 0).toLocaleString()}</td>
+                        <td className="py-3 px-3 font-bold text-zinc-950">-{(s.totalBankTransfers || 0).toLocaleString()}</td>
                         <td className="py-3 px-3">
                           {s.chefAudit?.hasMismatch ? (
-                            <span className="text-[10px] px-2 py-0.5 rounded-full bg-rose-600 text-white font-black">🚨 Mismatch</span>
+                            <span className="text-[10px] px-2 py-0.5 rounded-full bg-rose-600 text-white font-black"> Mismatch</span>
                           ) : (
-                            <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-black">✔ Clean</span>
+                            <span className="text-[10px] px-2 py-0.5 rounded-full bg-zinc-100 text-zinc-950 font-black"> Clean</span>
                           )}
                         </td>
-                        <td className="py-3 px-3 text-right font-black text-emerald-900">
+                        <td className="py-3 px-3 text-right font-black text-zinc-950">
                           {(s.physicalCashInDrawer || 0).toLocaleString()} ETB
                         </td>
                         <td className="py-3 px-3 text-center">
                           <div className="flex items-center justify-center gap-1">
-                            <button type="button" onClick={() => setActivePrintSlip(s)} className="p-1.5 bg-slate-100 hover:bg-emerald-50 rounded-lg border border-slate-200"><Printer className="w-3.5 h-3.5" /></button>
-                            <button type="button" onClick={() => setInspectSettlement(s)} className="p-1.5 bg-slate-100 hover:bg-emerald-50 rounded-lg border border-slate-200"><Eye className="w-3.5 h-3.5" /></button>
-                            <button type="button" onClick={() => handleDeleteSettlement(s.id)} className="p-1.5 bg-slate-100 hover:bg-rose-50 text-slate-400 hover:text-rose-600 rounded-lg border border-slate-200"><Trash2 className="w-3.5 h-3.5" /></button>
+                            <button type="button" onClick={() => setActivePrintSlip(s)} className="p-1.5 bg-zinc-100 hover:bg-zinc-100 rounded-lg border border-zinc-200"><Printer className="w-3.5 h-3.5" /></button>
+                            <button type="button" onClick={() => setInspectSettlement(s)} className="p-1.5 bg-zinc-100 hover:bg-zinc-100 rounded-lg border border-zinc-200"><Eye className="w-3.5 h-3.5" /></button>
+                            <button type="button" onClick={() => handleDeleteSettlement(s.id)} className="p-1.5 bg-zinc-100 hover:bg-rose-50 text-zinc-400 hover:text-rose-600 rounded-lg border border-zinc-200"><Trash2 className="w-3.5 h-3.5" /></button>
                           </div>
                         </td>
                       </tr>
@@ -2365,24 +2365,24 @@ export default function OwnerIncomeAnalysisReport({
       />
 
       {inspectSettlement && (
-        <div className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl p-6 max-w-xl w-full shadow-2xl space-y-4 max-h-[85vh] overflow-y-auto text-slate-800 border border-emerald-100">
-            <div className="flex items-center justify-between border-b border-slate-200 pb-3">
+        <div className="fixed inset-0 z-50 bg-zinc-950/70  flex items-center justify-center p-4">
+          <div className="bg-white rounded-lg p-6 max-w-xl w-full  space-y-4 max-h-[85vh] overflow-y-auto text-zinc-800 border border-zinc-200">
+            <div className="flex items-center justify-between border-b border-zinc-200 pb-3">
               <div>
-                <h3 className="font-black text-sm text-slate-900">Settlement Details Audit</h3>
-                <p className="text-[11px] text-slate-500 font-bold">{inspectSettlement.date} • {inspectSettlement.shift} Shift</p>
+                <h3 className="font-black text-sm text-zinc-900">Settlement Details Audit</h3>
+                <p className="text-[11px] text-zinc-500 font-bold">{inspectSettlement.date} • {inspectSettlement.shift} Shift</p>
               </div>
-              <button type="button" onClick={() => setInspectSettlement(null)} className="p-1.5 rounded-xl bg-slate-100 hover:bg-slate-200"><X className="w-4 h-4" /></button>
+              <button type="button" onClick={() => setInspectSettlement(null)} className="p-1.5 rounded-md bg-zinc-100 hover:bg-zinc-200"><X className="w-4 h-4" /></button>
             </div>
             <div className="space-y-2 text-xs">
-              <div className="flex justify-between p-2.5 rounded-xl bg-slate-50 border"><span>Gross Juice ({inspectSettlement.juiceSold} cups)</span><span className="font-black">+{(inspectSettlement.grossJuiceRevenue || 0).toLocaleString()} ETB</span></div>
-              <div className="flex justify-between p-2.5 rounded-xl bg-slate-50 border"><span>Gross Food ({inspectSettlement.assignedBoxes} boxes)</span><span className="font-black">+{(inspectSettlement.totalFoodRevenue || 0).toLocaleString()} ETB</span></div>
-              <div className="flex justify-between p-2.5 rounded-xl bg-slate-50 border text-rose-700"><span>beU Deduction ({inspectSettlement.beuDeliveryCups} cups)</span><span className="font-black">-{(inspectSettlement.beuDeliveryDeduction || 0).toLocaleString()} ETB</span></div>
-              <div className="flex justify-between p-2.5 rounded-xl bg-slate-50 border text-rose-700"><span>Daily Expenses ({inspectSettlement.dailyExpenses?.length || 0})</span><span className="font-black">-{(inspectSettlement.totalDailyExpenses || 0).toLocaleString()} ETB</span></div>
-              <div className="flex justify-between p-2.5 rounded-xl bg-slate-50 border text-emerald-800"><span>Bank Transfers ({inspectSettlement.bankTransfers?.length || 0})</span><span className="font-black">-{(inspectSettlement.totalBankTransfers || 0).toLocaleString()} ETB</span></div>
-              <div className="flex justify-between p-2.5 rounded-xl bg-slate-50 border text-emerald-700"><span>Recovered Debts</span><span className="font-black">+{(inspectSettlement.recoveredCashAdded || 0).toLocaleString()} ETB</span></div>
-              <div className="flex justify-between p-2.5 rounded-xl bg-slate-50 border text-rose-700"><span>New Pending Debt</span><span className="font-black">-{(inspectSettlement.deductedPendingDebt || 0).toLocaleString()} ETB</span></div>
-              <div className="flex justify-between p-3 rounded-xl bg-emerald-50 border-2 border-emerald-500 text-emerald-950 font-black text-sm">
+              <div className="flex justify-between p-2.5 rounded-md bg-zinc-50 border"><span>Gross Juice ({inspectSettlement.juiceSold} cups)</span><span className="font-black">+{(inspectSettlement.grossJuiceRevenue || 0).toLocaleString()} ETB</span></div>
+              <div className="flex justify-between p-2.5 rounded-md bg-zinc-50 border"><span>Gross Food ({inspectSettlement.assignedBoxes} boxes)</span><span className="font-black">+{(inspectSettlement.totalFoodRevenue || 0).toLocaleString()} ETB</span></div>
+              <div className="flex justify-between p-2.5 rounded-md bg-zinc-50 border text-rose-700"><span>beU Deduction ({inspectSettlement.beuDeliveryCups} cups)</span><span className="font-black">-{(inspectSettlement.beuDeliveryDeduction || 0).toLocaleString()} ETB</span></div>
+              <div className="flex justify-between p-2.5 rounded-md bg-zinc-50 border text-rose-700"><span>Daily Expenses ({inspectSettlement.dailyExpenses?.length || 0})</span><span className="font-black">-{(inspectSettlement.totalDailyExpenses || 0).toLocaleString()} ETB</span></div>
+              <div className="flex justify-between p-2.5 rounded-md bg-zinc-50 border text-zinc-950"><span>Bank Transfers ({inspectSettlement.bankTransfers?.length || 0})</span><span className="font-black">-{(inspectSettlement.totalBankTransfers || 0).toLocaleString()} ETB</span></div>
+              <div className="flex justify-between p-2.5 rounded-md bg-zinc-50 border text-zinc-950"><span>Recovered Debts</span><span className="font-black">+{(inspectSettlement.recoveredCashAdded || 0).toLocaleString()} ETB</span></div>
+              <div className="flex justify-between p-2.5 rounded-md bg-zinc-50 border text-rose-700"><span>New Pending Debt</span><span className="font-black">-{(inspectSettlement.deductedPendingDebt || 0).toLocaleString()} ETB</span></div>
+              <div className="flex justify-between p-3 rounded-md bg-zinc-100 border-2 border-zinc-200 text-zinc-950 font-black text-sm">
                 <span>Physical Cash in Drawer</span><span>{(inspectSettlement.physicalCashInDrawer || 0).toLocaleString()} ETB</span>
               </div>
             </div>

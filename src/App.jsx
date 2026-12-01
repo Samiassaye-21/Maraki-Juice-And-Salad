@@ -6,6 +6,9 @@ import OwnerDashboard from './components/OwnerDashboard';
 import BoxInventoryAudit from './components/BoxInventoryAudit';
 import OwnerMenuPriceManager from './components/OwnerMenuPriceManager';
 import IngredientInventoryManager from './components/IngredientInventoryManager';
+import PortalGate from './components/PortalGate';
+import ChefPosWorkspace from './components/ChefPosWorkspace';
+import OwnerShell from './components/OwnerShell';
 import {
   computePackagingAudit,
   getShiftDefaultWaiters,
@@ -103,8 +106,11 @@ import {
   Flame,
   ChevronRight
 } from 'lucide-react';
-import { dbService, isSupabaseConfigured, setApplyingRemoteSync, resolveFastMenuImageUrl } from './lib/supabaseClient';
+import { dbService, authService, isSupabaseConfigured, setApplyingRemoteSync, resolveFastMenuImageUrl } from './lib/supabaseClient';
 import { TRANSLATIONS } from './utils/i18n';
+import Drawer from './components/ui/Drawer';
+import ConfirmButton from './components/ui/ConfirmButton';
+import SyncStatusBadge from './components/ui/SyncStatusBadge';
 
 export const MARAKI_REAL_FOOD_MENU = [
   { 
@@ -115,7 +121,7 @@ export const MARAKI_REAL_FOOD_MENU = [
     price: 430, 
     containerType: 'box', 
     isAvailable: true, 
-    emoji: '🥗✨',
+    emoji: '',
     imageUrl: '/menu-images/m1.jpg',
     description: 'የተሟላ ማራኪ ኮምቦ ሳላድ በአቮካዶ፣ ዶሮና ትኩስ አትክልት'
   },
@@ -127,7 +133,7 @@ export const MARAKI_REAL_FOOD_MENU = [
     price: 320, 
     containerType: 'box', 
     isAvailable: true, 
-    emoji: '🥗',
+    emoji: '',
     imageUrl: '/menu-images/m2.jpg',
     description: 'ትኩስ ሰላጣ ከአትክልትና ድሬሲንግ ጋር'
   },
@@ -139,7 +145,7 @@ export const MARAKI_REAL_FOOD_MENU = [
     price: 320, 
     containerType: 'box', 
     isAvailable: true, 
-    emoji: '🍝🥗',
+    emoji: '',
     imageUrl: '/menu-images/m3.jpg',
     description: 'ጣፋጭ የተቀቀለ ፓስታ ከትኩስ ሰላጣ ጋር'
   },
@@ -151,7 +157,7 @@ export const MARAKI_REAL_FOOD_MENU = [
     price: 320, 
     containerType: 'box', 
     isAvailable: true, 
-    emoji: '🍚🥗',
+    emoji: '',
     imageUrl: '/menu-images/m4.jpg',
     description: 'ጥሩ ተደርጎ የተዘጋጀ ሩዝ ከሰላጣ ጋር'
   },
@@ -163,7 +169,7 @@ export const MARAKI_REAL_FOOD_MENU = [
     price: 320, 
     containerType: 'box', 
     isAvailable: true, 
-    emoji: '🍝🥦',
+    emoji: '',
     imageUrl: '/menu-images/m5.jpg',
     description: 'ፓስታ ከተለያዩ ትኩስ አትክልቶች ጋር'
   },
@@ -175,7 +181,7 @@ export const MARAKI_REAL_FOOD_MENU = [
     price: 320, 
     containerType: 'box', 
     isAvailable: true, 
-    emoji: '🍚🥕',
+    emoji: '',
     imageUrl: '/menu-images/m6.jpg',
     description: 'በካሮት፣ አተርና ጥቅል ጎመን የተዘጋጀ አትክልት ሩዝ'
   },
@@ -187,7 +193,7 @@ export const MARAKI_REAL_FOOD_MENU = [
     price: 320, 
     containerType: 'box', 
     isAvailable: true, 
-    emoji: '🍝🥚',
+    emoji: '',
     imageUrl: '/menu-images/m7.jpg',
     description: 'ፓስታ በእንቁላል ተዘጋጅቶ የቀረበ'
   },
@@ -199,7 +205,7 @@ export const MARAKI_REAL_FOOD_MENU = [
     price: 320, 
     containerType: 'box', 
     isAvailable: true, 
-    emoji: '🍚🥚',
+    emoji: '',
     imageUrl: '/menu-images/m8.jpg',
     description: 'በእንቁላል የተጠበሰ ጣፋጭ ሩዝ'
   },
@@ -211,7 +217,7 @@ export const MARAKI_REAL_FOOD_MENU = [
     price: 230, 
     containerType: 'box', 
     isAvailable: true, 
-    emoji: '🍳',
+    emoji: '',
     imageUrl: '/menu-images/m9.jpg',
     description: 'በባህላዊ መንገድ በሽንኩርትና ቃሪያ የተዘጋጀ እንቁላል ፍርፍር'
   },
@@ -223,7 +229,7 @@ export const MARAKI_REAL_FOOD_MENU = [
     price: 230, 
     containerType: 'box', 
     isAvailable: true, 
-    emoji: '🍳🍅',
+    emoji: '',
     imageUrl: '/menu-images/m10.jpg',
     description: 'በጣፋጭ የቲማቲም ስልስ የተሰራ ትኩስ እንቁላል'
   },
@@ -235,7 +241,7 @@ export const MARAKI_REAL_FOOD_MENU = [
     price: 120, 
     containerType: 'box', 
     isAvailable: true, 
-    emoji: '🥪🥚',
+    emoji: '',
     imageUrl: '/menu-images/m11.jpg',
     description: 'ትኩስ የእንቁላል ሳንድዊች በሰላጣና ቲማቲም'
   },
@@ -247,7 +253,7 @@ export const MARAKI_REAL_FOOD_MENU = [
     price: 100, 
     containerType: 'box', 
     isAvailable: true, 
-    emoji: '🥪🥑',
+    emoji: '',
     imageUrl: '/menu-images/m12.jpg',
     description: 'በአቮካዶና ትኩስ አትክልት የተዘጋጀ ሳንድዊች'
   },
@@ -259,7 +265,7 @@ export const MARAKI_REAL_FOOD_MENU = [
     price: 320, 
     containerType: 'box', 
     isAvailable: true, 
-    emoji: '🍍🥭',
+    emoji: '',
     imageUrl: '/menu-images/m13.jpg',
     description: 'ማንጎ፣ ፓፓያ፣ አናናስና ሙዝ በማር የተዘጋጀ የፍራፍሬ ቦውል'
   },
@@ -271,7 +277,7 @@ export const MARAKI_REAL_FOOD_MENU = [
     price: 200, 
     containerType: 'box', 
     isAvailable: true, 
-    emoji: '🥘',
+    emoji: '',
     imageUrl: '/menu-images/m14.jpg',
     description: 'በበርበሬና ቅመማቅመም የተዘጋጀ የእንጀራ ፍርፍር'
   },
@@ -283,7 +289,7 @@ export const MARAKI_REAL_FOOD_MENU = [
     price: 200, 
     containerType: 'box', 
     isAvailable: true, 
-    emoji: '🍝🍅',
+    emoji: '',
     imageUrl: '/menu-images/m3.jpg',
     description: 'በልዩ የቲማቲም ስጎ የተሰራ ትኩስ ፓስታ'
   },
@@ -296,7 +302,7 @@ export const MARAKI_REAL_FOOD_MENU = [
     price: 200, 
     containerType: 'box', 
     isAvailable: true, 
-    emoji: '🍲🌱',
+    emoji: '',
     imageUrl: '/menu-images/m16.jpg',
     description: 'በጥሩ ቅመም የተዘጋጀ ጣፋጭ የአኩሪ አተር ወጥ (ቴስቲሶያ)'
   },
@@ -310,7 +316,7 @@ export const MARAKI_REAL_FOOD_MENU = [
     price: 180, 
     containerType: 'cup', 
     isAvailable: true, 
-    emoji: '🥤✨',
+    emoji: '',
     imageUrl: '/menu-images/j1.jpg',
     description: 'በአቮካዶ፣ ማንጎ፣ ፓፓያና ብርቱካን የተዘጋጀ ልዩ ማራኪ ስፔሻል ጁስ'
   },
@@ -323,7 +329,7 @@ export const MARAKI_REAL_FOOD_MENU = [
     price: 150, 
     containerType: 'cup', 
     isAvailable: true, 
-    emoji: '🍹',
+    emoji: '',
     imageUrl: '/menu-images/j2.jpg',
     description: 'ጣፋጭ የማንጎና አቮካዶ ባለሁለት ቀለም ስፕሪስ'
   },
@@ -336,7 +342,7 @@ export const MARAKI_REAL_FOOD_MENU = [
     price: 140, 
     containerType: 'cup', 
     isAvailable: true, 
-    emoji: '🥑🥤',
+    emoji: '',
     imageUrl: '/menu-images/m1.jpg',
     description: 'ወፍራም ትኩስ አቮካዶ በሎሚና በቪምቶ'
   },
@@ -349,7 +355,7 @@ export const MARAKI_REAL_FOOD_MENU = [
     price: 150, 
     containerType: 'cup', 
     isAvailable: true, 
-    emoji: '🥭🥤',
+    emoji: '',
     imageUrl: '/menu-images/j4.jpg',
     description: 'የሀዋሳ የተመረጠ ትኩስና ጣፋጭ ማንጎ ጁስ'
   },
@@ -362,7 +368,7 @@ export const MARAKI_REAL_FOOD_MENU = [
     price: 130, 
     containerType: 'cup', 
     isAvailable: true, 
-    emoji: '🍈🥤',
+    emoji: '',
     imageUrl: '/menu-images/j5.jpg',
     description: 'በሎሚና በበረዶ የተዘጋጀ ትኩስ ፓፓያ ጁስ'
   },
@@ -375,7 +381,7 @@ export const MARAKI_REAL_FOOD_MENU = [
     price: 160, 
     containerType: 'cup', 
     isAvailable: true, 
-    emoji: '🍊🥤',
+    emoji: '',
     imageUrl: '/menu-images/j6.jpg',
     description: '100% ንፁህ የተጨመቀ የብርቱካን ጭማቂ'
   },
@@ -388,7 +394,7 @@ export const MARAKI_REAL_FOOD_MENU = [
     price: 140, 
     containerType: 'cup', 
     isAvailable: true, 
-    emoji: '🍉🥤',
+    emoji: '',
     imageUrl: '/menu-images/j7.jpg',
     description: 'ትኩስ የበጋ ቀዝቃዛ የሐባብ ጭማቂ'
   },
@@ -401,7 +407,7 @@ export const MARAKI_REAL_FOOD_MENU = [
     price: 150, 
     containerType: 'cup', 
     isAvailable: true, 
-    emoji: '🍍🥤',
+    emoji: '',
     imageUrl: '/menu-images/j8.jpg',
     description: 'የተመረጠ ትኩስ አናናስ በበረዶ'
   }
@@ -452,12 +458,12 @@ export function getTodayEthiopianDate(d = new Date()) {
 }
 
 export const DEFAULT_WAITERS = [
-  { amharic: 'ሀብታሙ', english: 'Habtamu', fullName: 'ሀብታሙ (Habtamu)', emoji: '👨‍🍳' },
-  { amharic: 'ወንዴ', english: 'Wende', fullName: 'ወንዴ (Wende)', emoji: '👨‍🍳' },
-  { amharic: 'ዳዊት', english: 'Dawit', fullName: 'ዳዊት (Dawit)', emoji: '👨‍🍳' },
-  { amharic: 'የቢዩ አሽከርካሪ', english: 'BEU Driver', fullName: 'የቢዩ አሽከርካሪ (BEU Driver)', emoji: '🛵' },
-  { amharic: 'ፋሲል', english: 'Fassil', fullName: 'ፋሲል (Fassil)', emoji: '👨‍🍳' },
-  { amharic: 'በለጠ', english: 'Belete', fullName: 'በለጠ (Belete)', emoji: '👨‍🍳' }
+  { amharic: 'ሀብታሙ', english: 'Habtamu', fullName: 'ሀብታሙ (Habtamu)', emoji: '‍' },
+  { amharic: 'ወንዴ', english: 'Wende', fullName: 'ወንዴ (Wende)', emoji: '‍' },
+  { amharic: 'ዳዊት', english: 'Dawit', fullName: 'ዳዊት (Dawit)', emoji: '‍' },
+  { amharic: 'የቢዩ አሽከርካሪ', english: 'BEU Driver', fullName: 'የቢዩ አሽከርካሪ (BEU Driver)', emoji: '' },
+  { amharic: 'ፋሲል', english: 'Fassil', fullName: 'ፋሲል (Fassil)', emoji: '‍' },
+  { amharic: 'በለጠ', english: 'Belete', fullName: 'በለጠ (Belete)', emoji: '‍' }
 ];
 
 /**
@@ -614,11 +620,11 @@ export default function App() {
       const { outcome } = await deferredPrompt.userChoice;
       if (outcome === 'accepted') {
         setCanInstallPWA(false);
-        showToast('🎉 አፕሊኬሽኑ ተጭኗል!');
+        showToast(' አፕሊኬሽኑ ተጭኗል!');
       }
       setDeferredPrompt(null);
     } else {
-      alert("📱 በስልክዎ ወይም በኮምፒውተርዎ ላይ አፑን ለመጫን:\n\n• በ Chrome: ከላይ ባለ ሶስት ነጥብ (⋮) ነክተው 'Install app' ወይም 'Add to Home Screen' ይጫኑ።\n• በ Safari (iPhone): ከታች Share (ማጋሪያ) ምልክት ነክተው 'Add to Home Screen' ይጫኑ።");
+      alert(" በስልክዎ ወይም በኮምፒውተርዎ ላይ አፑን ለመጫን:\n\n• በ Chrome: ከላይ ባለ ሶስት ነጥብ (⋮) ነክተው 'Install app' ወይም 'Add to Home Screen' ይጫኑ።\n• በ Safari (iPhone): ከታች Share (ማጋሪያ) ምልክት ነክተው 'Add to Home Screen' ይጫኑ።");
     }
   };
 
@@ -834,7 +840,7 @@ export default function App() {
     dbService.saveAppStateImmediate(CHEF_BOX_DAILY_KEY, nextMap);
     setStockVersion(v => v + 1);
     setShowChefBoxOpeningModal(false);
-    showToast(`✅ Confirmed ${val} boxes in hand for today`);
+    showToast(` Confirmed ${val} boxes in hand for today`);
   };
 
   const handleChefReceiveBoxes = (e) => {
@@ -872,7 +878,7 @@ export default function App() {
     setChefReceiveBoxNote('');
     setChefBoxShortageAlert(null);
     setShowChefReceiveBoxModal(false);
-    showToast(`📦 Added ${qty} boxes to your hand (deducted from overall stock)`);
+    showToast(` Added ${qty} boxes to your hand (deducted from overall stock)`);
   };
 
   // Toast message
@@ -1179,7 +1185,7 @@ export default function App() {
   // and send full BEU + 15% deduction breakdown to the Owner without showing the process to the chef.
   const handleFinalSubmit = async () => {
     if (cart.length === 0) {
-      showToast('⚠️ እባክዎ ቢያንስ አንድ ምግብ ይምረጡ (Please choose at least 1 food item)');
+      showToast(' እባክዎ ቢያንስ አንድ ምግብ ይምረጡ (Please choose at least 1 food item)');
       setOrderStep(1);
       return;
     }
@@ -1266,7 +1272,7 @@ export default function App() {
       });
       setChefReceiveBoxQty(String(shortfall));
       setShowChefReceiveBoxModal(true);
-      showToast(`⛔ Not enough boxes in hand! Need ${frozenBoxesCount}, only ${chefBoxStatus.boxesLeftInHand} left. Please receive boxes first.`);
+      showToast(` Not enough boxes in hand! Need ${frozenBoxesCount}, only ${chefBoxStatus.boxesLeftInHand} left. Please receive boxes first.`);
       return;
     }
 
@@ -1276,7 +1282,7 @@ export default function App() {
       livePackagingAudit.cups.bought > 0 &&
       livePackagingAudit.cups.totalRemaining < frozenCupsCount
     ) {
-      showToast(`⛔ Juice Cups out of stock! Need ${frozenCupsCount} cup(s), only ${livePackagingAudit.cups.totalRemaining} left in stock.`);
+      showToast(` Juice Cups out of stock! Need ${frozenCupsCount} cup(s), only ${livePackagingAudit.cups.totalRemaining} left in stock.`);
       return;
     }
 
@@ -1343,7 +1349,7 @@ export default function App() {
       const name = customWaiterName.trim();
       const existing = waitersList.find(w => w.fullName === name || w.amharic === name || w.english === name);
       if (!existing) {
-        setWaitersList(prev => [...prev, { amharic: name, english: name, fullName: name, emoji: '👤' }]);
+        setWaitersList(prev => [...prev, { amharic: name, english: name, fullName: name, emoji: '' }]);
       }
     }
   };
@@ -1355,7 +1361,7 @@ export default function App() {
       const name = customWaiterName.trim();
       const existing = waitersList.find(w => w.fullName === name || w.amharic === name || w.english === name);
       if (!existing) {
-        setWaitersList(prev => [...prev, { amharic: name, english: name, fullName: name, emoji: '👤' }]);
+        setWaitersList(prev => [...prev, { amharic: name, english: name, fullName: name, emoji: '' }]);
       }
       setSelectedWaiter(name);
       setCustomWaiterName('');
@@ -1398,7 +1404,7 @@ export default function App() {
     } else if (editingDateTarget === 'filter') {
       setOwnerSelectedCustomDate(formatted);
       setOwnerDateRange('custom');
-      showToast(`📅 Showing orders for: ${formatted}`);
+      showToast(` Showing orders for: ${formatted}`);
     } else {
       // Edit past order in sentOrders
       dbService.updateOrder(editingDateTarget, { ethiopianDate: formatted });
@@ -1474,39 +1480,40 @@ export default function App() {
     return () => window.removeEventListener('popstate', handlePopState);
   }, []);
 
-  const handlePortalLoginSubmit = (e, portalKey) => {
+  const handlePortalLoginSubmit = async (e, portalKey) => {
     if (e) e.preventDefault();
     const entered = pinInput.trim();
-    if (portalKey === 'chef') {
-      if (entered === chefPin) {
+    if (!entered) {
+      setLoginError('PIN required');
+      return;
+    }
+
+    const res = await authService.pinLogin(portalKey, entered);
+    const localMatch =
+      (portalKey === 'chef' && entered === chefPin) ||
+      (portalKey === 'owner' && entered === ownerPassword) ||
+      (portalKey === 'reconciliation' && (entered === reconciliationPin || entered === ownerPassword));
+
+    if (res?.ok || (res?.error === 'OFFLINE_NO_CACHE' && localMatch)) {
+      if (portalKey === 'chef') {
         setIsChefAuth(true);
         sessionStorage.setItem('maraki_session_chef_auth', '1');
-        setPinInput('');
-        setLoginError(null);
-        showToast('👩‍🍳 እንደ ሼፍ ገብተዋል (Welcome to Chef Station)');
-      } else {
-        setLoginError('❌ የተሳሳተ የኩሽና ፒን ነው፤ እባክዎ እንደገና ይሞክሩ');
-      }
-    } else if (portalKey === 'owner') {
-      if (entered === ownerPassword) {
+      } else if (portalKey === 'owner') {
         setIsOwnerAuth(true);
         sessionStorage.setItem('maraki_session_owner_auth', '1');
-        setPinInput('');
-        setLoginError(null);
-        showToast('👑 የባለቤት መቆጣጠሪያ ማዕከል ተከፍቷል (Welcome to Owner Center)');
-      } else {
-        setLoginError('❌ የተሳሳተ የባለቤት ይለፍ ቃል ነው፤ እባክዎ እንደገና ይሞክሩ');
-      }
-    } else if (portalKey === 'reconciliation') {
-      if (entered === reconciliationPin || entered === ownerPassword) {
+      } else if (portalKey === 'reconciliation') {
         setIsReconciliationAuth(true);
         sessionStorage.setItem('maraki_session_recon_auth', '1');
-        setPinInput('');
-        setLoginError(null);
-        showToast('📋 የፈረቃ ገቢ ማስታረቂያ ተከፍቷል (Shift Audit Unlocked)');
-      } else {
-        setLoginError('❌ የተሳሳተ የፈረቃ ፒን ነው፤ እባክዎ እንደገና ይሞክሩ');
       }
+      setPinInput('');
+      setLoginError(null);
+      return;
+    }
+
+    if (res?.error === 'LOCKED') {
+      setLoginError(`Locked for ${res.retryAfterSec || 60}s after failed attempts.`);
+    } else {
+      setLoginError('Invalid PIN. Please try again.');
     }
   };
 
@@ -1525,21 +1532,21 @@ export default function App() {
     setIsChefAuth(false);
     setPinInput('');
     setLoginError(null);
-    showToast('🔒 የኩሽና ሲስተም ተቆልፏል (Chef Station Locked)');
+    showToast(' የኩሽና ሲስተም ተቆልፏል (Chef Station Locked)');
   };
 
   const handleLockOwner = () => {
     setIsOwnerAuth(false);
     setPinInput('');
     setLoginError(null);
-    showToast('🔒 የባለቤት ሲስተም ተቆልፏል (Owner Command Center Locked)');
+    showToast(' የባለቤት ሲስተም ተቆልፏል (Owner Command Center Locked)');
   };
 
   const handleLockReconciliation = () => {
     setIsReconciliationAuth(false);
     setPinInput('');
     setLoginError(null);
-    showToast('🔒 የፈረቃ ገቢ ማስታረቂያ ተቆልፏል (Shift Audit Locked)');
+    showToast(' የፈረቃ ገቢ ማስታረቂያ ተቆልፏል (Shift Audit Locked)');
   };
 
   const handleSaveNewPasswords = (e) => {
@@ -1575,7 +1582,7 @@ export default function App() {
       setNewChefPinInput('');
       setNewReconciliationPinInput('');
       setShowSettingsModal(false);
-      showToast('✅ አዲስ የይለፍ ቃሎች ተመዝግበዋል (Passwords updated)');
+      showToast(' አዲስ የይለፍ ቃሎች ተመዝግበዋል (Passwords updated)');
     } else {
       showToast('ምንም ለውጥ አልተደረገም');
       setShowSettingsModal(false);
@@ -1744,7 +1751,7 @@ export default function App() {
     const wasCancelled = isOrderCancelledOrRefunded(target);
     const nextStatus = wasCancelled
       ? 'ተዘጋጅቶ ተወስዷል (Cooked & Taken)'
-      : '❌ Cancelled / Refunded (ተሰርዟል)';
+      : ' Cancelled / Refunded (ተሰርዟል)';
 
     setSentOrders(prev =>
       prev.map(o => (o.id === orderId ? { ...o, status: nextStatus, isCancelled: !wasCancelled } : o))
@@ -1761,8 +1768,8 @@ export default function App() {
       if (o.id === orderId) {
         const isCooked = (o.status || '').includes('ተዘጋጅቷል');
         const nextStatus = isCooked 
-          ? '🏃 በአስተጋጅ ተወስዷል (Taken by Waiter)' 
-          : '🍳 በኩሽና ተዘጋጅቷል (Cooked by Chef)';
+          ? ' በአስተጋጅ ተወስዷል (Taken by Waiter)' 
+          : ' በኩሽና ተዘጋጅቷል (Cooked by Chef)';
         dbService.updateOrder(orderId, { status: nextStatus });
         return { ...o, status: nextStatus };
       }
@@ -1774,7 +1781,7 @@ export default function App() {
   // Export to CSV
   const handleExportCSV = () => {
     if (dateFilteredOrders.length === 0) {
-      showToast('⚠️ ምንም የሚወርድ ትዕዛዝ አልተገኘም (No orders to export)');
+      showToast(' ምንም የሚወርድ ትዕዛዝ አልተገኘም (No orders to export)');
       return;
     }
     const headers = [
@@ -1822,7 +1829,7 @@ export default function App() {
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
-    showToast('📥 የትዕዛዞች ዝርዝር በኤክሴል (CSV) ወርዷል!');
+    showToast(' የትዕዛዞች ዝርዝር በኤክሴል (CSV) ወርዷል!');
   };
 
   // Print Daily Summary
@@ -1839,7 +1846,7 @@ export default function App() {
       localStorage.setItem('maraki_box_starting_stock', val.toString());
       dbService.saveAppState('maraki_box_starting_stock', val);
       setShowBoxStockModal(false);
-      showToast(`📦 የሳጥን መነሻ ክምችት ወደ ${val} ተስተካክሏል!`);
+      showToast(` የሳጥን መነሻ ክምችት ወደ ${val} ተስተካክሏል!`);
     }
   };
 
@@ -1862,243 +1869,16 @@ export default function App() {
   // ==============================================================
   if (systemMode === 'portal') {
     return (
-      <div className={`min-h-screen flex flex-col items-center justify-center p-4 sm:p-6 selection:bg-emerald-500 selection:text-white transition-colors ${
-        theme === 'dark'
-          ? 'bg-gradient-to-br from-slate-950 via-slate-900 to-emerald-950 text-white'
-          : 'bg-gradient-to-br from-slate-50 via-emerald-50/60 to-slate-100 text-slate-900'
-      }`}>
-        {/* Top Utility Bar (Language & Theme) */}
-        <div className="w-full max-w-5xl flex items-center justify-end gap-2 mb-6">
-          <button
-            type="button"
-            onClick={() => setLanguage(prev => prev === 'en' ? 'am' : 'en')}
-            className={`px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 border transition-all ${
-              theme === 'dark'
-                ? 'bg-white/10 hover:bg-white/15 border-white/15 text-slate-200'
-                : 'bg-white hover:bg-slate-50 border-slate-200 text-slate-700 shadow-sm'
-            }`}
-          >
-            <Globe className="w-3.5 h-3.5 text-emerald-500" />
-            <span>{language === 'en' ? 'EN / አማ' : 'አማ / EN'}</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={handleToggleTheme}
-            className={`px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 border transition-all ${
-              theme === 'dark'
-                ? 'bg-white/10 hover:bg-white/15 border-white/15 text-slate-200'
-                : 'bg-white hover:bg-slate-50 border-slate-200 text-slate-700 shadow-sm'
-            }`}
-            title={theme === 'dark' ? t.lightMode : t.darkMode}
-          >
-            {theme === 'dark' ? <Sun className="w-3.5 h-3.5 text-amber-400" /> : <Moon className="w-3.5 h-3.5 text-slate-600" />}
-            <span>{theme === 'dark' ? t.lightMode : t.darkMode}</span>
-          </button>
-        </div>
-
-        {/* Branding & Welcome */}
-        <div className="text-center max-w-md mx-auto space-y-2 mb-8 animate-in fade-in">
-          <div className="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-gradient-to-tr from-emerald-600 to-teal-500 text-white shadow-xl shadow-emerald-600/25 mb-2">
-            <UtensilsCrossed className="w-8 h-8" />
-          </div>
-          <h1 className="text-3xl sm:text-4xl font-black tracking-tight">MARAKI</h1>
-          <p className="text-xs font-black text-emerald-600 dark:text-emerald-400 uppercase tracking-widest">
-            Juice & Salad Restaurant System
-          </p>
-          <div className={`inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full text-xs font-bold mt-2 border ${
-            theme === 'dark'
-              ? 'bg-white/10 text-slate-300 border-white/10'
-              : 'bg-white text-slate-600 border-slate-200 shadow-sm'
-          }`}>
-            <span>{t.chooseStation}</span>
-          </div>
-        </div>
-
-        {/* Three Dedicated Portal Cards */}
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-5 max-w-5xl w-full">
-          
-          {/* Portal 1: Chef Kitchen Station */}
-          <div 
-            onClick={() => navigateToSystem('chef')}
-            className={`group backdrop-blur-xl border rounded-3xl p-6 sm:p-7 transition-all cursor-pointer shadow-lg hover:shadow-xl hover:-translate-y-0.5 flex flex-col justify-between space-y-5 ${
-              theme === 'dark'
-                ? 'bg-slate-900/80 border-slate-800 hover:border-emerald-500/60'
-                : 'bg-white border-slate-200 hover:border-emerald-400'
-            }`}
-          >
-            <div className="space-y-4">
-              <div className="flex items-center justify-between">
-                <div className="w-12 h-12 rounded-2xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/25 flex items-center justify-center">
-                  <ChefHat className="w-6 h-6" />
-                </div>
-                <span className={`text-[11px] font-bold px-2.5 py-1 rounded-full border flex items-center gap-1 ${
-                  theme === 'dark' ? 'bg-slate-800 text-slate-300 border-slate-700' : 'bg-slate-100 text-slate-600 border-slate-200'
-                }`}>
-                  <Lock className="w-3 h-3" />
-                  <span>{t.pinRequired}</span>
-                </span>
-              </div>
-
-              <div>
-                <h2 className="text-xl font-black group-hover:text-emerald-600 dark:group-hover:text-emerald-400 transition-colors">
-                  {t.kitchenStation}
-                </h2>
-                <p className="text-xs font-bold text-emerald-600 dark:text-emerald-400 tracking-wide mt-0.5">
-                  {t.kitchenSubtitle}
-                </p>
-                <p className={`text-xs font-medium mt-2 leading-relaxed ${theme === 'dark' ? 'text-slate-400' : 'text-slate-600'}`}>
-                  {t.kitchenDesc}
-                </p>
-              </div>
-
-              <div className={`pt-3 border-t space-y-1.5 text-xs font-semibold ${theme === 'dark' ? 'border-slate-800 text-slate-300' : 'border-slate-100 text-slate-700'}`}>
-                <div className="flex items-center gap-2 text-emerald-600 dark:text-emerald-400">
-                  <CheckCircle2 className="w-3.5 h-3.5 flex-shrink-0" /> <span>{t.kitchenFeat1}</span>
-                </div>
-                <div className="flex items-center gap-2 text-emerald-600 dark:text-emerald-400">
-                  <CheckCircle2 className="w-3.5 h-3.5 flex-shrink-0" /> <span>{t.kitchenFeat2}</span>
-                </div>
-              </div>
-            </div>
-
-            <button
-              type="button"
-              onClick={(e) => { e.stopPropagation(); navigateToSystem('chef'); }}
-              className="w-full py-3.5 bg-emerald-600 hover:bg-emerald-500 text-white font-black text-sm rounded-2xl shadow-md shadow-emerald-600/20 flex items-center justify-center gap-2 transition-all active:scale-98"
-            >
-              <span>{t.enterKitchen}</span>
-              <ArrowRight className="w-4 h-4" />
-            </button>
-          </div>
-
-          {/* Portal 2: Owner Command Center */}
-          <div 
-            onClick={() => navigateToSystem('owner')}
-            className={`group backdrop-blur-xl border rounded-3xl p-6 sm:p-7 transition-all cursor-pointer shadow-lg hover:shadow-xl hover:-translate-y-0.5 flex flex-col justify-between space-y-5 ${
-              theme === 'dark'
-                ? 'bg-slate-900/80 border-slate-800 hover:border-emerald-500/60'
-                : 'bg-white border-slate-200 hover:border-emerald-400'
-            }`}
-          >
-            <div className="space-y-4">
-              <div className="flex items-center justify-between">
-                <div className="w-12 h-12 rounded-2xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/25 flex items-center justify-center">
-                  <Crown className="w-6 h-6" />
-                </div>
-                <span className={`text-[11px] font-bold px-2.5 py-1 rounded-full border flex items-center gap-1 ${
-                  theme === 'dark' ? 'bg-slate-800 text-slate-300 border-slate-700' : 'bg-slate-100 text-slate-600 border-slate-200'
-                }`}>
-                  <Lock className="w-3 h-3" />
-                  <span>{t.pinRequired}</span>
-                </span>
-              </div>
-
-              <div>
-                <h2 className="text-xl font-black group-hover:text-emerald-600 dark:group-hover:text-emerald-400 transition-colors">
-                  {t.ownerCenter}
-                </h2>
-                <p className="text-xs font-bold text-emerald-600 dark:text-emerald-400 tracking-wide mt-0.5">
-                  {t.ownerSubtitle}
-                </p>
-                <p className={`text-xs font-medium mt-2 leading-relaxed ${theme === 'dark' ? 'text-slate-400' : 'text-slate-600'}`}>
-                  {t.ownerDesc}
-                </p>
-              </div>
-
-              <div className={`pt-3 border-t space-y-1.5 text-xs font-semibold ${theme === 'dark' ? 'border-slate-800 text-slate-300' : 'border-slate-100 text-slate-700'}`}>
-                <div className="flex items-center gap-2 text-emerald-600 dark:text-emerald-400">
-                  <CheckCircle2 className="w-3.5 h-3.5 flex-shrink-0" /> <span>{t.ownerFeat1}</span>
-                </div>
-                <div className="flex items-center gap-2 text-emerald-600 dark:text-emerald-400">
-                  <CheckCircle2 className="w-3.5 h-3.5 flex-shrink-0" /> <span>{t.ownerFeat2}</span>
-                </div>
-              </div>
-            </div>
-
-            <button
-              type="button"
-              onClick={(e) => { e.stopPropagation(); navigateToSystem('owner'); }}
-              className="w-full py-3.5 bg-emerald-600 hover:bg-emerald-500 text-white font-black text-sm rounded-2xl shadow-md shadow-emerald-600/20 flex items-center justify-center gap-2 transition-all active:scale-98"
-            >
-              <span>{t.enterOwner}</span>
-              <ArrowRight className="w-4 h-4" />
-            </button>
-          </div>
-
-          {/* Portal 3: Shift Reconciliation & Waiter Cash Audit */}
-          <div 
-            onClick={() => navigateToSystem('reconciliation')}
-            className={`group backdrop-blur-xl border rounded-3xl p-6 sm:p-7 transition-all cursor-pointer shadow-lg hover:shadow-xl hover:-translate-y-0.5 flex flex-col justify-between space-y-5 ${
-              theme === 'dark'
-                ? 'bg-slate-900/80 border-slate-800 hover:border-emerald-500/60'
-                : 'bg-white border-slate-200 hover:border-emerald-400'
-            }`}
-          >
-            <div className="space-y-4">
-              <div className="flex items-center justify-between">
-                <div className="w-12 h-12 rounded-2xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/25 flex items-center justify-center">
-                  <ClipboardCheck className="w-6 h-6" />
-                </div>
-                <span className={`text-[11px] font-bold px-2.5 py-1 rounded-full border flex items-center gap-1 ${
-                  theme === 'dark' ? 'bg-slate-800 text-slate-300 border-slate-700' : 'bg-slate-100 text-slate-600 border-slate-200'
-                }`}>
-                  <Lock className="w-3 h-3" />
-                  <span>{t.pinRequired}</span>
-                </span>
-              </div>
-
-              <div>
-                <h2 className="text-xl font-black group-hover:text-emerald-600 dark:group-hover:text-emerald-400 transition-colors">
-                  {t.shiftAudit}
-                </h2>
-                <p className="text-xs font-bold text-emerald-600 dark:text-emerald-400 tracking-wide mt-0.5">
-                  {t.shiftAuditSubtitle}
-                </p>
-                <p className={`text-xs font-medium mt-2 leading-relaxed ${theme === 'dark' ? 'text-slate-400' : 'text-slate-600'}`}>
-                  {t.shiftAuditDesc}
-                </p>
-              </div>
-
-              <div className={`pt-3 border-t space-y-1.5 text-xs font-semibold ${theme === 'dark' ? 'border-slate-800 text-slate-300' : 'border-slate-100 text-slate-700'}`}>
-                <div className="flex items-center gap-2 text-emerald-600 dark:text-emerald-400">
-                  <CheckCircle2 className="w-3.5 h-3.5 flex-shrink-0" /> <span>{t.shiftFeat1}</span>
-                </div>
-                <div className="flex items-center gap-2 text-emerald-600 dark:text-emerald-400">
-                  <CheckCircle2 className="w-3.5 h-3.5 flex-shrink-0" /> <span>{t.shiftFeat2}</span>
-                </div>
-              </div>
-            </div>
-
-            <button
-              type="button"
-              onClick={(e) => { e.stopPropagation(); navigateToSystem('reconciliation'); }}
-              className="w-full py-3.5 bg-emerald-600 hover:bg-emerald-500 text-white font-black text-sm rounded-2xl shadow-md shadow-emerald-600/20 flex items-center justify-center gap-2 transition-all active:scale-98"
-            >
-              <span>{t.enterShiftAudit}</span>
-              <ArrowRight className="w-4 h-4" />
-            </button>
-          </div>
-
-        </div>
-
-        {/* Install App Link */}
-        <div className="mt-8">
-          <button
-            type="button"
-            onClick={handleInstallApp}
-            className={`px-5 py-2.5 rounded-2xl text-xs font-bold flex items-center gap-2 transition-all border ${
-              theme === 'dark'
-                ? 'bg-white/10 hover:bg-white/15 text-white border-white/15'
-                : 'bg-white hover:bg-slate-50 text-slate-700 border-slate-200 shadow-sm'
-            }`}
-          >
-            <Smartphone className="w-4 h-4 text-emerald-500" />
-            <span>{t.installApp}</span>
-          </button>
-        </div>
-
-      </div>
+      <PortalGate
+        mode="portal"
+        theme={theme}
+        language={language}
+        setLanguage={setLanguage}
+        handleToggleTheme={handleToggleTheme}
+        navigateToSystem={navigateToSystem}
+        handleInstallApp={handleInstallApp}
+        t={t}
+      />
     );
   }
 
@@ -2139,120 +1919,25 @@ export default function App() {
       : null;
 
   if (portalLockConfig) {
-    const LockStationIcon = portalLockConfig.IconComp;
     return (
-      <div className={`min-h-screen flex flex-col items-center justify-center p-4 transition-colors ${
-        theme === 'dark'
-          ? 'bg-gradient-to-br from-slate-950 via-slate-900 to-emerald-950'
-          : 'bg-gradient-to-br from-slate-100 via-emerald-50 to-slate-200'
-      }`}>
-        <div className="w-full max-w-sm bg-white dark:bg-slate-900 rounded-3xl p-6 sm:p-7 shadow-2xl border border-slate-200 dark:border-slate-800 text-center space-y-4">
-          <div className="flex items-center justify-between gap-2">
-            <button
-              type="button"
-              onClick={() => navigateToSystem('portal')}
-              className="text-xs font-bold text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-white flex items-center gap-1"
-            >
-              <ArrowLeft className="w-3.5 h-3.5" />
-              <span>{t.backToPortals}</span>
-            </button>
-            <div className="flex items-center gap-1.5">
-              <button
-                type="button"
-                onClick={handleToggleTheme}
-                className="p-1.5 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 rounded-xl border border-slate-200 dark:border-slate-700 transition-all"
-                title={theme === 'dark' ? t.lightMode : t.darkMode}
-              >
-                {theme === 'dark' ? <Sun className="w-3.5 h-3.5 text-amber-400" /> : <Moon className="w-3.5 h-3.5 text-slate-600" />}
-              </button>
-              <span className="text-[10px] font-black uppercase bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/25 px-2.5 py-0.5 rounded-full">
-                {portalLockConfig.badge}
-              </span>
-            </div>
-          </div>
-
-          <div className="w-16 h-16 rounded-2xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/25 flex items-center justify-center mx-auto shadow-inner">
-            <LockStationIcon className="w-8 h-8" />
-          </div>
-          <h2 className="text-xl font-black text-slate-900 dark:text-white">{portalLockConfig.title}</h2>
-          <p className="text-xs text-slate-500 dark:text-slate-400 font-semibold">{portalLockConfig.subtitle}</p>
-
-          <form onSubmit={(e) => handlePortalLoginSubmit(e, portalLockConfig.key)} className="space-y-3">
-            <div className="relative">
-              <input
-                type={showPasswordText ? 'text' : 'password'}
-                placeholder={portalLockConfig.placeholder}
-                value={pinInput}
-                onChange={(e) => { setPinInput(e.target.value); setLoginError(null); }}
-                className="w-full bg-slate-50 dark:bg-slate-800 border-2 border-slate-200 dark:border-slate-700 focus:border-emerald-500 rounded-2xl py-3 pl-10 pr-10 text-center font-black text-lg text-slate-900 dark:text-white tracking-widest outline-none"
-                autoFocus
-              />
-              <Key className="w-4 h-4 text-emerald-500 absolute left-3.5 top-3.5" />
-              <button
-                type="button"
-                onClick={() => setShowPasswordText(!showPasswordText)}
-                className="absolute right-3.5 top-3.5 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
-              >
-                {showPasswordText ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-              </button>
-            </div>
-
-            {loginError && (
-              <p className="text-xs font-black text-rose-600 dark:text-rose-300 bg-rose-50 dark:bg-rose-950/60 py-1.5 px-3 rounded-xl border border-rose-200 dark:border-rose-800">
-                {loginError}
-              </p>
-            )}
-
-            {/* Keypad */}
-            <div className="grid grid-cols-3 gap-2 pt-1">
-              {[1, 2, 3, 4, 5, 6, 7, 8, 9].map(num => (
-                <button
-                  key={num}
-                  type="button"
-                  onClick={() => handleKeypadPress(num.toString())}
-                  className="py-3 bg-slate-100 dark:bg-slate-800 hover:bg-emerald-50 dark:hover:bg-slate-700 text-slate-800 dark:text-white font-black text-lg rounded-2xl border border-slate-200 dark:border-slate-700 transition-all active:scale-95"
-                >
-                  {num}
-                </button>
-              ))}
-              <button
-                type="button"
-                onClick={() => handleKeypadPress('clear')}
-                className="py-3 bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 font-black text-xs rounded-2xl border border-rose-200 dark:border-rose-900"
-              >
-                {t.clear}
-              </button>
-              <button
-                type="button"
-                onClick={() => handleKeypadPress('0')}
-                className="py-3 bg-slate-100 dark:bg-slate-800 hover:bg-emerald-50 dark:hover:bg-slate-700 text-slate-800 dark:text-white font-black text-lg rounded-2xl border border-slate-200 dark:border-slate-700"
-              >
-                0
-              </button>
-              <button
-                type="button"
-                onClick={() => handleKeypadPress('backspace')}
-                className="py-3 bg-emerald-50 dark:bg-emerald-950/50 text-emerald-800 dark:text-emerald-300 font-black text-sm rounded-2xl border border-emerald-200 dark:border-emerald-900 flex items-center justify-center"
-              >
-                <Delete className="w-4 h-4" />
-              </button>
-            </div>
-
-            <button
-              type="submit"
-              className="w-full py-3.5 bg-emerald-600 hover:bg-emerald-500 text-white font-black text-sm rounded-2xl shadow-lg shadow-emerald-600/25 active:scale-95 transition-all flex items-center justify-center gap-2"
-            >
-              <Unlock className="w-4 h-4" />
-              <span>{portalLockConfig.unlockLabel}</span>
-            </button>
-          </form>
-
-          <p className="text-[11px] font-bold text-slate-400 flex items-center justify-center gap-1.5 pt-1">
-            <Lock className="w-3 h-3 text-emerald-500" />
-            <span>{t.enterPinPrompt}</span>
-          </p>
-        </div>
-      </div>
+      <PortalGate
+        mode="lock"
+        theme={theme}
+        language={language}
+        setLanguage={setLanguage}
+        handleToggleTheme={handleToggleTheme}
+        navigateToSystem={navigateToSystem}
+        portalLockConfig={portalLockConfig}
+        pinInput={pinInput}
+        setPinInput={setPinInput}
+        loginError={loginError}
+        setLoginError={setLoginError}
+        showPasswordText={showPasswordText}
+        setShowPasswordText={setShowPasswordText}
+        handlePortalLoginSubmit={handlePortalLoginSubmit}
+        handleKeypadPress={handleKeypadPress}
+        t={t}
+      />
     );
   }
 
@@ -2287,2226 +1972,138 @@ export default function App() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 flex flex-col font-sans text-slate-800 dark:text-slate-100 antialiased selection:bg-emerald-600 selection:text-white transition-colors">
+    <div className="min-h-screen bg-neutral-50 flex flex-col font-sans text-zinc-950 antialiased selection:bg-zinc-950 selection:text-white">
       
       {/* ============================================================== */}
       {/* CHEF KITCHEN POS NAVBAR (CLEAN PROFESSIONAL DESIGN)            */}
       {/* ============================================================== */}
-      {systemMode === 'chef' && (() => {
-        const todayOrdersCount = sentOrders.filter(o => o.ethiopianDate === orderEthDate.formatted).length;
-        return (
-          <header className="bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 sticky top-0 z-50 shadow-sm">
-            <div className="max-w-7xl mx-auto px-3 sm:px-6 min-h-14 py-2 flex items-center justify-between gap-1.5 sm:gap-3">
-              
-              {/* Left: Brand Lockup */}
-              <div className="flex items-center gap-2 sm:gap-3 min-w-0 shrink-0">
-                <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-emerald-600 text-white flex items-center justify-center shadow-md shadow-emerald-600/20 flex-shrink-0">
-                  <ChefHat className="w-4 h-4 sm:w-5 sm:h-5" />
-                </div>
-                <div className="min-w-0">
-                  <div className="flex items-center gap-2">
-                    <h1 className="font-black text-sm sm:text-lg tracking-tight text-slate-900 dark:text-white">MARAKI</h1>
-                    <span className="hidden sm:inline-flex text-[10px] font-black uppercase tracking-wider bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/25 px-2 py-0.5 rounded-full">
-                      {t.kitchenStation}
-                    </span>
-                  </div>
-                  <p className="text-[11px] text-slate-500 dark:text-slate-400 font-semibold truncate hidden sm:block">
-                    {t.kitchenSubtitle}
-                  </p>
-                </div>
-              </div>
-
-              {/* Center: Workspace Tabs + Ethiopian Date */}
-              <div className="flex items-center gap-2">
-                <div className="hidden md:flex items-center bg-slate-100 dark:bg-slate-800 p-1 rounded-xl border border-slate-200 dark:border-slate-700">
-                  <button
-                    type="button"
-                    onClick={() => setChefViewTab('menu')}
-                    className={`px-3 py-1.5 rounded-lg text-xs font-black flex items-center gap-1.5 transition-all ${
-                      chefViewTab === 'menu'
-                        ? 'bg-white dark:bg-slate-900 text-emerald-700 dark:text-emerald-400 shadow-sm'
-                        : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-                    }`}
-                  >
-                    <UtensilsCrossed className="w-3.5 h-3.5" />
-                    <span>{t.menuAndOrder}</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setChefViewTab('today')}
-                    className={`px-3 py-1.5 rounded-lg text-xs font-black flex items-center gap-1.5 transition-all ${
-                      chefViewTab === 'today'
-                        ? 'bg-white dark:bg-slate-900 text-emerald-700 dark:text-emerald-400 shadow-sm'
-                        : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-                    }`}
-                  >
-                    <Receipt className="w-3.5 h-3.5" />
-                    <span>{t.todaysOrders}</span>
-                    <span className="px-1.5 py-0.5 rounded-full text-[10px] bg-emerald-600 text-white">
-                      {todayOrdersCount}
-                    </span>
-                  </button>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={() => openEthDateModal('current')}
-                  className="flex items-center gap-1 sm:gap-1.5 px-2 sm:px-3 py-1.5 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 font-bold text-[11px] sm:text-xs transition-all shrink-0"
-                  title={t.changeDate}
-                >
-                  <Calendar className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                  <span className="hidden sm:inline">{orderEthDate.formatted}</span>
-                  <span className="text-[10px] bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 px-1.5 py-0.5 rounded-md font-black whitespace-nowrap">
-                    {t.changeDate}
-                  </span>
-                </button>
-              </div>
-
-              {/* Right: Language, Theme & Logout */}
-              <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
-                <button
-                  type="button"
-                  onClick={() => setLanguage(prev => prev === 'en' ? 'am' : 'en')}
-                  className="px-2 sm:px-2.5 py-1.5 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 rounded-xl text-xs font-black flex items-center gap-1 border border-slate-200 dark:border-slate-700 transition-all"
-                  title="Switch Language (English / አማርኛ)"
-                >
-                  <Globe className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-                  <span>{language === 'en' ? 'EN' : 'አማ'}</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={handleToggleTheme}
-                  className="p-1.5 sm:p-2 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 rounded-xl border border-slate-200 dark:border-slate-700 transition-all"
-                  title={theme === 'dark' ? t.lightMode : t.darkMode}
-                >
-                  {theme === 'dark' ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4 text-slate-600" />}
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => navigateToSystem('portal')}
-                  className="px-2.5 sm:px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-black flex items-center gap-1.5 shadow-sm transition-all"
-                  title={t.logout}
-                >
-                  <LogOut className="w-3.5 h-3.5" />
-                  <span className="hidden sm:inline">{t.logout}</span>
-                </button>
-              </div>
-            </div>
-
-            {/* Mobile Sub-nav Tabs for Menu vs Today's Orders */}
-            <div className="md:hidden border-t border-slate-200 dark:border-slate-800 px-4 py-2 flex items-center gap-2 bg-slate-50 dark:bg-slate-900">
-              <button
-                type="button"
-                onClick={() => setChefViewTab('menu')}
-                className={`flex-1 py-1.5 rounded-xl text-xs font-black flex items-center justify-center gap-1.5 transition-all ${
-                  chefViewTab === 'menu'
-                    ? 'bg-emerald-600 text-white shadow-sm'
-                    : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700'
-                }`}
-              >
-                <UtensilsCrossed className="w-3.5 h-3.5" />
-                <span>{t.menuAndOrder}</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setChefViewTab('today')}
-                className={`flex-1 py-1.5 rounded-xl text-xs font-black flex items-center justify-center gap-1.5 transition-all ${
-                  chefViewTab === 'today'
-                    ? 'bg-emerald-600 text-white shadow-sm'
-                    : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700'
-                }`}
-              >
-                <Receipt className="w-3.5 h-3.5" />
-                <span>{t.todaysOrders} ({todayOrdersCount})</span>
-              </button>
-            </div>
-          </header>
-        );
-      })()}
-
-      {/* ============================================================== */}
-      {/* OWNER EXECUTIVE HEADER (MATCHING PROFESSIONAL DESIGN)          */}
-      {/* ============================================================== */}
-      {systemMode === 'owner' && (
-        <header className="bg-white/95 dark:bg-slate-900/95 backdrop-blur-md text-slate-900 dark:text-white sticky top-0 z-50 border-b border-slate-200 dark:border-slate-800 shadow-sm">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
-            
-            {/* Logo & Brand */}
-            <div className="flex items-center gap-3 min-w-0">
-              <div className="w-10 h-10 rounded-xl bg-emerald-600 text-white flex items-center justify-center shadow-md shadow-emerald-600/20 flex-shrink-0">
-                <Crown className="w-5 h-5" />
-              </div>
-              <div className="min-w-0">
-                <div className="flex items-center gap-2">
-                  <h1 className="font-black text-base sm:text-lg tracking-tight">MARAKI</h1>
-                  <span className="text-[10px] font-black uppercase tracking-wider bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/25 px-2 py-0.5 rounded-full">
-                    {t.ownerCenter}
-                  </span>
-                </div>
-                <p className="text-[11px] text-slate-500 dark:text-slate-400 font-semibold truncate hidden md:block">
-                  {t.ownerExecSubtitle}
-                </p>
-              </div>
-            </div>
-
-            {/* Date Badge */}
-            <button
-              type="button"
-              onClick={() => openEthDateModal('current')}
-              className="hidden lg:flex items-center gap-1.5 px-3 py-1.5 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 rounded-xl border border-slate-200 dark:border-slate-700 font-bold text-xs transition-all"
-              title={t.changeDate}
-            >
-              <Calendar className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-              <span>{orderEthDate.formatted}</span>
-              <span className="text-[10px] bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 px-1.5 py-0.5 rounded-md font-black">
-                {t.changeDate}
-              </span>
-            </button>
-
-            {/* Owner Actions */}
-            <div className="flex items-center gap-1.5">
-              <button
-                type="button"
-                onClick={() => setOwnerSection('menu')}
-                className={`px-2.5 py-1.5 rounded-xl text-xs font-black flex items-center gap-1.5 transition-all border active:scale-95 ${
-                  ownerSection === 'menu'
-                    ? 'bg-amber-400 text-slate-950 border-amber-300'
-                    : 'bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-emerald-300 border-slate-200 dark:border-slate-700'
-                }`}
-                title={t.prices}
-              >
-                <Tag className="w-3.5 h-3.5" />
-                <span className="hidden sm:inline">{t.prices}</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  setNewOwnerPassInput(ownerPassword);
-                  setNewChefPinInput(chefPin);
-                  setNewReconciliationPinInput(reconciliationPin);
-                  const sw = getShiftDefaultWaiters();
-                  setDayShiftWaiterInput(sw.Day);
-                  setNightShiftWaiterInput(sw.Night);
-                  setShowClearConfirm(false);
-                  setClearConfirmPass('');
-                  setClearIncludeSettings(false);
-                  setClearConfirmError('');
-                  setShowSettingsModal(true);
-                }}
-                className="px-2.5 py-1.5 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 rounded-xl text-xs font-black border border-slate-200 dark:border-slate-700 transition-all flex items-center gap-1"
-                title={t.settings}
-              >
-                <Settings className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-                <span className="hidden xl:inline">{t.settings}</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setLanguage(prev => prev === 'en' ? 'am' : 'en')}
-                className="px-2.5 py-1.5 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 rounded-xl text-xs font-black flex items-center gap-1 border border-slate-200 dark:border-slate-700 transition-all"
-                title="Switch Language (English / አማርኛ)"
-              >
-                <Globe className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-                <span>{language === 'en' ? 'EN' : 'አማ'}</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setTheme(prev => prev === 'dark' ? 'light' : 'dark')}
-                className="p-2 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 rounded-xl border border-slate-200 dark:border-slate-700 transition-all"
-                title={theme === 'dark' ? t.lightMode : t.darkMode}
-              >
-                {theme === 'dark' ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4 text-slate-600" />}
-              </button>
-
-              <button
-                type="button"
-                onClick={() => navigateToSystem('portal')}
-                className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-black flex items-center gap-1.5 shadow-sm transition-all"
-                title={t.logout}
-              >
-                <LogOut className="w-3.5 h-3.5" />
-                <span className="hidden sm:inline">{t.logout}</span>
-              </button>
-            </div>
-
-          </div>
-        </header>
+      {systemMode === "chef" && (
+        <ChefPosWorkspace
+          language={language}
+          chefViewTab={chefViewTab}
+          setChefViewTab={setChefViewTab}
+          checkoutModalStep={checkoutModalStep}
+          setCheckoutModalStep={setCheckoutModalStep}
+          orderPanelRef={orderPanelRef}
+          t={t}
+          orderEthDate={orderEthDate}
+          orderType={orderType}
+          setOrderType={setOrderType}
+          cart={cart}
+          selectedShiftType={selectedShiftType}
+          setSelectedShiftType={setSelectedShiftType}
+          beuOrderId={beuOrderId}
+          setBeuOrderId={setBeuOrderId}
+          waitersList={waitersList}
+          selectedWaiter={selectedWaiter}
+          setSelectedWaiter={setSelectedWaiter}
+          customWaiterName={customWaiterName}
+          setCustomWaiterName={setCustomWaiterName}
+          sentOrders={sentOrders}
+          foodMenu={foodMenu}
+          activeCategory={activeCategory}
+          setActiveCategory={setActiveCategory}
+          searchQuery={searchQuery}
+          setSearchQuery={setSearchQuery}
+          setShowChefBoxOpeningModal={setShowChefBoxOpeningModal}
+          setChefOpeningBoxesInput={setChefOpeningBoxesInput}
+          setShowChefReceiveBoxModal={setShowChefReceiveBoxModal}
+          setChefBoxShortageAlert={setChefBoxShortageAlert}
+          livePackagingAudit={livePackagingAudit}
+          chefBoxStatus={chefBoxStatus}
+          toggleOrAddFood={toggleOrAddFood}
+          updateCartQty={updateCartQty}
+          removeDishFromCart={removeDishFromCart}
+          clearCurrentOrder={clearCurrentOrder}
+          totalSubtotal={totalSubtotal}
+          totalBoxesInOrder={totalBoxesInOrder}
+          handleFinalSubmit={handleFinalSubmit}
+          handleAddCustomWaiter={handleAddCustomWaiter}
+          invAvailabilitySummary={invAvailabilitySummary}
+          isChefJuiceItem={isChefJuiceItem}
+          filteredDishes={filteredDishes}
+          handleToggleOrderStatus={handleToggleOrderStatus}
+          getDishEffectivePrice={getDishEffectivePrice}
+          getDishBoxType={getDishBoxType}
+          getOrderBeuMetrics={getOrderBeuMetrics}
+          formatEtb={formatEtb}
+          resolveFastMenuImageUrl={resolveFastMenuImageUrl}
+          onOpenEthDateModal={openEthDateModal}
+          onBackToPortal={() => navigateToSystem('portal')}
+          onLockChef={handleLockChef}
+          onVoidOrder={handleToggleCancelRefundOrder}
+        />
       )}
 
-      {/* Global Toast */}
-      {toastMessage && (
-        <div className="fixed top-16 left-1/2 -translate-x-1/2 z-50 px-5 py-2.5 bg-slate-900/90 backdrop-blur-md text-white text-xs font-black rounded-2xl shadow-2xl flex items-center gap-2 animate-in fade-in slide-in-from-top-2">
-          <CheckCircle2 className="w-4 h-4 text-emerald-400 flex-shrink-0" />
-          <span>{toastMessage}</span>
-        </div>
+      {systemMode === "owner" && (
+        <OwnerShell
+          t={t}
+          ownerPassword={ownerPassword}
+          orderEthDate={orderEthDate}
+          waitersList={waitersList}
+          sentOrders={sentOrders}
+          setSentOrders={setSentOrders}
+          foodMenu={foodMenu}
+          standardJuicePrice={standardJuicePrice}
+          setStandardJuicePrice={setStandardJuicePrice}
+          setStockVersion={setStockVersion}
+          ownerDateRange={ownerDateRange}
+          setOwnerDateRange={setOwnerDateRange}
+          ownerSelectedCustomDate={ownerSelectedCustomDate}
+          setOwnerSelectedCustomDate={setOwnerSelectedCustomDate}
+          ownerSection={ownerSection}
+          setOwnerSection={setOwnerSection}
+          settlementsHistory={settlementsHistory}
+          setSettlementsHistory={setSettlementsHistory}
+          ownerSearchQuery={ownerSearchQuery}
+          setOwnerSearchQuery={setOwnerSearchQuery}
+          startFilterTransition={startFilterTransition}
+          ownerShiftFilter={ownerShiftFilter}
+          setOwnerShiftFilter={setOwnerShiftFilter}
+          ownerWaiterFilter={ownerWaiterFilter}
+          setOwnerWaiterFilter={setOwnerWaiterFilter}
+          ownerStatusFilter={ownerStatusFilter}
+          setOwnerStatusFilter={setOwnerStatusFilter}
+          setSelectedOrderForView={setSelectedOrderForView}
+          boxInventoryInitial={boxInventoryInitial}
+          setShowBoxStockModal={setShowBoxStockModal}
+          setBoxStockInput={setBoxStockInput}
+          handleUpdateMenu={handleUpdateMenu}
+          openEthDateModal={openEthDateModal}
+          dateFilteredOrders={dateFilteredOrders}
+          dayOrders={dayOrders}
+          nightOrders={nightOrders}
+          beuOrders={beuOrders}
+          takeawayOrders={takeawayOrders}
+          homeOrders={homeOrders}
+          dayBoxes={dayBoxes}
+          nightBoxes={nightBoxes}
+          beuBoxes={beuBoxes}
+          totalBoxesAll={totalBoxesAll}
+          dayRevenue={dayRevenue}
+          nightRevenue={nightRevenue}
+          beuRevenue={beuRevenue}
+          beuDeductionTotal={beuDeductionTotal}
+          homeRevenue={homeRevenue}
+          totalRevenueAll={totalRevenueAll}
+          allTimeBoxesUsed={allTimeBoxesUsed}
+          remainingBoxes={remainingBoxes}
+          boxStockPercent={boxStockPercent}
+          waiterStats={waiterStats}
+          displayOrders={displayOrders}
+          handleDeleteOrder={handleDeleteOrder}
+          handleToggleCancelRefundOrder={handleToggleCancelRefundOrder}
+          handleToggleOrderStatus={handleToggleOrderStatus}
+          handleExportCSV={handleExportCSV}
+          handlePrintSummary={handlePrintSummary}
+          handleResetDayOrders={handleResetDayOrders}
+          MARAKI_REAL_FOOD_MENU={MARAKI_REAL_FOOD_MENU}
+          onBackToPortal={() => navigateToSystem('portal')}
+          onSwitchToChef={() => navigateToSystem('chef')}
+          onSwitchToShifts={() => navigateToSystem('reconciliation')}
+          onLockOwner={handleLockOwner}
+        />
       )}
-
-      {/* ============================================================== */}
-      {/* 1. KITCHEN POS: REAL MENU + RIGHT-SIDE TICKET + TODAY'S ORDERS */}
-      {/* ============================================================== */}
-      {systemMode === 'chef' && (() => {
-        const todayOrders = sentOrders.filter(o => o.ethiopianDate === orderEthDate.formatted);
-        const todayDishesMap = {};
-        let todayTotalDishes = 0;
-        let todayTotalBoxes = 0;
-        let todayTotalSales = 0;
-
-        todayOrders.forEach(o => {
-          todayTotalBoxes += Number(o.boxesCount || 0);
-          todayTotalSales += Number(o.totalAmount || 0);
-          (o.items || []).forEach(it => {
-            const qty = Number(it.qty || 0);
-            todayTotalDishes += qty;
-            const key = it.id || it.name;
-            if (!todayDishesMap[key]) {
-              todayDishesMap[key] = {
-                id: key,
-                name: it.name,
-                englishName: it.englishName || it.name,
-                qty: 0
-              };
-            }
-            todayDishesMap[key].qty += qty;
-          });
-        });
-
-        const todayDishesSummary = Object.values(todayDishesMap).sort((a, b) => b.qty - a.qty);
-
-        const categories = [
-          { id: 'All', label: t.catAll, Icon: LayoutGrid, count: foodMenu.filter(d => d.isAvailable !== false && !isChefJuiceItem(d)).length },
-          { id: 'Salad', label: t.catSalad, Icon: Salad, count: foodMenu.filter(d => d.isAvailable !== false && !isChefJuiceItem(d) && d.category === 'Salad').length },
-          { id: 'Pasta & Rice', label: t.catPasta, Icon: Utensils, count: foodMenu.filter(d => d.isAvailable !== false && !isChefJuiceItem(d) && d.category === 'Pasta & Rice').length },
-          { id: 'Eggs & Firfir', label: t.catEggs, Icon: Egg, count: foodMenu.filter(d => d.isAvailable !== false && !isChefJuiceItem(d) && d.category === 'Eggs & Firfir').length },
-          { id: 'Sandwiches', label: t.catSandwiches, Icon: Sandwich, count: foodMenu.filter(d => d.isAvailable !== false && !isChefJuiceItem(d) && d.category === 'Sandwiches').length }
-        ];
-
-        const cartItemsTotalQty = cart.reduce((s, i) => s + i.qty, 0);
-
-        return (
-          <main className="max-w-7xl mx-auto px-4 sm:px-6 py-5 flex-1 w-full pb-24 lg:pb-8 space-y-4">
-            {/* CHEF DAILY BOXES IN HAND & CUP STOCK BAR */}
-            <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 px-4 py-3 shadow-sm flex flex-wrap items-center justify-between gap-3">
-              <div className="flex flex-wrap items-center gap-3">
-                <div className={`flex items-center gap-2 px-3 py-1.5 rounded-xl border text-xs font-black ${
-                  chefBoxStatus.boxesLeftInHand <= 0
-                    ? 'bg-rose-50 dark:bg-rose-950/40 border-rose-300 dark:border-rose-800 text-rose-800 dark:text-rose-300'
-                    : chefBoxStatus.boxesLeftInHand <= 10
-                      ? 'bg-amber-50 dark:bg-amber-950/40 border-amber-300 dark:border-amber-800 text-amber-800 dark:text-amber-300'
-                      : 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-300'
-                }`}>
-                  <Package className="w-4 h-4 shrink-0" />
-                  <span>
-                    {language === 'am' ? 'በእጅ ያሉ ቦክሶች' : 'Boxes in Hand'}: {chefBoxStatus.boxesLeftInHand}
-                  </span>
-                  <span className="text-[10px] font-bold opacity-80 hidden sm:inline">
-                    ({language === 'am'
-                      ? `መነሻ: ${chefBoxStatus.openingBoxes} + የተጨመረ: ${chefBoxStatus.receivedTodayTotal} − ጥቅም ላይ የዋለ: ${chefBoxStatus.takeawayBoxesUsed}`
-                      : `Start: ${chefBoxStatus.openingBoxes} + Added: ${chefBoxStatus.receivedTodayTotal} − Used: ${chefBoxStatus.takeawayBoxesUsed}`})
-                  </span>
-                </div>
-
-                {livePackagingAudit.cups.bought > 0 && (
-                  <div className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-black ${
-                    livePackagingAudit.cups.status === 'finished'
-                      ? 'bg-rose-50 dark:bg-rose-950/40 border-rose-300 dark:border-rose-800 text-rose-800 dark:text-rose-300'
-                      : livePackagingAudit.cups.status === 'low'
-                        ? 'bg-amber-50 dark:bg-amber-950/40 border-amber-300 dark:border-amber-800 text-amber-800 dark:text-amber-300'
-                        : 'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200'
-                  }`}>
-                    <span>
-                      🥤 {language === 'am' ? 'የጁስ ኩባያ ክምችት' : 'Cups Stock'}: {livePackagingAudit.cups.totalRemaining}
-                    </span>
-                    {livePackagingAudit.cups.status === 'finished' && (
-                      <span className="px-1.5 py-0.5 rounded bg-rose-600 text-white text-[10px]">
-                        {language === 'am' ? 'አልቋል' : 'OUT'}
-                      </span>
-                    )}
-                  </div>
-                )}
-
-                {livePackagingAudit.boxes.bought > 0 && livePackagingAudit.boxes.totalRemaining <= (livePackagingAudit.thresholds?.boxLow || 50) && (
-                  <span className={`px-2.5 py-1 rounded-xl text-[11px] font-black border ${
-                    livePackagingAudit.boxes.totalRemaining <= 0
-                      ? 'bg-rose-100 dark:bg-rose-950/60 text-rose-800 dark:text-rose-300 border-rose-300 dark:border-rose-800'
-                      : 'bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border-amber-300 dark:border-amber-800'
-                  }`}>
-                    {livePackagingAudit.boxes.totalRemaining <= 0
-                      ? (language === 'am' ? '🚨 አጠቃላይ የቦክስ ክምችት አልቋል!' : '🚨 Overall Box Stock OUT!')
-                      : (language === 'am' ? `⚠️ አጠቃላይ ክምችት ዝቅተኛ ነው: ${livePackagingAudit.boxes.totalRemaining}` : `⚠️ Overall Stock Low: ${livePackagingAudit.boxes.totalRemaining}`)}
-                  </span>
-                )}
-              </div>
-
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setChefOpeningBoxesInput(String(chefBoxStatus.openingBoxes));
-                    setShowChefBoxOpeningModal(true);
-                  }}
-                  className="px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 text-xs font-black transition-all"
-                >
-                  {language === 'am' ? 'መነሻ ቦክስ አስተካክል' : 'Edit Start Count'}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setChefBoxShortageAlert(null);
-                    setShowChefReceiveBoxModal(true);
-                  }}
-                  className="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black flex items-center gap-1.5 shadow-sm transition-all"
-                >
-                  <Plus className="w-3.5 h-3.5" />
-                  <span>{language === 'am' ? 'ቦክስ ጨምር / ተቀበል' : 'Receive / Add Boxes'}</span>
-                </button>
-              </div>
-            </div>
-
-            {chefViewTab === 'menu' ? (
-              <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-                
-                {/* LEFT COLUMN: REAL MENU & CATEGORIES (8 COLS) */}
-                <div className="lg:col-span-8 space-y-4">
-                  
-                  {/* Search & Category Header Card */}
-                  <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 shadow-sm space-y-3.5">
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                      <div>
-                        <h2 className="text-base font-black text-slate-900 dark:text-white flex items-center gap-2">
-                          <UtensilsCrossed className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
-                          <span>{t.menuAndOrder}</span>
-                        </h2>
-                        <p className="text-xs text-slate-500 dark:text-slate-400 font-medium mt-0.5">
-                          {orderType === 'Takeaway'
-                            ? `${t.takeaway} • ${t.takeawayBox}`
-                            : `${t.homeDineIn} • ${t.dineInHome}`}
-                        </p>
-                      </div>
-
-                      <div className="relative w-full sm:w-72">
-                        <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-2.5" />
-                        <input
-                          type="text"
-                          placeholder={t.searchFood}
-                          value={searchQuery}
-                          onChange={(e) => setSearchQuery(e.target.value)}
-                          className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl pl-10 pr-8 py-2 text-xs font-bold text-slate-800 dark:text-white placeholder-slate-400 outline-none focus:ring-2 focus:ring-emerald-500"
-                        />
-                        {searchQuery && (
-                          <button
-                            type="button"
-                            onClick={() => setSearchQuery('')}
-                            className="absolute right-2.5 top-2.5 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
-                          >
-                            <X className="w-4 h-4" />
-                          </button>
-                        )}
-                      </div>
-                    </div>
-
-                    {/* Real Menu Category Tabs with Lucide Icons */}
-                    <div className="flex items-center gap-2 overflow-x-auto pb-1 pt-1 border-t border-slate-100 dark:border-slate-800">
-                      {categories.map(cat => {
-                        const CatIcon = cat.Icon;
-                        const active = activeCategory === cat.id;
-                        return (
-                          <button
-                            key={cat.id}
-                            type="button"
-                            onClick={() => setActiveCategory(cat.id)}
-                            className={`px-3.5 py-2 rounded-xl font-bold text-xs whitespace-nowrap flex items-center gap-2 transition-all border ${
-                              active
-                                ? 'bg-emerald-600 text-white border-emerald-600 shadow-sm shadow-emerald-600/20'
-                                : 'bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-emerald-400'
-                            }`}
-                          >
-                            <CatIcon className={`w-3.5 h-3.5 ${active ? 'text-white' : 'text-emerald-600 dark:text-emerald-400'}`} />
-                            <span>{cat.label}</span>
-                            <span className={`text-[10px] px-1.5 py-0.5 rounded-md font-black ${
-                              active
-                                ? 'bg-white/20 text-white'
-                                : 'bg-slate-200/80 dark:bg-slate-700 text-slate-600 dark:text-slate-300'
-                            }`}>
-                              {cat.count}
-                            </span>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-
-                  {/* Real Restaurant Menu Cards Grid */}
-                  {filteredDishes.length === 0 ? (
-                    <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-10 text-center">
-                      <UtensilsCrossed className="w-8 h-8 text-slate-300 dark:text-slate-600 mx-auto mb-2" />
-                      <p className="text-xs font-bold text-slate-500 dark:text-slate-400">{t.noMatchingDishes}</p>
-                    </div>
-                  ) : (
-                    <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3.5">
-                      {filteredDishes.map(dish => {
-                        const inCart = cart.find(i => i.id === dish.id);
-                        const effectivePrice = getDishEffectivePrice(dish, orderType);
-                        const hasCrossedOriginal = Number(dish.originalPrice) > Number(dish.price);
-                        const isDiscounted = orderType === 'Home' && effectivePrice < Number(dish.price);
-                        const primaryTitle = language === 'en' ? (dish.englishName || dish.name) : dish.name;
-                        const secondaryTitle = language === 'en' ? dish.name : dish.englishName;
-                        const isDrink = dish.containerType === 'cup' || dish.itemType === 'juice';
-
-                        return (
-                          <div
-                            key={dish.id}
-                            data-dish-id={dish.id}
-                            onClick={() => !inCart && toggleOrAddFood(dish)}
-                            className={`relative bg-white dark:bg-slate-900 rounded-2xl border transition-all cursor-pointer flex flex-col justify-between group select-none overflow-hidden ${
-                              inCart
-                                ? 'border-emerald-500 shadow-lg shadow-emerald-600/10 ring-2 ring-emerald-500/25'
-                                : 'border-slate-200 dark:border-slate-800 hover:border-emerald-400 dark:hover:border-emerald-500/50 shadow-sm hover:shadow-md'
-                            }`}
-                          >
-                            {/* Dish Image Header */}
-                            <div className="w-full h-36 relative bg-slate-100 dark:bg-slate-800 overflow-hidden">
-                              <div className="image-icon-fallback w-full h-full flex items-center justify-center bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
-                                {isDrink ? <CupSoda className="w-10 h-10" /> : <UtensilsCrossed className="w-10 h-10" />}
-                              </div>
-                              {dish.imageUrl && (
-                                <img
-                                  src={dish.imageUrl}
-                                  alt=""
-                                  aria-hidden="true"
-                                  loading="eager"
-                                  decoding="async"
-                                  onError={(e) => {
-                                    e.currentTarget.style.display = 'none';
-                                  }}
-                                  className="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                                />
-                              )}
-
-                              {/* Packaging Badge */}
-                              <div className="absolute top-2.5 left-2.5 bg-slate-900/75 backdrop-blur-md text-white text-[10px] font-bold px-2 py-1 rounded-lg flex items-center gap-1 border border-white/15">
-                                {orderType === 'Takeaway' ? (
-                                  <>
-                                    <Package className="w-3 h-3 text-emerald-400" />
-                                    <span>{t.takeawayBox}</span>
-                                  </>
-                                ) : (
-                                  <>
-                                    <Home className="w-3 h-3 text-emerald-400" />
-                                    <span>{t.dineInHome}</span>
-                                  </>
-                                )}
-                              </div>
-
-                              {/* Discount Badge */}
-                              {isDiscounted && (
-                                <div className="absolute bottom-2.5 left-2.5 bg-emerald-600 text-white text-[10px] font-black px-2 py-0.5 rounded-lg shadow-sm flex items-center gap-1">
-                                  <Home className="w-3 h-3" />
-                                  <span>{formatEtb(effectivePrice)} ETB</span>
-                                </div>
-                              )}
-
-                              {/* Active Quantity Pill */}
-                              {inCart && (
-                                <div className="absolute top-2.5 right-2.5 bg-emerald-600 text-white text-xs font-black w-7 h-7 rounded-full flex items-center justify-center shadow-lg border-2 border-white dark:border-slate-900">
-                                  {inCart.qty}
-                                </div>
-                              )}
-
-                              {/* Opt-in Ingredient Availability Badge (enabled via Policy Settings) */}
-                              {invAvailabilitySummary.active && invAvailabilitySummary.map[dish.id]?.hasRecipe && !invAvailabilitySummary.map[dish.id]?.isAvailableByStock && (
-                                <div className="absolute bottom-2.5 right-2.5 bg-rose-600/95 text-white text-[10px] font-black px-2 py-0.5 rounded-lg shadow-sm">
-                                  Out of Stock ({invAvailabilitySummary.map[dish.id].limitingIngredientName})
-                                </div>
-                              )}
-                            </div>
-
-                            {/* Card Body */}
-                            <div className="p-3.5 flex-1 flex flex-col justify-between gap-3">
-                              <div>
-                                <div className="flex items-start justify-between gap-2">
-                                  <h3 className="font-black text-sm text-slate-900 dark:text-white leading-snug line-clamp-1">
-                                    {primaryTitle}
-                                  </h3>
-                                </div>
-                                {secondaryTitle && secondaryTitle !== primaryTitle && (
-                                  <span className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400 block mt-0.5 line-clamp-1">
-                                    {secondaryTitle}
-                                  </span>
-                                )}
-                                {dish.description && (
-                                  <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1 line-clamp-2 leading-relaxed">
-                                    {dish.description}
-                                  </p>
-                                )}
-                              </div>
-
-                              {/* Price & Action */}
-                              <div className="pt-2.5 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2">
-                                <div>
-                                  <div className="flex items-baseline gap-1">
-                                    <span className={`font-black text-base ${
-                                      isDiscounted
-                                        ? 'text-emerald-600 dark:text-emerald-400'
-                                        : hasCrossedOriginal
-                                          ? 'text-rose-600 dark:text-rose-400'
-                                          : 'text-slate-900 dark:text-white'
-                                    }`}>
-                                      {formatEtb(effectivePrice)}
-                                    </span>
-                                    <span className="text-[10px] text-slate-400 font-bold">ETB</span>
-                                  </div>
-                                  {(isDiscounted || hasCrossedOriginal) && (
-                                    <span className="text-[10px] text-slate-400 line-through font-semibold block">
-                                      {formatEtb(isDiscounted ? dish.price : dish.originalPrice)} ETB
-                                    </span>
-                                  )}
-                                </div>
-
-                                {inCart ? (
-                                  <div
-                                    className="flex items-center gap-1 bg-emerald-500/10 dark:bg-emerald-500/15 p-1 rounded-xl border border-emerald-500/30"
-                                    onClick={(e) => e.stopPropagation()}
-                                  >
-                                    <button
-                                      type="button"
-                                      onClick={() => updateCartQty(dish.id, -1)}
-                                      className="w-7 h-7 rounded-lg bg-white dark:bg-slate-800 text-slate-800 dark:text-white hover:bg-slate-100 dark:hover:bg-slate-700 flex items-center justify-center shadow-xs"
-                                    >
-                                      <Minus className="w-3.5 h-3.5" />
-                                    </button>
-                                    <span className="font-black text-xs text-emerald-700 dark:text-emerald-300 px-1.5 min-w-[20px] text-center">
-                                      {inCart.qty}
-                                    </span>
-                                    <button
-                                      type="button"
-                                      onClick={() => updateCartQty(dish.id, 1)}
-                                      className="w-7 h-7 rounded-lg bg-emerald-600 text-white hover:bg-emerald-500 flex items-center justify-center shadow-xs"
-                                    >
-                                      <Plus className="w-3.5 h-3.5" />
-                                    </button>
-                                  </div>
-                                ) : (
-                                  <button
-                                    type="button"
-                                    onClick={(e) => { e.stopPropagation(); toggleOrAddFood(dish); }}
-                                    className="px-3 py-1.5 rounded-xl bg-emerald-600/10 hover:bg-emerald-600 text-emerald-700 dark:text-emerald-300 hover:text-white text-xs font-black flex items-center gap-1 transition-all border border-emerald-600/20"
-                                  >
-                                    <Plus className="w-3.5 h-3.5" />
-                                    <span>{t.add}</span>
-                                  </button>
-                                )}
-                              </div>
-                            </div>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  )}
-
-                  {/* Compact Today's Ordered Foods Strip below menu for quick kitchen glance */}
-                  {todayDishesSummary.length > 0 && (
-                    <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 shadow-sm">
-                      <div className="flex items-center justify-between gap-2 mb-3">
-                        <h3 className="text-xs font-black text-slate-800 dark:text-white flex items-center gap-2 uppercase tracking-wider">
-                          <Flame className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
-                          <span>{t.dishBreakdownTitle} ({todayOrders.length})</span>
-                        </h3>
-                        <button
-                          type="button"
-                          onClick={() => setChefViewTab('today')}
-                          className="text-xs font-black text-emerald-600 dark:text-emerald-400 hover:underline flex items-center gap-1"
-                        >
-                          <span>{t.todaysOrders}</span>
-                          <ChevronRight className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
-                      <div className="flex flex-wrap gap-2">
-                        {todayDishesSummary.map(item => (
-                          <span
-                            key={item.id}
-                            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200"
-                          >
-                            <span className="px-1.5 py-0.5 rounded-md bg-emerald-600 text-white text-[10px] font-black">
-                              {item.qty}×
-                            </span>
-                            <span>{language === 'en' ? item.englishName : item.name}</span>
-                          </span>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-                </div>
-
-                {/* RIGHT COLUMN: LIVE ORDER TICKET PANEL (4 COLS) */}
-                <aside ref={orderPanelRef} className="lg:col-span-4 lg:sticky lg:top-20">
-                  <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-lg overflow-hidden">
-                    
-                    {/* Ticket Header */}
-                    <div className="px-5 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between bg-slate-50/70 dark:bg-slate-800/50">
-                      <div className="flex items-center gap-2.5">
-                        <div className="w-9 h-9 rounded-xl bg-emerald-600/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
-                          <Receipt className="w-4 h-4" />
-                        </div>
-                        <div>
-                          <h3 className="font-black text-sm text-slate-900 dark:text-white">{t.currentOrder}</h3>
-                          <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
-                            {cartItemsTotalQty} {t.itemsCount}
-                          </span>
-                        </div>
-                      </div>
-                      {cart.length > 0 && (
-                        <button
-                          type="button"
-                          onClick={clearCurrentOrder}
-                          className="text-xs font-bold text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/50 px-2.5 py-1 rounded-lg transition-all"
-                        >
-                          {t.clearOrder}
-                        </button>
-                      )}
-                    </div>
-
-                    {/* Added Foods List */}
-                    <div className="p-4 max-h-64 overflow-y-auto space-y-2.5 border-b border-slate-100 dark:border-slate-800">
-                      {cart.length === 0 ? (
-                        <div className="py-8 text-center space-y-2">
-                          <div className="w-12 h-12 rounded-2xl bg-slate-100 dark:bg-slate-800 text-slate-400 flex items-center justify-center mx-auto">
-                            <ShoppingBag className="w-5 h-5" />
-                          </div>
-                          <p className="text-xs font-black text-slate-700 dark:text-slate-300">{t.emptyCartTitle}</p>
-                          <p className="text-[11px] text-slate-400 font-medium max-w-[220px] mx-auto">
-                            {t.emptyCartHint}
-                          </p>
-                        </div>
-                      ) : (
-                        cart.map(item => {
-                          const unitPrice = getDishEffectivePrice(item, orderType);
-                          const itemTitle = language === 'en' ? (item.englishName || item.name) : item.name;
-                          return (
-                            <div
-                              key={item.id}
-                              className="flex items-center justify-between gap-2 p-2.5 rounded-2xl bg-slate-50 dark:bg-slate-800/70 border border-slate-100 dark:border-slate-700/70"
-                            >
-                              <div className="min-w-0 flex-1">
-                                <p className="text-xs font-black text-slate-900 dark:text-white truncate">{itemTitle}</p>
-                                <p className="text-[11px] font-bold text-emerald-600 dark:text-emerald-400">
-                                  {formatEtb(unitPrice * item.qty)} ETB
-                                  <span className="text-slate-400 font-normal ml-1">({formatEtb(unitPrice)})</span>
-                                </p>
-                              </div>
-
-                              <div className="flex items-center gap-1">
-                                <button
-                                  type="button"
-                                  onClick={() => updateCartQty(item.id, -1)}
-                                  className="w-6 h-6 rounded-lg bg-white dark:bg-slate-700 text-slate-700 dark:text-white border border-slate-200 dark:border-slate-600 flex items-center justify-center"
-                                >
-                                  <Minus className="w-3 h-3" />
-                                </button>
-                                <span className="text-xs font-black w-5 text-center text-slate-900 dark:text-white">
-                                  {item.qty}
-                                </span>
-                                <button
-                                  type="button"
-                                  onClick={() => updateCartQty(item.id, 1)}
-                                  className="w-6 h-6 rounded-lg bg-emerald-600 text-white flex items-center justify-center"
-                                >
-                                  <Plus className="w-3 h-3" />
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => removeDishFromCart(item.id)}
-                                  className="w-6 h-6 rounded-lg text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/50 flex items-center justify-center ml-0.5"
-                                  title="Remove"
-                                >
-                                  <Trash2 className="w-3.5 h-3.5" />
-                                </button>
-                              </div>
-                            </div>
-                          );
-                        })
-                      )}
-                    </div>
-
-                    {/* Ticket Summary & Add Order Action */}
-                    <div className="p-4 space-y-3 bg-slate-50/70 dark:bg-slate-800/40">
-                      <div className="flex items-center justify-between pt-1">
-                        <span className="font-black text-sm text-slate-900 dark:text-white">{t.totalAmount}</span>
-                        <div className="flex items-baseline gap-1">
-                          <span className="text-2xl font-black text-emerald-600 dark:text-emerald-400">
-                            {formatEtb(totalSubtotal)}
-                          </span>
-                          <span className="text-xs font-black text-slate-500">ETB</span>
-                        </div>
-                      </div>
-
-                      <button
-                        type="button"
-                        disabled={cart.length === 0}
-                        onClick={() => setCheckoutModalStep(1)}
-                        className="w-full py-3.5 rounded-2xl bg-emerald-600 hover:bg-emerald-500 disabled:bg-slate-200 dark:disabled:bg-slate-800 text-white disabled:text-slate-400 font-black text-sm flex items-center justify-center gap-2 shadow-lg shadow-emerald-600/20 disabled:shadow-none transition-all active:scale-[0.98]"
-                      >
-                        <span>{t.completeOrder}</span>
-                        <ArrowRight className="w-4 h-4" />
-                      </button>
-                    </div>
-
-                  </div>
-                </aside>
-
-              </div>
-            ) : (
-              /* ============================================================== */
-              /* TODAY'S ORDERED FOODS & TICKETS VIEW                           */
-              /* ============================================================== */
-              <div className="space-y-5 animate-in fade-in duration-200">
-                
-                {/* Today's KPI Summary Row */}
-                <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
-                  <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 shadow-sm">
-                    <div className="flex items-center justify-between text-slate-500 dark:text-slate-400 text-xs font-bold mb-1">
-                      <span>{t.ordersCountLabel}</span>
-                      <Receipt className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
-                    </div>
-                    <p className="text-2xl font-black text-slate-900 dark:text-white">{todayOrders.length}</p>
-                  </div>
-
-                  <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 shadow-sm">
-                    <div className="flex items-center justify-between text-slate-500 dark:text-slate-400 text-xs font-bold mb-1">
-                      <span>{t.dishesPreparedLabel}</span>
-                      <UtensilsCrossed className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
-                    </div>
-                    <p className="text-2xl font-black text-slate-900 dark:text-white">{todayTotalDishes}</p>
-                  </div>
-
-                  <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 shadow-sm">
-                    <div className="flex items-center justify-between text-slate-500 dark:text-slate-400 text-xs font-bold mb-1">
-                      <span>{t.boxesUsedLabel}</span>
-                      <Package className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
-                    </div>
-                    <p className="text-2xl font-black text-slate-900 dark:text-white">{todayTotalBoxes}</p>
-                  </div>
-
-                  <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 shadow-sm">
-                    <div className="flex items-center justify-between text-slate-500 dark:text-slate-400 text-xs font-bold mb-1">
-                      <span>{t.salesTodayLabel}</span>
-                      <Wallet className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
-                    </div>
-                    <p className="text-2xl font-black text-emerald-600 dark:text-emerald-400">
-                      {formatEtb(todayTotalSales)} <span className="text-xs">ETB</span>
-                    </p>
-                  </div>
-                </div>
-
-                {/* Aggregated Dishes Ordered Today */}
-                <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm">
-                  <h3 className="text-sm font-black text-slate-900 dark:text-white flex items-center gap-2 mb-3">
-                    <Flame className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
-                    <span>{t.dishBreakdownTitle} • {orderEthDate.formatted}</span>
-                  </h3>
-                  {todayDishesSummary.length === 0 ? (
-                    <p className="text-xs font-semibold text-slate-400">{t.noOrdersToday}</p>
-                  ) : (
-                    <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-2.5">
-                      {todayDishesSummary.map(item => (
-                        <div
-                          key={item.id}
-                          className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 flex items-center justify-between gap-2"
-                        >
-                          <span className="text-xs font-bold text-slate-800 dark:text-slate-200 truncate">
-                            {language === 'en' ? item.englishName : item.name}
-                          </span>
-                          <span className="px-2 py-0.5 rounded-lg bg-emerald-600 text-white text-xs font-black flex-shrink-0">
-                            {item.qty}×
-                          </span>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
-
-                {/* Order Tickets Feed for Today */}
-                <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm space-y-3">
-                  <div className="flex items-center justify-between">
-                    <h3 className="text-sm font-black text-slate-900 dark:text-white flex items-center gap-2">
-                      <Receipt className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
-                      <span>{t.orderFeedTitle}</span>
-                    </h3>
-                    <button
-                      type="button"
-                      onClick={() => setChefViewTab('menu')}
-                      className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black flex items-center gap-1"
-                    >
-                      <Plus className="w-3.5 h-3.5" />
-                      <span>{t.menuAndOrder}</span>
-                    </button>
-                  </div>
-
-                  {todayOrders.length === 0 ? (
-                    <div className="py-10 text-center text-slate-400 text-xs font-bold">
-                      {t.noOrdersToday}
-                    </div>
-                  ) : (
-                    <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3.5">
-                      {todayOrders.map(order => {
-                        const isCooked = (order.status || '').includes('ተዘጋጅቷል');
-                        return (
-                          <div
-                            key={order.id}
-                            className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/50 p-4 flex flex-col justify-between gap-3"
-                          >
-                            <div className="space-y-2.5">
-                              <div className="flex items-center justify-between gap-2">
-                                <span className="inline-flex items-center gap-1 text-[11px] font-bold text-slate-500 dark:text-slate-400">
-                                  <Clock className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-                                  <span>{order.timestamp || order.cookedAt}</span>
-                                </span>
-                                <span className={`px-2 py-0.5 rounded-lg text-[10px] font-black flex items-center gap-1 ${
-                                  order.channel === 'BEU Delivery'
-                                    ? 'bg-teal-500/15 text-teal-700 dark:text-teal-300'
-                                    : order.orderType === 'Home'
-                                      ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
-                                      : 'bg-slate-200/80 dark:bg-slate-700 text-slate-700 dark:text-slate-200'
-                                }`}>
-                                  {order.channel === 'BEU Delivery' ? <Truck className="w-3 h-3" /> : order.orderType === 'Home' ? <Home className="w-3 h-3" /> : <Package className="w-3 h-3" />}
-                                  <span>{order.channel === 'BEU Delivery' ? 'BEU' : order.orderType === 'Home' ? t.homeDineIn : t.takeaway}</span>
-                                </span>
-                              </div>
-
-                              <div className="space-y-1">
-                                {(order.items || []).map((item, idx) => (
-                                  <div key={idx} className="flex items-center justify-between text-xs font-bold text-slate-800 dark:text-slate-200">
-                                    <span>
-                                      <span className="text-emerald-600 dark:text-emerald-400 font-black mr-1.5">{item.qty}×</span>
-                                      {language === 'en' ? (item.englishName || item.name) : item.name}
-                                    </span>
-                                  </div>
-                                ))}
-                              </div>
-                            </div>
-
-                            <div className="pt-2.5 border-t border-slate-200 dark:border-slate-700 flex items-center justify-between gap-2">
-                              <div className="text-[11px] font-bold text-slate-500 dark:text-slate-400 flex items-center gap-1 truncate">
-                                <User className="w-3 h-3 text-emerald-600 dark:text-emerald-400 flex-shrink-0" />
-                                <span className="truncate">{formatWaiterDisplayName(order.waiterName)}</span>
-                              </div>
-
-                              <button
-                                type="button"
-                                onClick={() => handleToggleOrderStatus(order.id)}
-                                className={`px-2.5 py-1 rounded-lg text-[10px] font-black transition-all flex-shrink-0 ${
-                                  isCooked
-                                    ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30'
-                                    : 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30'
-                                }`}
-                              >
-                                {isCooked ? t.cookedStatus : t.takenStatus}
-                              </button>
-                            </div>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  )}
-                </div>
-              </div>
-            )}
-
-            {/* Mobile Floating Cart Bar (opens step modal or scrolls to ticket) */}
-            {chefViewTab === 'menu' && cart.length > 0 && (
-              <div className="lg:hidden fixed bottom-3 left-4 right-4 z-40">
-                <button
-                  type="button"
-                  onClick={() => setCheckoutModalStep(1)}
-                  className="w-full py-3 px-4 rounded-2xl bg-emerald-600 text-white shadow-xl shadow-emerald-900/30 flex items-center justify-between text-xs font-black"
-                >
-                  <span className="flex items-center gap-2">
-                    <Receipt className="w-4 h-4" />
-                    <span>{t.completeOrder} ({cartItemsTotalQty})</span>
-                  </span>
-                  <span className="flex items-center gap-1">
-                    <span>{formatEtb(totalSubtotal)} ETB</span>
-                    <ArrowRight className="w-4 h-4" />
-                  </span>
-                </button>
-              </div>
-            )}
-
-            {/* ============================================================== */}
-            {/* STEP-BY-STEP CHECKOUT MODAL (SERVICE -> SHIFT -> WAITER)       */}
-            {/* ============================================================== */}
-            {checkoutModalStep > 0 && (
-              <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in">
-                <div className="w-full max-w-lg bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden">
-                  
-                  {/* Modal Header & Step Progress */}
-                  <div className="px-6 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between bg-slate-50/80 dark:bg-slate-800/50">
-                    <div>
-                      <h3 className="font-black text-base text-slate-900 dark:text-white">
-                        {checkoutModalStep === 1
-                          ? t.chooseServiceTitle
-                          : checkoutModalStep === 2
-                            ? t.chooseShiftTitle
-                            : t.chooseWaiterTitle}
-                      </h3>
-                      <p className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
-                        {checkoutModalStep === 1
-                          ? t.chooseServiceSub
-                          : checkoutModalStep === 2
-                            ? t.chooseShiftSub
-                            : t.chooseWaiterSub}
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => setCheckoutModalStep(0)}
-                      className="p-2 rounded-xl text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition-all"
-                    >
-                      <X className="w-4 h-4" />
-                    </button>
-                  </div>
-
-                  {/* Stepper Pills */}
-                  <div className="px-6 pt-4 grid grid-cols-3 gap-2">
-                    {[
-                      { step: 1, label: `1. ${t.serviceType}` },
-                      { step: 2, label: `2. ${t.shift}` },
-                      { step: 3, label: `3. ${t.waiter}` }
-                    ].map(s => (
-                      <div
-                        key={s.step}
-                        className={`py-1.5 px-2 rounded-xl text-center text-[11px] font-black border transition-all ${
-                          checkoutModalStep === s.step
-                            ? 'bg-emerald-600 text-white border-emerald-600'
-                            : checkoutModalStep > s.step
-                              ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30'
-                              : 'bg-slate-100 dark:bg-slate-800 text-slate-400 border-slate-200 dark:border-slate-700'
-                        }`}
-                      >
-                        {s.label}
-                      </div>
-                    ))}
-                  </div>
-
-                  {/* Modal Body */}
-                  <div className="p-6 space-y-4">
-                    
-                    {/* STEP 1: SERVICE TYPE */}
-                    {checkoutModalStep === 1 && (
-                      <div className="space-y-4">
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setOrderType('Takeaway');
-                            }}
-                            className={`p-4 rounded-2xl border-2 text-left transition-all flex flex-col gap-2 ${
-                              orderType === 'Takeaway'
-                                ? 'border-emerald-600 bg-emerald-500/10 ring-2 ring-emerald-500/20'
-                                : 'border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50 hover:border-emerald-400'
-                            }`}
-                          >
-                            <div className="w-10 h-10 rounded-xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
-                              <Package className="w-5 h-5" />
-                            </div>
-                            <div>
-                              <p className="font-black text-sm text-slate-900 dark:text-white">{t.takeaway}</p>
-                              <p className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 mt-0.5">{t.takeawayBox}</p>
-                            </div>
-                          </button>
-
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setOrderType('Home');
-                              if (selectedShiftType === 'BEU') {
-                                setSelectedShiftType('Day');
-                                if (/beu|ቢዩ/i.test(selectedWaiter)) setSelectedWaiter('ሀብታሙ (Habtamu)');
-                              }
-                            }}
-                            className={`p-4 rounded-2xl border-2 text-left transition-all flex flex-col gap-2 ${
-                              orderType === 'Home'
-                                ? 'border-emerald-600 bg-emerald-500/10 ring-2 ring-emerald-500/20'
-                                : 'border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50 hover:border-emerald-400'
-                            }`}
-                          >
-                            <div className="w-10 h-10 rounded-xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
-                              <Home className="w-5 h-5" />
-                            </div>
-                            <div>
-                              <p className="font-black text-sm text-slate-900 dark:text-white">{t.homeDineIn}</p>
-                              <p className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400 mt-0.5">{t.dineInHome}</p>
-                            </div>
-                          </button>
-                        </div>
-
-                        <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 flex items-center justify-between text-xs font-bold">
-                          <span className="text-slate-500 dark:text-slate-400">{t.boxesOut}: {orderType === 'Home' ? 0 : totalBoxesInOrder}</span>
-                          <span className="text-base font-black text-emerald-600 dark:text-emerald-400">{formatEtb(totalSubtotal)} ETB</span>
-                        </div>
-                      </div>
-                    )}
-
-                    {/* STEP 2: SHIFT (DAY / NIGHT / BEU) */}
-                    {checkoutModalStep === 2 && (
-                      <div className="space-y-3.5">
-                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setSelectedShiftType('Day');
-                              if (/beu|ቢዩ/i.test(selectedWaiter)) setSelectedWaiter('ሀብታሙ (Habtamu)');
-                            }}
-                            className={`p-5 rounded-2xl border-2 text-center transition-all flex flex-col items-center gap-2.5 ${
-                              selectedShiftType === 'Day'
-                                ? 'border-emerald-600 bg-emerald-500/10 ring-2 ring-emerald-500/20'
-                                : 'border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50 hover:border-emerald-400'
-                            }`}
-                          >
-                            <div className="w-12 h-12 rounded-2xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
-                              <Sun className="w-6 h-6" />
-                            </div>
-                            <span className="font-black text-sm text-slate-900 dark:text-white">{t.dayShift}</span>
-                          </button>
-
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setSelectedShiftType('Night');
-                              if (/beu|ቢዩ/i.test(selectedWaiter)) setSelectedWaiter('ወንዴ (Wende)');
-                            }}
-                            className={`p-5 rounded-2xl border-2 text-center transition-all flex flex-col items-center gap-2.5 ${
-                              selectedShiftType === 'Night'
-                                ? 'border-emerald-600 bg-emerald-500/10 ring-2 ring-emerald-500/20'
-                                : 'border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50 hover:border-emerald-400'
-                            }`}
-                          >
-                            <div className="w-12 h-12 rounded-2xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
-                              <Moon className="w-6 h-6" />
-                            </div>
-                            <span className="font-black text-sm text-slate-900 dark:text-white">{t.nightShift}</span>
-                          </button>
-
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setSelectedShiftType('BEU');
-                              setOrderType('Takeaway');
-                              setSelectedWaiter('የቢዩ አሽከርካሪ (BEU Driver)');
-                            }}
-                            className={`p-5 rounded-2xl border-2 text-center transition-all flex flex-col items-center gap-2.5 ${
-                              selectedShiftType === 'BEU'
-                                ? 'border-teal-600 bg-teal-500/10 ring-2 ring-teal-500/20'
-                                : 'border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50 hover:border-teal-400'
-                            }`}
-                          >
-                            <div className="w-12 h-12 rounded-2xl bg-teal-500/15 text-teal-600 dark:text-teal-400 flex items-center justify-center">
-                              <Truck className="w-6 h-6" />
-                            </div>
-                            <span className="font-black text-sm text-slate-900 dark:text-white">{t.beuDelivery}</span>
-                          </button>
-                        </div>
-
-                        {selectedShiftType === 'BEU' && (
-                          <input
-                            type="text"
-                            placeholder={t.beuOrderIdPlaceholder}
-                            value={beuOrderId}
-                            onChange={(e) => setBeuOrderId(e.target.value)}
-                            className="w-full bg-teal-50 dark:bg-teal-950/40 border border-teal-200 dark:border-teal-800 rounded-xl px-4 py-2.5 text-xs font-bold text-slate-800 dark:text-white placeholder-slate-400 outline-none focus:ring-2 focus:ring-teal-500"
-                          />
-                        )}
-                      </div>
-                    )}
-
-                    {/* STEP 3: WAITER */}
-                    {checkoutModalStep === 3 && (
-                      <div className="space-y-4">
-                        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
-                          {waitersList.map(waiter => {
-                            const isSelected = (selectedWaiter === waiter.fullName || selectedWaiter === waiter.amharic) && !customWaiterName.trim();
-                            const waiterLabel = language === 'en' ? (waiter.english || waiter.amharic) : (waiter.amharic || waiter.english);
-                            return (
-                              <button
-                                key={waiter.fullName || waiter.amharic}
-                                type="button"
-                                onClick={() => {
-                                  setSelectedWaiter(waiter.fullName || waiter.amharic);
-                                  setCustomWaiterName('');
-                                }}
-                                className={`p-3 rounded-2xl border-2 text-center transition-all flex flex-col items-center gap-1.5 ${
-                                  isSelected
-                                    ? 'border-emerald-600 bg-emerald-500/10 ring-2 ring-emerald-500/20'
-                                    : 'border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50 hover:border-emerald-400'
-                                }`}
-                              >
-                                <div className={`w-9 h-9 rounded-xl flex items-center justify-center ${
-                                  isSelected ? 'bg-emerald-600 text-white' : 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
-                                }`}>
-                                  <User className="w-4 h-4" />
-                                </div>
-                                <span className="text-xs font-black text-slate-900 dark:text-white leading-tight">{waiterLabel}</span>
-                              </button>
-                            );
-                          })}
-                        </div>
-
-                        <div className="flex items-center gap-2">
-                          <input
-                            type="text"
-                            placeholder={t.customWaiterPlaceholder}
-                            value={customWaiterName}
-                            onChange={(e) => setCustomWaiterName(e.target.value)}
-                            className="flex-1 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-3.5 py-2 text-xs font-bold text-slate-800 dark:text-white placeholder-slate-400 outline-none focus:ring-2 focus:ring-emerald-500"
-                          />
-                          {customWaiterName.trim() && (
-                            <button
-                              type="button"
-                              onClick={handleAddCustomWaiter}
-                              className="px-3 py-2 bg-emerald-600 text-white rounded-xl text-xs font-black"
-                            >
-                              {t.saveWaiter}
-                            </button>
-                          )}
-                        </div>
-
-                        <div className="p-3.5 rounded-2xl bg-emerald-500/10 border border-emerald-500/25 flex items-center justify-between text-xs font-bold">
-                          <span className="text-slate-700 dark:text-slate-200">
-                            {orderType === 'Home' ? t.homeDineIn : t.takeaway} • {selectedShiftType === 'BEU' ? t.beuDelivery : (selectedShiftType === 'Night' ? t.nightShift : t.dayShift)}
-                          </span>
-                          <span className="text-base font-black text-emerald-700 dark:text-emerald-300">{formatEtb(totalSubtotal)} ETB</span>
-                        </div>
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Modal Footer Navigation */}
-                  <div className="px-6 py-4 border-t border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 flex items-center justify-between gap-3">
-                    {checkoutModalStep > 1 ? (
-                      <button
-                        type="button"
-                        onClick={() => setCheckoutModalStep(prev => prev - 1)}
-                        className="px-4 py-2.5 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 font-black text-xs flex items-center gap-1.5"
-                      >
-                        <ArrowLeft className="w-3.5 h-3.5" />
-                        <span>{t.back}</span>
-                      </button>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={() => setCheckoutModalStep(0)}
-                        className="px-4 py-2.5 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 font-black text-xs"
-                      >
-                        {t.close}
-                      </button>
-                    )}
-
-                    {checkoutModalStep === 1 && (
-                      <button
-                        type="button"
-                        onClick={() => setCheckoutModalStep(2)}
-                        className="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs flex items-center gap-1.5 shadow-md"
-                      >
-                        <span>{t.next}</span>
-                        <ArrowRight className="w-3.5 h-3.5" />
-                      </button>
-                    )}
-
-                    {checkoutModalStep === 2 && (
-                      <button
-                        type="button"
-                        onClick={() => setCheckoutModalStep(3)}
-                        className="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs flex items-center gap-1.5 shadow-md"
-                      >
-                        <span>{t.next}</span>
-                        <ArrowRight className="w-3.5 h-3.5" />
-                      </button>
-                    )}
-
-                    {checkoutModalStep === 3 && (
-                      <button
-                        type="button"
-                        onClick={handleFinalSubmit}
-                        className="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs flex items-center gap-1.5 shadow-md"
-                      >
-                        <CheckCircle2 className="w-4 h-4" />
-                        <span>{t.submitOrder}</span>
-                      </button>
-                    )}
-                  </div>
-
-                </div>
-              </div>
-            )}
-          </main>
-        );
-      })()}
-
-      {/* ============================================================== */}
-      {/* 2. OWNER EXECUTIVE COMMAND CENTER (6-SECTION SIDEBAR LAYOUT)   */}
-      {/* ============================================================== */}
-      {systemMode === 'owner' && (() => {
-        const pkgAudit = computePackagingAudit({ orders: sentOrders, settlements: settlementsHistory, menuItems: foodMenu });
-        const ingSummary = computeIngredientInventorySummary({
-          ingredients: loadIngredients(),
-          recipes: [],
-          orders: sentOrders,
-          transactions: loadIngredientTxns(),
-          menuItems: foodMenu
-        });
-        const ingHasActivity = ingSummary.ingredientStatuses.some(
-          i => i.currentStock > 0 || i.initialStock > 0 || i.purchasedQty > 0 || i.usedQty > 0
-        );
-        const mismatchCount = settlementsHistory.filter(s => s.chefAudit?.hasMismatch).length;
-        const stdStatus = pkgAudit.standardBoxes?.status;
-        const chofanStatus = pkgAudit.chofanBoxes?.status;
-        const cupStatus = pkgAudit.cups?.status;
-        const stockAlert =
-          stdStatus === 'finished' || chofanStatus === 'finished' || cupStatus === 'finished'
-            ? 'OUT OF STOCK'
-            : (stdStatus === 'low' || chofanStatus === 'low' || cupStatus === 'low')
-              ? 'LOW'
-              : null;
-
-        const navItems = [
-          { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard, badge: mismatchCount > 0 ? `${mismatchCount} 🚨` : null, alert: mismatchCount > 0 },
-          { id: 'analysis', label: 'Income & Reports', icon: BarChart3, badge: settlementsHistory.length, alert: mismatchCount > 0 },
-          { id: 'ingredients', label: 'Ingredients & Stock', icon: Boxes, badge: ingHasActivity && ingSummary.totals.alertsCount > 0 ? `${ingSummary.totals.alertsCount} ⚠️` : ingSummary.totals.totalIngredients, alert: ingHasActivity && ingSummary.totals.purchaseRequiredCount > 0 },
-          { id: 'stock', label: 'Box & Stock Audit', icon: Package, badge: stockAlert || ((pkgAudit.boxes.bought + pkgAudit.cups.bought) > 0 ? pkgAudit.boxes.totalRemaining : null), alert: Boolean(stockAlert) },
-          { id: 'menu', label: 'Menu & Prices', icon: Tag, badge: foodMenu.length },
-          { id: 'finance', label: 'Finance', icon: Wallet, badge: null },
-          { id: 'plans', label: 'Plans & Goals', icon: Target, badge: null }
-        ];
-
-        const activeAnalysisMode = ownerSection === 'analysis' || ownerSection === 'orders';
-
-        const ordersAuditBlock = (
-          <div className="space-y-6 animate-in fade-in duration-200">
-            {/* Header Action Bar */}
-            <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-4 bg-white p-5 rounded-3xl border border-emerald-100 shadow-sm">
-              <div>
-                <div className="flex items-center gap-2">
-                  <span className="w-8 h-8 rounded-xl bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 flex items-center justify-center font-black text-sm">
-                    <Crown className="w-4 h-4" />
-                </span>
-                <h2 className="text-lg font-black text-slate-900">
-                  Owner Command Center & Orders Audit
-                </h2>
-              </div>
-              <p className="text-xs text-slate-500 font-bold mt-1">
-                Track prepared and served orders, packaging box inventory, waiter performance, and daily shifts
-              </p>
-            </div>
-
-            {/* Quick Action Buttons */}
-            <div className="flex flex-wrap items-center gap-2">
-              {/* Export to CSV */}
-              <button
-                type="button"
-                onClick={handleExportCSV}
-                className="px-3.5 py-2 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-black text-xs flex items-center gap-1.5 transition-all shadow-sm active:scale-95 border border-slate-200"
-                title="Export Orders to CSV"
-              >
-                <Download className="w-3.5 h-3.5 text-emerald-700" />
-                <span>Export CSV</span>
-              </button>
-
-              {/* Print Summary */}
-              <button
-                type="button"
-                onClick={handlePrintSummary}
-                className="px-3.5 py-2 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-black text-xs flex items-center gap-1.5 transition-all shadow-sm active:scale-95 border border-slate-200"
-                title="Print Daily Summary"
-              >
-                <Printer className="w-3.5 h-3.5 text-emerald-700" />
-                <span>Print Summary</span>
-              </button>
-
-              {/* Box Inventory Modal Trigger */}
-              <button
-                type="button"
-                onClick={() => {
-                  setBoxStockInput(boxInventoryInitial.toString());
-                  setShowBoxStockModal(true);
-                }}
-                className="px-3.5 py-2 rounded-2xl bg-emerald-50 hover:bg-emerald-100 text-emerald-900 font-black text-xs flex items-center gap-1.5 transition-all shadow-sm border border-emerald-200 active:scale-95"
-                title="Takeaway Box Inventory Tracker"
-              >
-                <Package className="w-3.5 h-3.5 text-emerald-700" />
-                <span>Box Inventory</span>
-              </button>
-
-              {/* Reset Day Orders */}
-              <button
-                type="button"
-                onClick={handleResetDayOrders}
-                className="px-3 py-2 rounded-2xl bg-rose-50 hover:bg-rose-100 text-rose-700 font-black text-xs flex items-center gap-1 transition-all border border-rose-200 active:scale-95"
-                title="Reset Daily Shift Orders"
-              >
-                <RefreshCw className="w-3.5 h-3.5 text-rose-600" />
-                <span>Reset Shift</span>
-              </button>
-            </div>
-          </div>
-
-          {/* DATE RANGE FILTER TABS FOR THE DASHBOARD */}
-          <div className="bg-white p-3 rounded-2xl border border-slate-200/80 shadow-2xs flex flex-col md:flex-row items-stretch md:items-center justify-between gap-2.5">
-            <div className="flex items-center gap-1.5 flex-wrap">
-              <span className="text-[11px] font-black text-slate-500 uppercase tracking-wider flex items-center gap-1 mr-1">
-                <Calendar className="w-3.5 h-3.5 text-emerald-600" />
-                <span>Report Date:</span>
-              </span>
-
-              {/* Today */}
-              <button
-                type="button"
-                onClick={() => { setOwnerDateRange('today'); setOwnerSelectedCustomDate(''); }}
-                className={`px-3 py-1.5 rounded-xl text-xs font-black transition-all ${
-                  ownerDateRange === 'today'
-                    ? 'bg-emerald-600 text-white shadow-sm'
-                    : 'bg-slate-100 hover:bg-slate-200 text-slate-700'
-                }`}
-              >
-                📅 Today ({sentOrders.filter(o => o.ethiopianDate === orderEthDate.formatted).length})
-              </button>
-
-              {/* All Time */}
-              <button
-                type="button"
-                onClick={() => { setOwnerDateRange('all'); setOwnerSelectedCustomDate(''); }}
-                className={`px-3 py-1.5 rounded-xl text-xs font-black transition-all ${
-                  ownerDateRange === 'all'
-                    ? 'bg-emerald-600 text-white shadow-sm'
-                    : 'bg-slate-100 hover:bg-slate-200 text-slate-700'
-                }`}
-              >
-                🗓️ All Days ({sentOrders.length})
-              </button>
-
-              {/* Direct Open Calendar Button */}
-              <button
-                type="button"
-                onClick={() => openEthDateModal('filter')}
-                className={`px-3 py-1.5 rounded-xl text-xs font-black transition-all flex items-center gap-1.5 border ${
-                  ownerDateRange === 'custom'
-                    ? 'bg-emerald-600 text-white border-emerald-700 shadow-sm'
-                    : 'bg-emerald-50 text-emerald-800 border-emerald-200 hover:bg-emerald-100'
-                }`}
-                title="Pick date from Ethiopian calendar"
-              >
-                <Calendar className="w-3.5 h-3.5" />
-                {ownerDateRange === 'custom' && ownerSelectedCustomDate ? (
-                  <span>📅 {ownerSelectedCustomDate}</span>
-                ) : (
-                  <span>Calendar Picker</span>
-                )}
-              </button>
-
-              {/* Selected Custom Date Pill */}
-              {ownerDateRange === 'custom' && ownerSelectedCustomDate && (
-                <button
-                  type="button"
-                  onClick={() => { setOwnerDateRange('today'); setOwnerSelectedCustomDate(''); }}
-                  className="w-6 h-6 rounded-full bg-slate-200 hover:bg-rose-100 hover:text-rose-600 text-slate-600 flex items-center justify-center text-xs font-black transition-all"
-                  title="Reset to Today"
-                >
-                  ✕
-                </button>
-              )}
-            </div>
-
-            <div className="text-[11px] font-bold text-emerald-800 bg-emerald-50 px-3 py-1.5 rounded-xl border border-emerald-100 self-start md:self-auto flex items-center gap-1.5">
-              <span>Selected Date:</span>
-              <span className="font-black text-slate-900">
-                {ownerDateRange === 'today' ? orderEthDate.formatted : (ownerSelectedCustomDate || 'All Days')}
-              </span>
-            </div>
-          </div>
-
-          {/* 6 EXECUTIVE STAT CARDS: DAY, NIGHT, BEU, HOME, TOTAL BOXES & TOTAL REVENUE */}
-          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
-            
-            {/* 1. Day Shift Card */}
-            <div className="bg-white p-4 rounded-3xl border border-amber-200 shadow-sm flex flex-col justify-between">
-              <div className="flex items-center justify-between">
-                <span className="text-[10px] font-black uppercase tracking-wider text-slate-400">
-                  የቀን ፈረቃ (Day)
-                </span>
-                <span className="text-xl">☀️</span>
-              </div>
-              <p className="text-lg font-black text-slate-900 mt-2">{dayOrders.length} <span className="text-xs font-bold text-slate-400">ትዕዛዝ</span></p>
-              <div className="mt-1 pt-2 border-t border-slate-100 text-[10px] font-bold text-amber-800 flex items-center justify-between">
-                <span>🥡 {dayBoxes} ቦክስ</span>
-                <span>{dayRevenue.toLocaleString()} ETB</span>
-              </div>
-            </div>
-
-            {/* 2. Night Shift Card */}
-            <div className="bg-white p-4 rounded-3xl border border-indigo-200 shadow-sm flex flex-col justify-between">
-              <div className="flex items-center justify-between">
-                <span className="text-[10px] font-black uppercase tracking-wider text-slate-400">
-                  የማታ ፈረቃ (Night)
-                </span>
-                <span className="text-xl">🌙</span>
-              </div>
-              <p className="text-lg font-black text-slate-900 mt-2">{nightOrders.length} <span className="text-xs font-bold text-slate-400">ትዕዛዝ</span></p>
-              <div className="mt-1 pt-2 border-t border-slate-100 text-[10px] font-bold text-indigo-800 flex items-center justify-between">
-                <span>🥡 {nightBoxes} ቦክስ</span>
-                <span>{nightRevenue.toLocaleString()} ETB</span>
-              </div>
-            </div>
-
-            {/* 3. BEU Delivery Card */}
-            <div className="bg-white p-4 rounded-3xl border border-teal-200 shadow-sm flex flex-col justify-between">
-              <div className="flex items-center justify-between">
-                <span className="text-[10px] font-black uppercase tracking-wider text-slate-400">
-                  ቢዩ (BEU)
-                </span>
-                <span className="text-xl">🛵</span>
-              </div>
-              <p className="text-lg font-black text-slate-900 mt-2">{beuOrders.length} <span className="text-xs font-bold text-slate-400">ትዕዛዝ</span></p>
-              <div className="mt-1 pt-2 border-t border-slate-100 text-[10px] font-bold text-teal-800 flex items-center justify-between">
-                <span>🥡 {beuBoxes} ቦክስ</span>
-                <span>{formatEtb(beuRevenue)} ETB</span>
-              </div>
-              {beuDeductionTotal > 0 && (
-                <span className="text-[9px] font-black text-rose-600 mt-0.5 block">
-                  -15% Deduction: -{formatEtb(beuDeductionTotal)} ETB
-                </span>
-              )}
-            </div>
-
-            {/* 4. Home (Dine-in) Card */}
-            <div className="bg-white p-4 rounded-3xl border border-amber-300 shadow-sm flex flex-col justify-between bg-amber-50/20">
-              <div className="flex items-center justify-between">
-                <span className="text-[10px] font-black uppercase tracking-wider text-amber-800">
-                  ቤት ውስጥ (Home)
-                </span>
-                <span className="text-xl">🏠</span>
-              </div>
-              <p className="text-lg font-black text-slate-900 mt-2">{homeOrders.length} <span className="text-xs font-bold text-slate-400">ትዕዛዝ</span></p>
-              <div className="mt-1 pt-2 border-t border-slate-100 text-[10px] font-bold text-amber-900 flex items-center justify-between">
-                <span>🍽️ 0 ቦክስ</span>
-                <span>{homeRevenue.toLocaleString()} ETB</span>
-              </div>
-            </div>
-
-            {/* 5. Total Packaging Boxes */}
-            <div className="bg-white p-4 rounded-3xl border border-emerald-200 shadow-sm flex flex-col justify-between">
-              <div className="flex items-center justify-between">
-                <span className="text-[10px] font-black uppercase tracking-wider text-slate-400">
-                  የወጡ ቦክሶች
-                </span>
-                <span className="text-xl">🥡</span>
-              </div>
-              <p className="text-lg font-black text-emerald-800 mt-2">{totalBoxesAll} <span className="text-xs font-bold text-slate-400">ቦክስ</span></p>
-              <div className="mt-1 pt-2 border-t border-slate-100 text-[10px] font-bold text-emerald-700 flex items-center justify-between">
-                <span>ቀሪ ክምችት፡</span>
-                <span className="font-black">{remainingBoxes} ቀሪ</span>
-              </div>
-            </div>
-
-            {/* 6. Total Revenue */}
-            <div className="bg-gradient-to-br from-emerald-700 to-teal-800 p-4 rounded-3xl text-white shadow-md shadow-emerald-900/20 flex flex-col justify-between">
-              <div className="flex items-center justify-between">
-                <span className="text-[10px] font-black uppercase tracking-wider text-emerald-200">
-                  ጠቅላላ ሽያጭ
-                </span>
-                <span className="text-xl">💰</span>
-              </div>
-              <p className="text-xl font-black text-white mt-2 tracking-tight">
-                {totalRevenueAll.toLocaleString()} <span className="text-xs font-bold text-emerald-200">ETB</span>
-              </p>
-              <div className="mt-1 pt-2 border-t border-white/20 text-[10px] font-bold text-emerald-100 flex items-center justify-between">
-                <span>ትዕዛዞች፡ {dateFilteredOrders.length}</span>
-                <span>100% ጸድቋል</span>
-              </div>
-            </div>
-
-          </div>
-
-          {/* BOX INVENTORY TRACKER BANNER */}
-          <div className="bg-white p-4 sm:p-5 rounded-3xl border border-emerald-100 shadow-sm flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4">
-            <div className="flex items-center gap-3">
-              <div className="w-12 h-12 rounded-2xl bg-emerald-100 text-emerald-800 flex items-center justify-center text-2xl flex-shrink-0">
-                📦
-              </div>
-              <div>
-                <div className="flex items-center gap-2">
-                  <h3 className="font-black text-sm text-slate-900">
-                    የቴክአዌይ ሳጥን ክምችት ቁጥጥር (Takeaway Packaging Box Tracker)
-                  </h3>
-                  {remainingBoxes < 50 && (
-                    <span className="px-2 py-0.5 rounded-md bg-rose-100 text-rose-700 text-[10px] font-black">
-                      ⚠️ ሳጥን ሊያልቅ ነው!
-                    </span>
-                  )}
-                </div>
-                <p className="text-xs text-slate-400 font-bold mt-0.5">
-                  የመነሻ ክምችት: <span className="text-slate-700 font-black">{boxInventoryInitial} ቦክስ</span> | 
-                  የወጣው: <span className="text-emerald-700 font-black">{allTimeBoxesUsed} ቦክስ</span> | 
-                  ቀሪ ሳጥን: <span className={`font-black ${remainingBoxes < 50 ? 'text-rose-600' : 'text-emerald-800'}`}>{remainingBoxes} ቦክስ ({boxStockPercent}%)</span>
-                </p>
-              </div>
-            </div>
-
-            <div className="flex items-center gap-2">
-              <div className="w-32 bg-slate-100 rounded-full h-2.5 overflow-hidden">
-                <div 
-                  className={`h-full rounded-full transition-all duration-500 ${remainingBoxes < 50 ? 'bg-rose-500' : 'bg-emerald-500'}`}
-                  style={{ width: `${boxStockPercent}%` }}
-                />
-              </div>
-              <button
-                type="button"
-                onClick={() => {
-                  setBoxStockInput(boxInventoryInitial.toString());
-                  setShowBoxStockModal(true);
-                }}
-                className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-black shadow-sm transition-all"
-              >
-                ክምችት አሻሽል
-              </button>
-            </div>
-          </div>
-
-          {/* WAITERS PERFORMANCE BREAKDOWN */}
-          <div className="bg-white rounded-3xl p-5 border border-emerald-100 shadow-sm space-y-4">
-            <div className="flex items-center justify-between">
-              <h3 className="text-sm font-black text-slate-900 flex items-center gap-2">
-                <Users className="w-4 h-4 text-emerald-600" />
-                <span>👤 በአስተናጋጆች የተወሰደ (Orders Taken by Waiter)</span>
-              </h3>
-              <span className="text-xs text-slate-400 font-bold">የአስተናጋጆች አፈጻጸም</span>
-            </div>
-
-            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-3">
-              {waitersList.map(waiter => {
-                const stats = waiterStats[waiter.fullName] || 
-                              waiterStats[waiter.amharic] || 
-                              waiterStats[waiter.english] || 
-                              { ordersCount: 0, boxesCount: 0, totalETB: 0 };
-                const isSelected = ownerWaiterFilter === waiter.amharic || ownerWaiterFilter === waiter.english;
-                return (
-                  <div 
-                    key={waiter.fullName}
-                    onClick={() => setOwnerWaiterFilter(isSelected ? 'all' : waiter.amharic)}
-                    className={`p-3 rounded-2xl border transition-all cursor-pointer ${
-                      isSelected 
-                        ? 'bg-emerald-100 border-emerald-500 shadow-md ring-2 ring-emerald-500/20' 
-                        : 'bg-emerald-50/40 border-emerald-100 hover:border-emerald-300'
-                    }`}
-                  >
-                    <div className="flex items-center justify-between">
-                      <span className="text-base">{waiter.emoji || '👤'}</span>
-                      {isSelected && (
-                        <span className="text-[9px] bg-emerald-600 text-white font-black px-1.5 py-0.5 rounded">
-                          ተመርጧል
-                        </span>
-                      )}
-                    </div>
-                    <span className="font-black text-xs text-slate-900 block truncate mt-1">{waiter.amharic}</span>
-                    <span className="text-[10px] text-slate-400 font-bold block truncate">{waiter.english}</span>
-                    <div className="mt-2 pt-1.5 border-t border-emerald-100 space-y-0.5 text-[11px] font-bold text-slate-600">
-                      <p>ትዕዛዞች፡ <span className="font-black text-slate-900">{stats.ordersCount}</span></p>
-                      <p>ቦክሶች፡ <span className="font-black text-emerald-800">{stats.boxesCount} 🥡</span></p>
-                      <p>ድምር፡ <span className="font-black text-slate-900">{stats.totalETB.toLocaleString()} ETB</span></p>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* ============================================================== */}
-          {/* COMPLETE ORDERS AUDIT & MANAGEMENT LOG (EVERY ORDER VISIBLE!)   */}
-          {/* ============================================================== */}
-          <div className="bg-white rounded-3xl p-5 sm:p-6 border border-emerald-100 shadow-sm space-y-5">
-            
-            {/* Header Title with live counter */}
-            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 pb-3 border-b border-slate-100">
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-2xl bg-emerald-50 text-emerald-800 flex items-center justify-center flex-shrink-0 border border-emerald-100">
-                  <Receipt className="w-5 h-5 text-emerald-600" />
-                </div>
-                <div>
-                  <h3 className="text-base font-black text-slate-900 flex items-center gap-2">
-                    <span>የትዕዛዞች መቆጣጠሪያ</span>
-                    <span className="text-xs font-bold text-slate-400 font-sans">(Orders Log)</span>
-                  </h3>
-                  <p className="text-xs text-slate-400 font-bold">
-                    በቀን፣ በፈረቃና በአስተናጋጅ የተመዘገቡ {sentOrders.length} ጠቅላላ ትዕዛዞች
-                  </p>
-                </div>
-              </div>
-
-              {/* Status / Waiter / Date Filter Reset */}
-              {(ownerShiftFilter !== 'all' || ownerWaiterFilter !== 'all' || ownerSearchQuery || ownerStatusFilter !== 'all' || ownerDateRange !== 'today' || ownerSelectedCustomDate) && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setOwnerDateRange('today');
-                    setOwnerSelectedCustomDate('');
-                    setOwnerShiftFilter('all');
-                    setOwnerWaiterFilter('all');
-                    setOwnerSearchQuery('');
-                    setOwnerStatusFilter('all');
-                  }}
-                  className="px-3.5 py-1.5 rounded-full bg-slate-100 hover:bg-rose-50 hover:text-rose-600 text-slate-600 text-xs font-black self-start sm:self-auto flex items-center gap-1.5 transition-all shadow-2xs active:scale-95"
-                >
-                  <X className="w-3.5 h-3.5" />
-                  <span>ማጣሪያዎችን አጥፋ (Reset)</span>
-                </button>
-              )}
-            </div>
-
-            {/* UNIFIED STREAMLINED FILTER TOOLBAR */}
-            <div className="space-y-3">
-              
-              {/* ROW 1: SHIFT TABS (FULL-WIDTH MODERN SEGMENTED BAR) */}
-              <div className="bg-slate-100/90 p-1.5 rounded-2xl flex items-center gap-1.5 overflow-x-auto border border-slate-200/50">
-                <span className="text-[11px] font-black text-slate-500 uppercase tracking-wider px-2 flex items-center gap-1 flex-shrink-0">
-                  <Sun className="w-3.5 h-3.5 text-amber-500" />
-                  <span>ፈረቃ (Shift):</span>
-                </span>
-
-                <div className="flex items-center gap-1.5 flex-1 min-w-max">
-                  {[
-                    { id: 'all', label: '🌟 ሁሉም', count: dateFilteredOrders.length },
-                    { id: 'Day', label: '☀️ የቀን', count: dayOrders.length },
-                    { id: 'Night', label: '🌙 የማታ', count: nightOrders.length },
-                    { id: 'BEU', label: '🛵 ቢዩ ዲሊቨሪ', count: beuOrders.length },
-                    { id: 'Home', label: '🏠 ቤት ውስጥ', count: homeOrders.length },
-                    { id: 'Takeaway', label: '🥡 ቴክአዌይ', count: takeawayOrders.length }
-                  ].map(tab => {
-                    const isActive = ownerShiftFilter === tab.id;
-                    return (
-                      <button
-                        key={tab.id}
-                        type="button"
-                        onClick={() => {
-                          startFilterTransition(() => {
-                            setOwnerShiftFilter(tab.id);
-                          });
-                        }}
-                        className={`flex-1 min-w-[95px] py-2 px-3 rounded-xl text-xs font-black whitespace-nowrap transition-all flex items-center justify-center gap-1.5 ${
-                          isActive
-                            ? 'bg-emerald-600 text-white shadow-sm'
-                            : 'bg-white hover:bg-slate-50 text-slate-700 border border-slate-200/60'
-                        }`}
-                      >
-                        <span>{tab.label}</span>
-                        <span className={`text-[10px] px-1.5 py-0.2 rounded-md font-black ${
-                          isActive ? 'bg-white/25 text-white' : 'bg-slate-100 text-slate-500'
-                        }`}>
-                          {tab.count}
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {/* ROW 2: DATE SELECTOR + SEARCH + WAITER/STATUS CONTROLS */}
-              <div className="grid grid-cols-1 lg:grid-cols-12 gap-2.5">
-                
-                {/* 1. Date Selector (Pills) */}
-                <div className="lg:col-span-5 bg-slate-50 p-1.5 rounded-2xl border border-slate-200/70 flex items-center gap-1.5 flex-wrap">
-                  <span className="text-[11px] font-black text-slate-500 uppercase tracking-wider px-1.5 flex items-center gap-1 flex-shrink-0">
-                    <Calendar className="w-3.5 h-3.5 text-emerald-600" />
-                    <span>ቀን:</span>
-                  </span>
-
-                  {/* Today Button */}
-                  <button
-                    type="button"
-                    onClick={() => { setOwnerDateRange('today'); setOwnerSelectedCustomDate(''); }}
-                    className={`px-3 py-1.5 rounded-xl text-xs font-black transition-all ${
-                      ownerDateRange === 'today'
-                        ? 'bg-emerald-600 text-white shadow-sm'
-                        : 'bg-white hover:bg-slate-100 text-slate-700 border border-slate-200/60'
-                    }`}
-                  >
-                    ዛሬ ({sentOrders.filter(o => o.ethiopianDate === orderEthDate.formatted).length})
-                  </button>
-
-                  {/* All Days Button */}
-                  <button
-                    type="button"
-                    onClick={() => { setOwnerDateRange('all'); setOwnerSelectedCustomDate(''); }}
-                    className={`px-3 py-1.5 rounded-xl text-xs font-black transition-all ${
-                      ownerDateRange === 'all'
-                        ? 'bg-emerald-600 text-white shadow-sm'
-                        : 'bg-white hover:bg-slate-100 text-slate-700 border border-slate-200/60'
-                    }`}
-                  >
-                    ሁሉም ({sentOrders.length})
-                  </button>
-
-                  {/* Calendar Modal Trigger / Active Custom Date Badge */}
-                  <button
-                    type="button"
-                    onClick={() => openEthDateModal('filter')}
-                    className={`px-3 py-1.5 rounded-xl text-xs font-black transition-all flex items-center gap-1.5 border shadow-2xs ${
-                      ownerDateRange === 'custom'
-                        ? 'bg-amber-500 text-white border-amber-600 shadow-sm'
-                        : 'bg-white hover:bg-emerald-50 text-emerald-800 border-emerald-300'
-                    }`}
-                    title="ከቀን መቁጠሪያ ቀን ይምረጡ / Open Ethiopian Calendar"
-                  >
-                    <Calendar className="w-3.5 h-3.5" />
-                    {ownerDateRange === 'custom' && ownerSelectedCustomDate ? (
-                      <span>{ownerSelectedCustomDate}</span>
-                    ) : (
-                      <span>ቀን ምረጥ (Calendar)</span>
-                    )}
-                  </button>
-
-                  {/* Reset Custom Date to Today button */}
-                  {ownerDateRange === 'custom' && ownerSelectedCustomDate && (
-                    <button
-                      type="button"
-                      onClick={() => { setOwnerDateRange('today'); setOwnerSelectedCustomDate(''); }}
-                      className="w-5 h-5 rounded-full bg-slate-200 hover:bg-rose-100 hover:text-rose-600 text-slate-600 flex items-center justify-center text-xs font-black transition-all"
-                      title="ወደ ዛሬ ቀን መልስ"
-                    >
-                      ✕
-                    </button>
-                  )}
-                </div>
-
-                {/* 2. Live Search Input */}
-                <div className="lg:col-span-3 relative">
-                  <input
-                    type="text"
-                    placeholder="በምግብ ስም፣ በአስተናጋጅ ፈልግ..."
-                    value={ownerSearchQuery}
-                    onChange={(e) => setOwnerSearchQuery(e.target.value)}
-                    className="w-full h-full min-h-[38px] bg-slate-50 border border-slate-200 focus:border-emerald-500 focus:bg-white rounded-2xl py-2 pl-9 pr-8 text-xs font-bold text-slate-900 outline-none transition-all placeholder:text-slate-400 shadow-2xs"
-                  />
-                  <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-3" />
-                  {ownerSearchQuery && (
-                    <button 
-                      type="button"
-                      onClick={() => setOwnerSearchQuery('')}
-                      className="absolute right-2.5 top-2.5 text-slate-400 hover:text-slate-600 text-xs font-bold w-4 h-4 rounded-full flex items-center justify-center"
-                    >
-                      ✕
-                    </button>
-                  )}
-                </div>
-
-                {/* 3. Waiter Filter Dropdown */}
-                <div className="lg:col-span-2">
-                  <select
-                    value={ownerWaiterFilter}
-                    onChange={(e) => setOwnerWaiterFilter(e.target.value)}
-                    className="w-full h-full min-h-[38px] bg-slate-50 border border-slate-200 focus:border-emerald-500 focus:bg-white rounded-2xl py-2 px-3 text-xs font-black text-slate-700 outline-none transition-all shadow-2xs"
-                  >
-                    <option value="all">👤 ሁሉም አስተናጋጅ</option>
-                    {waitersList.map(w => (
-                      <option key={w.fullName} value={w.amharic}>
-                        {w.amharic}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                {/* 4. Status Filter Dropdown */}
-                <div className="lg:col-span-2">
-                  <select
-                    value={ownerStatusFilter}
-                    onChange={(e) => setOwnerStatusFilter(e.target.value)}
-                    className="w-full h-full min-h-[38px] bg-slate-50 border border-slate-200 focus:border-emerald-500 focus:bg-white rounded-2xl py-2 px-3 text-xs font-black text-slate-700 outline-none transition-all shadow-2xs"
-                  >
-                    <option value="all">⚡ ሁሉም ሁኔታ</option>
-                    <option value="cooked">🍳 የተዘጋጀ (Cooked)</option>
-                    <option value="taken">🏃 የተወሰደ (Taken)</option>
-                  </select>
-                </div>
-
-              </div>
-
-              {/* ROW 3: ELEGANT LIVE METRICS & ACTIVE FILTERS STRIP */}
-              <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2.5 px-3.5 py-2.5 bg-emerald-50/70 border border-emerald-100 rounded-2xl text-xs">
-                
-                {/* Active Filter Indicators */}
-                <div className="flex items-center gap-2 flex-wrap text-emerald-950 font-bold">
-                  <span className="flex items-center gap-1 font-black bg-emerald-600 text-white px-2 py-0.5 rounded-lg text-[11px] shadow-2xs">
-                    <CheckCircle2 className="w-3.5 h-3.5" />
-                    <span>{displayOrders.length} ትዕዛዞች</span>
-                  </span>
-
-                  <span className="text-slate-300">•</span>
-
-                  <span className="text-slate-700 text-xs">
-                    ቀን፡ <span className="font-black text-slate-900">{ownerDateRange === 'today' ? orderEthDate.formatted : (ownerSelectedCustomDate || 'ሁሉም ቀናት')}</span>
-                  </span>
-
-                  <span className="text-slate-300">•</span>
-
-                  <span className="text-slate-700 text-xs">
-                    ፈረቃ፡ <span className="font-black text-slate-900">
-                      {ownerShiftFilter === 'all' ? 'ሁሉም ፈረቃ' : (ownerShiftFilter === 'Day' ? 'የቀን ፈረቃ' : (ownerShiftFilter === 'Night' ? 'የማታ ፈረቃ' : (ownerShiftFilter === 'BEU' ? 'ቢዩ ዲሊቨሪ' : (ownerShiftFilter === 'Home' ? 'ቤት ውስጥ' : 'ቴክአዌይ'))))}
-                    </span>
-                  </span>
-
-                  {ownerWaiterFilter !== 'all' && (
-                    <>
-                      <span className="text-slate-300">•</span>
-                      <span className="text-slate-700 text-xs">
-                        አስተናጋጅ፡ <span className="font-black text-emerald-800">{ownerWaiterFilter}</span>
-                      </span>
-                    </>
-                  )}
-
-                  {ownerStatusFilter !== 'all' && (
-                    <>
-                      <span className="text-slate-300">•</span>
-                      <span className="text-slate-700 text-xs">
-                        ሁኔታ፡ <span className="font-black text-emerald-800">{ownerStatusFilter === 'cooked' ? 'የተዘጋጀ' : 'የተወሰደ'}</span>
-                      </span>
-                    </>
-                  )}
-                </div>
-
-                {/* Financial & Box Totals for Active Filters */}
-                <div className="flex items-center gap-2.5 font-black text-slate-800 self-end sm:self-auto text-xs">
-                  <span className="bg-white px-2.5 py-1 rounded-xl border border-emerald-200/80 shadow-2xs text-slate-700">
-                    💰 ድምር፡ <span className="text-emerald-700 font-black">{displayOrders.reduce((s, o) => s + o.totalAmount, 0).toLocaleString()} ETB</span>
-                  </span>
-                  <span className="bg-white px-2.5 py-1 rounded-xl border border-slate-200 shadow-2xs text-slate-700">
-                    🥡 ቦክስ፡ <span className="text-slate-900 font-black">{displayOrders.reduce((s, o) => s + (o.boxesCount || 0), 0)}</span>
-                  </span>
-                </div>
-
-              </div>
-
-            </div>
-
-            {/* THE ORDERS LIST (NO LIMIT - SHOWS ALL FILTERED ORDERS!) */}
-            {displayOrders.length === 0 ? (
-              <div className="py-12 text-center bg-slate-50 rounded-2xl border border-dashed border-slate-200">
-                <p className="text-sm font-black text-slate-500">ምንም የተገኘ ትዕዛዝ የለም (No orders found)</p>
-                <p className="text-xs text-slate-400 mt-1">የፍለጋ ቃሉን ወይም ማጣሪያውን ይቀይሩ</p>
-              </div>
-            ) : (
-              <div className="space-y-3">
-                {displayOrders.map(order => {
-                  const isHome = order.orderType === 'Home' || order.channel === 'In-Store Home';
-                  const isCooked = (order.status || '').includes('ተዘጋጅቷል');
-
-                  return (
-                    <div 
-                      key={order.id}
-                      className="p-4 bg-slate-50/80 hover:bg-emerald-50/40 rounded-3xl border border-slate-200/80 hover:border-emerald-300 transition-all shadow-sm flex flex-col md:flex-row items-stretch md:items-center justify-between gap-4"
-                    >
-                      {/* Left Block: Order Info & Food Items */}
-                      <div className="flex items-start gap-3.5">
-                        
-                        {/* Packaging Icon Badge */}
-                        <div className={`w-12 h-12 rounded-2xl flex items-center justify-center text-xl flex-shrink-0 shadow-inner ${
-                          isHome ? 'bg-amber-100 text-amber-900' : 'bg-emerald-100 text-emerald-900'
-                        }`}>
-                          {isHome ? '🍽️' : '🥡'}
-                        </div>
-
-                        {/* Order Details */}
-                        <div className="space-y-1.5">
-                          {/* Order Badges Row */}
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            <span className="font-mono font-black text-xs text-slate-900 bg-white px-2 py-0.5 rounded-lg border border-slate-200">
-                              #{order.id.slice(-6).toUpperCase()}
-                            </span>
-
-                            {/* Shift */}
-                            <span className="text-[10px] bg-emerald-100 text-emerald-800 font-black px-2 py-0.5 rounded-lg">
-                              {order.shift}
-                            </span>
-
-                            {/* Channel / Order Type */}
-                            <span className={`text-[10px] font-black px-2 py-0.5 rounded-lg ${
-                              isHome ? 'bg-amber-100 text-amber-900' : 'bg-slate-200 text-slate-800'
-                            }`}>
-                              {isHome ? '🏠 ቤት ውስጥ' : '🥡 ቴክአዌይ'}
-                            </span>
-
-                            {order.channel === 'BEU Delivery' && (
-                              <span className="text-[10px] bg-teal-100 text-teal-800 font-black px-2 py-0.5 rounded-lg">
-                                🛵 {order.beuOrderId || 'BEU Delivery'} {order.beuDeductionPct ? `(-${order.beuDeductionPct}%)` : ''}
-                              </span>
-                            )}
-
-                            {/* Cooking / Taken Status Badge */}
-                            <button
-                              type="button"
-                              onClick={() => handleToggleOrderStatus(order.id)}
-                              className={`text-[10px] font-black px-2 py-0.5 rounded-lg border transition-all flex items-center gap-1 ${
-                                isCooked 
-                                  ? 'bg-amber-100 text-amber-900 border-amber-300 hover:bg-amber-200' 
-                                  : 'bg-emerald-100 text-emerald-900 border-emerald-300 hover:bg-emerald-200'
-                              }`}
-                              title="የምግብ ሁኔታ ለመቀየር ይጫኑ / Click to toggle cooked vs taken"
-                            >
-                              <span>{order.status || '✅ ተዘጋጅቶ ተወስዷል (Cooked & Taken)'}</span>
-                              <RefreshCw className="w-2.5 h-2.5 opacity-60" />
-                            </button>
-                          </div>
-
-                          {/* Food Dishes List with Quantities */}
-                          <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
-                            {order.items?.map((item, idx) => (
-                              <span 
-                                key={idx} 
-                                className="inline-flex items-center gap-1 bg-white px-2 py-0.5 rounded-lg border border-slate-200 text-xs font-black text-slate-900 shadow-2xs"
-                              >
-                                <span className="text-emerald-700 font-black">{item.qty}×</span>
-                                <span>{item.name}</span>
-                                <span className="text-[10px] text-slate-400 font-bold">({formatEtb(item.price)} ETB)</span>
-                              </span>
-                            ))}
-                          </div>
-
-                          {/* Metadata row: Waiter, Time, Date, Box Count */}
-                          <div className="flex flex-wrap items-center gap-2 text-[11px] text-slate-500 font-bold pt-0.5">
-                            <span className="text-slate-800 font-black flex items-center gap-1 bg-white px-1.5 py-0.5 rounded border border-slate-200">
-                              👤 ወሳጅ፡ {order.waiterName || 'አልተጠቀሰም'}
-                            </span>
-                            <span>•</span>
-                            <span className="text-emerald-900 font-black flex items-center gap-1">
-                              📅 {order.ethiopianDate || orderEthDate.formatted}
-                            </span>
-                            <button
-                              type="button"
-                              onClick={() => openEthDateModal(order.id, order)}
-                              className="text-slate-400 hover:text-emerald-700 underline text-[10px]"
-                              title="ቀን ቀይር / Edit Date"
-                            >
-                              ✏️ ቀይር
-                            </button>
-                            <span>•</span>
-                            <span>🕒 {order.timestamp}</span>
-                            <span>•</span>
-                            <span className="font-black text-slate-700">
-                              {isHome ? '🍽️ 0 ቦክስ (Home)' : `📦 ${order.boxesCount || 0} ቴክአዌይ ቦክስ`}
-                            </span>
-                          </div>
-                        </div>
-
-                      </div>
-
-                      {/* Right Block: Total Price & Actions */}
-                      <div className="flex items-center justify-between md:justify-end gap-3 pt-2 md:pt-0 border-t md:border-t-0 border-slate-200/60">
-                        
-                        <div className="text-right">
-                          <span className="text-lg font-black text-slate-900 block leading-tight">
-                            {formatEtb(order.totalAmount)} <span className="text-xs font-black text-emerald-700">ETB</span>
-                          </span>
-                          {order.channel === 'BEU Delivery' && getOrderBeuMetrics(order).deductionAmount > 0 && (
-                            <span className="text-[10px] font-black text-rose-600 block">
-                              Normal {formatEtb(getOrderBeuMetrics(order).normalSubtotal)} • -15% ({formatEtb(getOrderBeuMetrics(order).deductionAmount)} ETB)
-                            </span>
-                          )}
-                          <span className="text-[10px] font-bold text-slate-400">
-                            {order.items?.reduce((s, i) => s + i.qty, 0)} የተዘጋጁ ምግቦች
-                          </span>
-                        </div>
-
-                        {/* View Receipt Ticket Button */}
-                        <button
-                          type="button"
-                          onClick={() => setSelectedOrderForView(order)}
-                          className="px-3 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-black flex items-center gap-1 shadow-sm transition-all active:scale-95"
-                          title="የዚህን ትዕዛዝ ሙሉ ደረሰኝ/ቲኬት እይ / View Receipt Ticket"
-                        >
-                          <Receipt className="w-3.5 h-3.5" />
-                          <span>ቲኬት እይ</span>
-                        </button>
-
-                        {/* Cancel / Refund Toggle (Reverses Ingredient Stock) */}
-                        <button
-                          type="button"
-                          onClick={() => handleToggleCancelRefundOrder(order.id)}
-                          className={`px-2.5 py-2 rounded-xl text-xs font-black border transition-all ${
-                            isOrderCancelledOrRefunded(order)
-                              ? 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100'
-                              : 'bg-rose-50 text-rose-700 border-rose-200 hover:bg-rose-100'
-                          }`}
-                          title={isOrderCancelledOrRefunded(order) ? 'Restore order' : 'Cancel / Refund order & reverse ingredients'}
-                        >
-                          {isOrderCancelledOrRefunded(order) ? '↩️ Restore' : '✖ Cancel/Refund'}
-                        </button>
-
-                        {/* Delete Order Button */}
-                        <button
-                          type="button"
-                          onClick={() => handleDeleteOrder(order.id)}
-                          className="p-2 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-xl transition-all"
-                          title="ትዕዛዙን ሰርዝ / Delete Order"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
-
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-
-            </div>
-          </div>
-        );
-
-        return (
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 py-5 flex-1 w-full flex flex-col lg:flex-row gap-6 animate-in fade-in duration-200">
-            {/* EXECUTIVE LEFT SIDEBAR (DESKTOP) / SCROLLABLE NAV BAR (MOBILE) */}
-            <aside className="lg:w-64 flex-shrink-0">
-              <div className="bg-white dark:bg-slate-900 text-slate-800 dark:text-white rounded-3xl p-3 shadow-sm border border-slate-200 dark:border-slate-800 lg:sticky lg:top-20 flex lg:flex-col gap-1.5 overflow-x-auto lg:overflow-visible">
-                <div className="hidden lg:block px-3 py-2 mb-1 border-b border-slate-200 dark:border-slate-800">
-                  <span className="text-[10px] font-black uppercase tracking-widest text-emerald-600 dark:text-emerald-400">
-                    Owner Navigation
-                  </span>
-                </div>
-                {navItems.map(item => {
-                  const Icon = item.icon;
-                  const isActive = item.id === 'analysis' ? activeAnalysisMode : ownerSection === item.id;
-                  return (
-                    <button
-                      key={item.id}
-                      type="button"
-                      onClick={() => {
-                        if (item.id === 'analysis') {
-                          try {
-                            const saved = localStorage.getItem('maraki_shift_settlements');
-                            if (saved) setSettlementsHistory(JSON.parse(saved));
-                          } catch (e) {}
-                        }
-                        setOwnerSection(item.id);
-                      }}
-                      className={`px-3.5 py-2.5 rounded-2xl text-xs font-black transition-all flex items-center justify-between gap-2 whitespace-nowrap ${
-                        isActive
-                          ? 'bg-emerald-600 text-white shadow-md shadow-emerald-600/20'
-                          : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-white/10 hover:text-slate-900 dark:hover:text-white'
-                      }`}
-                    >
-                      <span className="flex items-center gap-2.5">
-                        <Icon className={`w-4 h-4 ${isActive ? 'text-white' : 'text-emerald-600 dark:text-emerald-400'}`} />
-                        <span>{item.label}</span>
-                      </span>
-                      {item.badge !== null && item.badge !== undefined && (
-                        <span className={`text-[10px] px-2 py-0.5 rounded-full font-black ${
-                          item.alert
-                            ? 'bg-rose-600 text-white animate-pulse'
-                            : isActive
-                              ? 'bg-white/20 text-white'
-                              : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
-                        }`}>
-                          {item.badge}
-                        </span>
-                      )}
-                    </button>
-                  );
-                })}
-
-              </div>
-            </aside>
-
-            {/* MAIN OWNER CONTENT AREA */}
-            <main className="flex-1 min-w-0 space-y-6">
-              {ownerSection === 'dashboard' && (
-                <OwnerDashboard
-                  orders={sentOrders}
-                  settlements={settlementsHistory}
-                  foodMenu={foodMenu}
-                  onNavigateSection={(sec) => setOwnerSection(sec)}
-                />
-              )}
-
-              {activeAnalysisMode && (
-                <OwnerIncomeAnalysisReport
-                  key={ownerSection}
-                  initialSubView={ownerSection === 'orders' ? 'orders' : 'overview'}
-                  settlements={settlementsHistory}
-                  orders={sentOrders}
-                  waiters={waitersList}
-                  foodMenu={foodMenu}
-                  standardJuicePrice={standardJuicePrice}
-                  ordersAuditContent={ordersAuditBlock}
-                  onUpdateSettlements={(updated) => {
-                    setSettlementsHistory(updated);
-                    localStorage.setItem('maraki_shift_settlements', JSON.stringify(updated));
-                    dbService.saveAppState('maraki_shift_settlements', updated);
-                  }}
-                />
-              )}
-
-              {ownerSection === 'stock' && (
-                <BoxInventoryAudit
-                  orders={sentOrders}
-                  settlements={settlementsHistory}
-                  foodMenu={foodMenu}
-                  onStockChanged={() => setStockVersion(v => v + 1)}
-                />
-              )}
-
-              {ownerSection === 'ingredients' && (
-                <IngredientInventoryManager
-                  foodMenu={foodMenu}
-                  orders={sentOrders}
-                  onStockChanged={() => setStockVersion(v => v + 1)}
-                />
-              )}
-
-              {ownerSection === 'menu' && (
-                <OwnerMenuPriceManager
-                  foodMenu={foodMenu}
-                  onUpdateMenu={handleUpdateMenu}
-                  defaultMenu={MARAKI_REAL_FOOD_MENU}
-                  standardJuicePrice={standardJuicePrice}
-                  onUpdateStandardJuicePrice={(rate) => setStandardJuicePrice(rate)}
-                  ownerPassword={ownerPassword}
-                />
-              )}
-
-              {ownerSection === 'finance' && (
-                <BusinessManagement
-                  visibleTabs={['expenses', 'topay', 'reports']}
-                  defaultTab="expenses"
-                  orders={sentOrders}
-                  settlements={settlementsHistory}
-                  totalRealSales={totalRevenueAll}
-                  onSwitchToOrdersLog={() => setOwnerSection('orders')}
-                  onClearOrders={() => {
-                    setSentOrders([]);
-                    localStorage.removeItem('maraki_chef_sent_orders');
-                    dbService.clearAllOrders();
-                  }}
-                />
-              )}
-
-              {ownerSection === 'plans' && (
-                <BusinessManagement
-                  visibleTabs={['plans', 'schedule']}
-                  defaultTab="plans"
-                  orders={sentOrders}
-                  totalRealSales={totalRevenueAll}
-                  onSwitchToOrdersLog={() => setOwnerSection('orders')}
-                  onClearOrders={() => {
-                    setSentOrders([]);
-                    localStorage.removeItem('maraki_chef_sent_orders');
-                    dbService.clearAllOrders();
-                  }}
-                />
-              )}
-            </main>
-          </div>
-        );
-      })()}
-
       {/* ============================================================== */}
       {/* OWNER TICKET VIEWER MODAL (INSPECT ANY HISTORICAL ORDER)        */}
       {/* ============================================================== */}
@@ -4526,22 +2123,22 @@ export default function App() {
             
             {/* Top Close Button */}
             <div className="w-full flex items-center justify-between mb-2">
-              <span className="text-xs font-black text-slate-600 bg-white/80 backdrop-blur-md px-3 py-1 rounded-full border border-slate-200">
-                👑 የባለቤት መርማሪ (Ticket Audit)
+              <span className="text-xs font-black text-zinc-600 bg-white/80 backdrop-blur-md px-3 py-1 rounded-full border border-zinc-200">
+                 የባለቤት መርማሪ (Ticket Audit)
               </span>
               <button
                 type="button"
                 onClick={() => setSelectedOrderForView(null)}
-                className="w-8 h-8 rounded-full bg-white shadow-sm border border-slate-200 flex items-center justify-center text-slate-500 hover:text-slate-900 font-bold"
+                className="w-8 h-8 rounded-full bg-white shadow-sm border border-zinc-200 flex items-center justify-center text-zinc-500 hover:text-zinc-900 font-bold"
               >
-                ✕
+                
               </button>
             </div>
 
             {/* Glowing Checkmark Badge */}
             <div className="relative inline-flex items-center justify-center mb-1">
               <div className="w-20 h-20 rounded-full bg-[#D4EFE2] flex items-center justify-center shadow-inner">
-                <div className="w-14 h-14 rounded-full bg-[#107049] flex items-center justify-center text-white shadow-md">
+                <div className="w-14 h-14 rounded-full bg-[#107049] flex items-center justify-center text-white ">
                   <Check className="w-8 h-8 stroke-[3.5] text-white" />
                 </div>
               </div>
@@ -4571,7 +2168,7 @@ export default function App() {
                           {item.name}
                         </span>
                         {item.normalPrice && Number(item.normalPrice) > Number(item.price) && (
-                          <span className="text-[10px] text-slate-400 font-bold block">
+                          <span className="text-[10px] text-zinc-400 font-bold block">
                             Normal {formatEtb(item.normalPrice)} → BEU {formatEtb(item.price)} ETB
                           </span>
                         )}
@@ -4584,8 +2181,8 @@ export default function App() {
                 ))}
 
                 {selectedOrderForView.channel === 'BEU Delivery' && getOrderBeuMetrics(selectedOrderForView).deductionAmount > 0 && (
-                  <div className="bg-amber-50 border border-amber-200 rounded-2xl px-3.5 py-2.5 space-y-1 text-xs">
-                    <div className="flex justify-between font-bold text-slate-600">
+                  <div className="bg-amber-50 border border-amber-200 rounded-md px-3.5 py-2.5 space-y-1 text-xs">
+                    <div className="flex justify-between font-bold text-zinc-600">
                       <span>Normal Menu Value:</span>
                       <span>{formatEtb(getOrderBeuMetrics(selectedOrderForView).normalSubtotal)} ETB</span>
                     </div>
@@ -4597,7 +2194,7 @@ export default function App() {
                 )}
 
                 {/* Total Price Box */}
-                <div className="bg-[#EBF6F0] rounded-2xl p-4 flex items-center justify-between mt-3">
+                <div className="bg-[#EBF6F0] rounded-md p-4 flex items-center justify-between mt-3">
                   <span className="font-black text-sm text-[#1C201D]">ድምር ዋጋ</span>
                   <div className="flex items-baseline">
                     <span className="text-3xl font-black text-[#1C201D] tracking-tight">
@@ -4701,7 +2298,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => window.print()}
-                className="bg-slate-800 hover:bg-slate-900 text-white rounded-2xl py-3.5 px-4 font-black text-xs flex items-center justify-center gap-2 shadow-md transition-all active:scale-95"
+                className="bg-zinc-800 hover:bg-zinc-900 text-white rounded-md py-3.5 px-4 font-black text-xs flex items-center justify-center gap-2  transition-all active:scale-95"
               >
                 <Printer className="w-4 h-4" />
                 <span>ቲኬቱን አትም (Print)</span>
@@ -4710,7 +2307,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => setSelectedOrderForView(null)}
-                className="bg-[#107049] hover:bg-[#0D5B3B] text-white rounded-2xl py-3.5 px-4 font-black text-xs flex items-center justify-center gap-2 shadow-md transition-all active:scale-95"
+                className="bg-[#107049] hover:bg-[#0D5B3B] text-white rounded-md py-3.5 px-4 font-black text-xs flex items-center justify-center gap-2  transition-all active:scale-95"
               >
                 <span>ዝጋ (Close)</span>
               </button>
@@ -4725,28 +2322,28 @@ export default function App() {
       {/* ============================================================== */}
       {showBoxStockModal && (
         <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl p-6 max-w-sm w-full space-y-4 shadow-2xl animate-in zoom-in-95">
+          <div className="bg-white rounded-lg p-6 max-w-sm w-full space-y-4  animate-in zoom-in-95">
             <div className="flex items-center justify-between">
-              <h3 className="font-black text-base text-slate-900 flex items-center gap-2">
-                <Package className="w-5 h-5 text-emerald-600" />
+              <h3 className="font-black text-base text-zinc-900 flex items-center gap-2">
+                <Package className="w-5 h-5 text-zinc-950" />
                 <span>የሳጥን መነሻ ክምችት (Box Inventory)</span>
               </h3>
               <button
                 type="button"
                 onClick={() => setShowBoxStockModal(false)}
-                className="text-slate-400 hover:text-slate-600"
+                className="text-zinc-400 hover:text-zinc-600"
               >
-                ✕
+                
               </button>
             </div>
 
-            <p className="text-xs text-slate-500 font-bold">
+            <p className="text-xs text-zinc-500 font-bold">
               በሲስተሙ ውስጥ ያለውን አጠቃላይ የመነሻ ሳጥን ብዛት እዚህ ያስገቡ (ለምሳሌ፡ 500 ወይም 1000 ሳጥን)። ሲስተሙ የወጡትን ሳጥኖች በቀጥታ ቀንሶ ቀሪውን ያሳየዎታል።
             </p>
 
             <form onSubmit={handleSaveBoxInventory} className="space-y-4">
               <div>
-                <label className="block text-xs font-black text-slate-700 mb-1">
+                <label className="block text-xs font-black text-zinc-700 mb-1">
                   የመነሻ ሳጥን ብዛት (Total Initial Boxes):
                 </label>
                 <input
@@ -4754,7 +2351,7 @@ export default function App() {
                   min="0"
                   value={boxStockInput}
                   onChange={(e) => setBoxStockInput(e.target.value)}
-                  className="w-full bg-slate-50 border-2 border-emerald-200 focus:border-emerald-500 rounded-2xl py-3 px-4 font-black text-lg text-slate-900 outline-none"
+                  className="w-full bg-zinc-50 border-2 border-zinc-200 focus:border-zinc-200 rounded-md py-3 px-4 font-black text-lg text-zinc-900 outline-none"
                   placeholder="500"
                   autoFocus
                 />
@@ -4764,13 +2361,13 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => setShowBoxStockModal(false)}
-                  className="px-4 py-2.5 rounded-xl text-xs font-black text-slate-500 hover:bg-slate-100"
+                  className="px-4 py-2.5 rounded-xl text-xs font-black text-zinc-500 hover:bg-zinc-100"
                 >
                   ተመለስ
                 </button>
                 <button
                   type="submit"
-                  className="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black shadow-md"
+                  className="px-5 py-2.5 rounded-xl bg-zinc-950 hover:bg-zinc-800 text-white text-xs font-black "
                 >
                   አስቀምጥ (Save)
                 </button>
@@ -4800,29 +2397,29 @@ export default function App() {
             {/* Top Glowing Checkmark Badge */}
             <div className="relative inline-flex items-center justify-center mb-1">
               <div className="w-20 h-20 rounded-full bg-[#D4EFE2] flex items-center justify-center shadow-inner">
-                <div className="w-14 h-14 rounded-full bg-[#107049] flex items-center justify-center text-white shadow-md">
+                <div className="w-14 h-14 rounded-full bg-[#107049] flex items-center justify-center text-white ">
                   <Check className="w-8 h-8 stroke-[3.5] text-white" />
                 </div>
               </div>
             </div>
 
             {/* Header Titles */}
-            <h2 className="text-2xl sm:text-3xl font-black text-[#1C201D] dark:text-white tracking-tight text-center mt-3">
+            <h2 className="text-2xl sm:text-3xl font-black text-[#1C201D]  tracking-tight text-center mt-3">
               {t.orderSubmittedTitle}
             </h2>
-            <p className="text-xs sm:text-sm font-semibold text-[#666E67] dark:text-slate-400 text-center mt-1 tracking-wide">
+            <p className="text-xs sm:text-sm font-semibold text-[#666E67]  text-center mt-1 tracking-wide">
               {t.orderSubmittedSub}
             </p>
 
             {/* Auto-Return Countdown Progress Indicator */}
             <div className="mt-3 flex flex-col items-center gap-1.5 w-full max-w-xs animate-in fade-in">
-              <div className="flex items-center gap-2 px-3 py-1 rounded-full bg-[#E2F4EB] dark:bg-emerald-950/60 text-[#126848] dark:text-emerald-300 text-[11px] font-black">
-                <span className="w-2 h-2 rounded-full bg-[#126848] dark:bg-emerald-400 animate-ping" />
+              <div className="flex items-center gap-2 px-3 py-1 rounded-full bg-[#E2F4EB]  text-[#126848]  text-[11px] font-black">
+                <span className="w-2 h-2 rounded-full bg-[#126848]  animate-ping" />
                 <span>{t.autoReturning}</span>
               </div>
               <div className="w-full h-1.5 bg-[#E8E2D5] rounded-full overflow-hidden">
                 <div 
-                  className="h-full bg-gradient-to-r from-emerald-500 to-[#107049] rounded-full"
+                  className="h-full   to-[#107049] rounded-full"
                   style={{
                     animation: 'marakiAutoProgress 2.5s linear forwards'
                   }}
@@ -4847,7 +2444,7 @@ export default function App() {
                 ))}
 
                 {/* Total Price Box */}
-                <div className="bg-[#EBF6F0] rounded-2xl p-4 flex items-center justify-between mt-3">
+                <div className="bg-[#EBF6F0] rounded-md p-4 flex items-center justify-between mt-3">
                   <span className="font-black text-sm text-[#1C201D]">ድምር ዋጋ</span>
                   <div className="flex items-baseline">
                     <span className="text-3xl font-black text-[#1C201D] tracking-tight">
@@ -4953,7 +2550,7 @@ export default function App() {
                 setOrderSuccessModal(null);
                 clearCurrentOrder();
               }}
-              className="w-full bg-[#107049] hover:bg-[#0D5B3B] active:scale-[0.98] transition-all text-white rounded-3xl py-4 px-6 flex items-center justify-center gap-3.5 shadow-xl shadow-[#107049]/25 mt-6 select-none"
+              className="w-full bg-[#107049] hover:bg-[#0D5B3B] active:scale-[0.98] transition-all text-white rounded-lg py-4 px-6 flex items-center justify-center gap-3.5  shadow-[#107049]/25 mt-6 select-none"
             >
               <div className="w-8 h-8 rounded-full bg-white/20 flex items-center justify-center flex-shrink-0">
                 <ArrowLeft className="w-5 h-5 text-white stroke-[3]" />
@@ -4976,21 +2573,21 @@ export default function App() {
       {/* AMHARIC / ETHIOPIAN CALENDAR DATE PICKER MODAL                 */}
       {/* ============================================================== */}
       {showEthDateModal && (
-        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4 animate-in fade-in">
-          <div className="bg-white rounded-3xl p-5 sm:p-6 max-w-md w-full shadow-2xl border-2 border-emerald-500 space-y-4 max-h-[90vh] overflow-y-auto">
+        <div className="fixed inset-0 bg-zinc-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4 animate-in fade-in">
+          <div className="bg-white rounded-lg p-5 sm:p-6 max-w-md w-full  border-2 border-zinc-200 space-y-4 max-h-[90vh] overflow-y-auto">
             
-            <div className="flex items-center justify-between border-b border-emerald-100 pb-3">
+            <div className="flex items-center justify-between border-b border-zinc-200 pb-3">
               <div className="flex items-center gap-2">
-                <div className="w-9 h-9 rounded-2xl bg-emerald-100 text-emerald-800 flex items-center justify-center">
-                  <Calendar className="w-5 h-5 text-emerald-700" />
+                <div className="w-9 h-9 rounded-md bg-emerald-100 text-emerald-800 flex items-center justify-center">
+                  <Calendar className="w-5 h-5 text-zinc-950" />
                 </div>
                 <div>
-                  <h3 className="font-black text-sm text-slate-900">
+                  <h3 className="font-black text-sm text-zinc-900">
                     {editingDateTarget === 'filter' 
-                      ? '📅 ከቀን መቁጠሪያ ትዕዛዝ ፈልግ (Filter Orders by Date)' 
+                      ? ' ከቀን መቁጠሪያ ትዕዛዝ ፈልግ (Filter Orders by Date)' 
                       : 'የኢትዮጵያ ቀን መምረጫ'}
                   </h3>
-                  <span className="text-[10px] text-slate-400 font-bold block">
+                  <span className="text-[10px] text-zinc-400 font-bold block">
                     {editingDateTarget === 'filter' 
                       ? 'Pick any day from Ethiopian calendar to view all orders' 
                       : 'Ethiopian Calendar Date'}
@@ -5011,8 +2608,8 @@ export default function App() {
             </div>
 
             {/* Selected Date Preview */}
-            <div className="bg-emerald-50 p-3 rounded-2xl border border-emerald-200 text-center">
-              <span className="text-[10px] font-black uppercase tracking-wider text-emerald-700 block">
+            <div className="bg-emerald-50 p-3 rounded-md border border-zinc-200 text-center">
+              <span className="text-[10px] font-black uppercase tracking-wider text-zinc-950 block">
                 የተመረጠው ቀን (Selected Date)
               </span>
               <p className="text-base font-black text-emerald-900 mt-0.5">
@@ -5022,7 +2619,7 @@ export default function App() {
 
             {/* 1. Month Picker (13 Months) */}
             <div>
-              <label className="block text-xs font-black text-slate-700 mb-2">
+              <label className="block text-xs font-black text-zinc-700 mb-2">
                 1. ወር ይምረጡ (Choose Month):
               </label>
               <div className="grid grid-cols-3 sm:grid-cols-4 gap-1.5">
@@ -5040,12 +2637,12 @@ export default function App() {
                       }}
                       className={`py-2 px-1 rounded-xl text-xs font-black transition-all ${
                         isSelected
-                          ? 'bg-emerald-600 text-white shadow-md scale-[1.02]'
-                          : 'bg-slate-50 hover:bg-emerald-50 text-slate-700 border border-slate-100'
+                          ? 'bg-zinc-950 text-white  scale-[1.02]'
+                          : 'bg-zinc-50 hover:bg-emerald-50 text-zinc-700 border border-zinc-100'
                       }`}
                     >
                       <span className="block leading-none">{m.name}</span>
-                      <span className={`text-[9px] block mt-0.5 font-bold opacity-75 ${isSelected ? 'text-white' : 'text-slate-400'}`}>
+                      <span className={`text-[9px] block mt-0.5 font-bold opacity-75 ${isSelected ? 'text-white' : 'text-zinc-400'}`}>
                         {m.english}
                       </span>
                     </button>
@@ -5057,14 +2654,14 @@ export default function App() {
             {/* 2. Day Picker (1 to 30) */}
             <div>
               <div className="flex items-center justify-between mb-2">
-                <label className="text-xs font-black text-slate-700">
+                <label className="text-xs font-black text-zinc-700">
                   2. ቀን ይምረጡ (Choose Day):
                 </label>
                 <span className="text-[11px] font-black text-emerald-800">
                   ቀን {modalDay}
                 </span>
               </div>
-              <div className="grid grid-cols-6 gap-1 p-1.5 bg-slate-50/60 rounded-2xl border border-slate-100">
+              <div className="grid grid-cols-6 gap-1 p-1.5 bg-zinc-50/60 rounded-md border border-zinc-100">
                 {Array.from({ length: Number(modalMonthId) === 13 ? 6 : 30 }, (_, i) => i + 1).map(dayNum => {
                   const isSelected = Number(modalDay) === dayNum;
                   return (
@@ -5074,8 +2671,8 @@ export default function App() {
                       onClick={() => setModalDay(dayNum)}
                       className={`py-1.5 rounded-xl text-xs font-black transition-all ${
                         isSelected
-                          ? 'bg-emerald-600 text-white shadow-md scale-105'
-                          : 'bg-white hover:bg-emerald-50 text-slate-800 border border-slate-200'
+                          ? 'bg-zinc-950 text-white  scale-105'
+                          : 'bg-white hover:bg-emerald-50 text-zinc-800 border border-zinc-200'
                       }`}
                     >
                       {dayNum}
@@ -5087,7 +2684,7 @@ export default function App() {
 
             {/* 3. Year Picker (ዓመተ ምሕረት) */}
             <div>
-              <label className="block text-xs font-black text-slate-700 mb-1.5">
+              <label className="block text-xs font-black text-zinc-700 mb-1.5">
                 3. ዓመተ ምሕረት (Year):
               </label>
               <div className="grid grid-cols-5 gap-1.5">
@@ -5100,8 +2697,8 @@ export default function App() {
                       onClick={() => setModalYear(y)}
                       className={`py-2 rounded-xl text-xs font-black transition-all ${
                         isSelected
-                          ? 'bg-emerald-600 text-white shadow-md scale-[1.02]'
-                          : 'bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-100'
+                          ? 'bg-zinc-950 text-white  scale-[1.02]'
+                          : 'bg-zinc-50 hover:bg-zinc-100 text-zinc-700 border border-zinc-100'
                       }`}
                     >
                       {y}
@@ -5112,11 +2709,11 @@ export default function App() {
             </div>
 
             {/* Modal Actions */}
-            <div className="flex items-center gap-2 pt-2 border-t border-emerald-100">
+            <div className="flex items-center gap-2 pt-2 border-t border-zinc-200">
               <button
                 type="button"
                 onClick={() => setShowEthDateModal(false)}
-                className="flex-1 py-3 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-black text-xs transition-all"
+                className="flex-1 py-3 rounded-md bg-zinc-100 hover:bg-zinc-200 text-zinc-700 font-black text-xs transition-all"
               >
                 ተመለስ (Cancel)
               </button>
@@ -5124,9 +2721,9 @@ export default function App() {
               <button
                 type="button"
                 onClick={handleSaveEthDate}
-                className="flex-1 py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs shadow-lg shadow-emerald-700/20 transition-all"
+                className="flex-1 py-3 rounded-md bg-zinc-950 hover:bg-zinc-800 text-white font-black text-xs   transition-all"
               >
-                {editingDateTarget === 'filter' ? '🔍 ትዕዛዞቹን አሳይ (Show Orders)' : '✓ አጽድቅ (Save Date)'}
+                {editingDateTarget === 'filter' ? ' ትዕዛዞቹን አሳይ (Show Orders)' : ' አጽድቅ (Save Date)'}
               </button>
             </div>
 
@@ -5138,25 +2735,25 @@ export default function App() {
       {/* DAMAGED BOX / SPILL MODAL                                      */}
       {/* ============================================================== */}
       {showWasteModal && (
-        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl p-6 max-w-sm w-full shadow-2xl border border-rose-100 space-y-4">
+        <div className="fixed inset-0 bg-zinc-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-lg p-6 max-w-sm w-full  border border-rose-100 space-y-4">
             <div className="flex items-center gap-2 text-rose-600">
               <AlertTriangle className="w-5 h-5" />
-              <h3 className="font-black text-sm text-slate-900">የተበላሸ ቦክስ መዝግብ (Log Waste)</h3>
+              <h3 className="font-black text-sm text-zinc-900">የተበላሸ ቦክስ መዝግብ (Log Waste)</h3>
             </div>
             
-            <p className="text-xs text-slate-500 font-bold">
+            <p className="text-xs text-zinc-500 font-bold">
               የወደቀ ወይም የተበላሸ የቴክአዌይ እቃ ሲኖር የቦክስ ቆጠራው ትክክል እንዲሆን እዚህ ይመዝግቡ።
             </p>
 
             <div>
-              <label className="block text-xs font-black text-slate-700 mb-1">ስንት ቦክስ ተበላሸ? (Count)</label>
+              <label className="block text-xs font-black text-zinc-700 mb-1">ስንት ቦክስ ተበላሸ? (Count)</label>
               <input
                 type="number"
                 min="1"
                 value={wasteCountInput}
                 onChange={(e) => setWasteCountInput(e.target.value)}
-                className="w-full bg-slate-50 border border-slate-200 rounded-2xl px-4 py-2.5 text-xs font-bold outline-none focus:ring-2 focus:ring-rose-500"
+                className="w-full bg-zinc-50 border border-zinc-200 rounded-md px-4 py-2.5 text-xs font-bold outline-none focus:ring-2 focus:ring-rose-500"
               />
             </div>
 
@@ -5164,7 +2761,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => setShowWasteModal(false)}
-                className="flex-1 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-2xl font-black text-xs"
+                className="flex-1 py-2.5 bg-zinc-100 hover:bg-zinc-200 text-zinc-700 rounded-md font-black text-xs"
               >
                 ተመለስ
               </button>
@@ -5174,9 +2771,9 @@ export default function App() {
                   const count = Number(wasteCountInput) || 1;
                   setWasteBoxes(prev => prev + count);
                   setShowWasteModal(false);
-                  showToast(`⚠️ ${count} የተበላሸ ቦክስ ተመዘገበ`);
+                  showToast(` ${count} የተበላሸ ቦክስ ተመዘገበ`);
                 }}
-                className="flex-1 py-2.5 bg-rose-600 hover:bg-rose-700 text-white rounded-2xl font-black text-xs shadow-md shadow-rose-600/20"
+                className="flex-1 py-2.5 bg-rose-600 hover:bg-rose-700 text-white rounded-md font-black text-xs  shadow-rose-600/20"
               >
                 መዝግብ
               </button>
@@ -5189,16 +2786,16 @@ export default function App() {
       {/* SECURITY / CHANGE PASSWORDS MODAL                              */}
       {/* ============================================================== */}
       {showSettingsModal && (
-        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4 animate-in fade-in">
-          <div className="bg-white rounded-3xl p-6 max-w-md w-full max-h-[90vh] overflow-y-auto shadow-2xl border-2 border-emerald-500 space-y-4">
+        <div className="fixed inset-0 bg-zinc-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4 animate-in fade-in">
+          <div className="bg-white rounded-lg p-6 max-w-md w-full max-h-[90vh] overflow-y-auto  border-2 border-zinc-200 space-y-4">
             
-            <div className="flex items-center gap-2.5 pb-2 border-b border-emerald-100">
-              <div className="w-10 h-10 rounded-2xl bg-emerald-100 text-emerald-800 flex items-center justify-center">
-                <Settings className="w-5 h-5 text-emerald-700" />
+            <div className="flex items-center gap-2.5 pb-2 border-b border-zinc-200">
+              <div className="w-10 h-10 rounded-md bg-emerald-100 text-emerald-800 flex items-center justify-center">
+                <Settings className="w-5 h-5 text-zinc-950" />
               </div>
               <div>
-                <h3 className="font-black text-sm text-slate-900">የይለፍ ቃል መቀየሪያ</h3>
-                <span className="text-[10px] text-slate-400 font-bold block">Change Security Passwords</span>
+                <h3 className="font-black text-sm text-zinc-900">የይለፍ ቃል መቀየሪያ</h3>
+                <span className="text-[10px] text-zinc-400 font-bold block">Change Security Passwords</span>
               </div>
             </div>
 
@@ -5206,71 +2803,71 @@ export default function App() {
               
               {/* Owner Password */}
               <div>
-                <label className="block text-xs font-black text-slate-700 mb-1">
-                  👑 የባለቤት አዲስ የይለፍ ቃል (Owner Password):
+                <label className="block text-xs font-black text-zinc-700 mb-1">
+                   የባለቤት አዲስ የይለፍ ቃል (Owner Password):
                 </label>
                 <input
                   type="text"
                   placeholder={`የአሁኑ፡ ${ownerPassword}`}
                   value={newOwnerPassInput}
                   onChange={(e) => setNewOwnerPassInput(e.target.value)}
-                  className="w-full bg-slate-50 border border-slate-200 focus:border-emerald-500 rounded-2xl px-4 py-2.5 text-xs font-bold text-slate-900 outline-none"
+                  className="w-full bg-zinc-50 border border-zinc-200 focus:border-zinc-200 rounded-md px-4 py-2.5 text-xs font-bold text-zinc-900 outline-none"
                 />
               </div>
 
               {/* Chef PIN */}
               <div>
-                <label className="block text-xs font-black text-slate-700 mb-1">
-                  👩‍🍳 የሼፍ / ኩሽና አዲስ ፒን (Chef PIN):
+                <label className="block text-xs font-black text-zinc-700 mb-1">
+                  ‍ የሼፍ / ኩሽና አዲስ ፒን (Chef PIN):
                 </label>
                 <input
                   type="text"
                   placeholder={`የአሁኑ፡ ${chefPin}`}
                   value={newChefPinInput}
                   onChange={(e) => setNewChefPinInput(e.target.value)}
-                  className="w-full bg-slate-50 border border-slate-200 focus:border-emerald-500 rounded-2xl px-4 py-2.5 text-xs font-bold text-slate-900 outline-none"
+                  className="w-full bg-zinc-50 border border-zinc-200 focus:border-zinc-200 rounded-md px-4 py-2.5 text-xs font-bold text-zinc-900 outline-none"
                 />
               </div>
 
               {/* Shift Reconciliation PIN */}
               <div>
-                <label className="block text-xs font-black text-slate-700 mb-1">
-                  📋 የፈረቃ ማስታረቂያ ፒን (Shift Audit PIN):
+                <label className="block text-xs font-black text-zinc-700 mb-1">
+                   የፈረቃ ማስታረቂያ ፒን (Shift Audit PIN):
                 </label>
                 <input
                   type="text"
                   placeholder={`የአሁኑ፡ ${reconciliationPin}`}
                   value={newReconciliationPinInput}
                   onChange={(e) => setNewReconciliationPinInput(e.target.value)}
-                  className="w-full bg-slate-50 border border-slate-200 focus:border-emerald-500 rounded-2xl px-4 py-2.5 text-xs font-bold text-slate-900 outline-none"
+                  className="w-full bg-zinc-50 border border-zinc-200 focus:border-zinc-200 rounded-md px-4 py-2.5 text-xs font-bold text-zinc-900 outline-none"
                 />
               </div>
 
               {systemMode === 'owner' && (
-                <div className="pt-2 border-t border-slate-100 space-y-2.5">
-                  <span className="text-[10px] font-black uppercase tracking-wider text-emerald-700 block">
-                    👤 Default Shift Waiters (Owner Authority)
+                <div className="pt-2 border-t border-zinc-100 space-y-2.5">
+                  <span className="text-[10px] font-black uppercase tracking-wider text-zinc-950 block">
+                     Default Shift Waiters (Owner Authority)
                   </span>
                   <div>
-                    <label className="block text-[11px] font-black text-slate-700 mb-1">
-                      ☀️ Day Shift Waiter:
+                    <label className="block text-[11px] font-black text-zinc-700 mb-1">
+                       Day Shift Waiter:
                     </label>
                     <input
                       type="text"
                       value={dayShiftWaiterInput}
                       onChange={(e) => setDayShiftWaiterInput(e.target.value)}
-                      className="w-full bg-slate-50 border border-slate-200 focus:border-emerald-500 rounded-2xl px-3.5 py-2 text-xs font-bold text-slate-900 outline-none"
+                      className="w-full bg-zinc-50 border border-zinc-200 focus:border-zinc-200 rounded-md px-3.5 py-2 text-xs font-bold text-zinc-900 outline-none"
                     />
                   </div>
                   <div>
-                    <label className="block text-[11px] font-black text-slate-700 mb-1">
-                      🌙 Night Shift Waiter:
+                    <label className="block text-[11px] font-black text-zinc-700 mb-1">
+                       Night Shift Waiter:
                     </label>
                     <input
                       type="text"
                       value={nightShiftWaiterInput}
                       onChange={(e) => setNightShiftWaiterInput(e.target.value)}
-                      className="w-full bg-slate-50 border border-slate-200 focus:border-emerald-500 rounded-2xl px-3.5 py-2 text-xs font-bold text-slate-900 outline-none"
+                      className="w-full bg-zinc-50 border border-zinc-200 focus:border-zinc-200 rounded-md px-3.5 py-2 text-xs font-bold text-zinc-900 outline-none"
                     />
                   </div>
                 </div>
@@ -5280,36 +2877,36 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => setShowSettingsModal(false)}
-                  className="flex-1 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-2xl font-black text-xs transition-all"
+                  className="flex-1 py-2.5 bg-zinc-100 hover:bg-zinc-200 text-zinc-700 rounded-md font-black text-xs transition-all"
                 >
                   ተመለስ (Cancel)
                 </button>
                 <button
                   type="submit"
-                  className="flex-1 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-2xl font-black text-xs shadow-md shadow-emerald-700/20 transition-all"
+                  className="flex-1 py-2.5 bg-zinc-950 hover:bg-zinc-800 text-white rounded-md font-black text-xs   transition-all"
                 >
-                  💾 መዝግብ (Save)
+                   መዝግብ (Save)
                 </button>
               </div>
 
             </form>
 
             {systemMode === 'owner' && (
-              <div className="pt-3 border-t border-slate-100 space-y-3">
+              <div className="pt-3 border-t border-zinc-100 space-y-3">
                 <button
                   type="button"
                   onClick={() => {
                     setShowSettingsModal(false);
                     setOwnerSection('menu');
                   }}
-                  className="w-full py-2.5 px-4 bg-slate-900 hover:bg-slate-800 text-white rounded-2xl font-black text-xs flex items-center justify-center gap-2 shadow-sm"
+                  className="w-full py-2.5 px-4 bg-zinc-900 hover:bg-zinc-800 text-white rounded-md font-black text-xs flex items-center justify-center gap-2 shadow-sm"
                 >
                   <Tag className="w-4 h-4 text-emerald-400" />
                   <span>Open Menu & Juice Price Control →</span>
                 </button>
 
                 {/* Danger Zone: Owner-Authorized Clear All Data */}
-                <div className="bg-rose-50/80 border border-rose-200 rounded-2xl p-3 space-y-2.5">
+                <div className="bg-rose-50/80 border border-rose-200 rounded-md p-3 space-y-2.5">
                   <div className="flex items-center justify-between gap-2">
                     <div>
                       <span className="text-[11px] font-black text-rose-800 flex items-center gap-1.5">
@@ -5338,7 +2935,7 @@ export default function App() {
 
                   {showClearConfirm && (
                     <div className="space-y-2 pt-1 border-t border-rose-200/80">
-                      <label className="flex items-center gap-2 text-[11px] font-bold text-slate-700 cursor-pointer">
+                      <label className="flex items-center gap-2 text-[11px] font-bold text-zinc-700 cursor-pointer">
                         <input
                           type="checkbox"
                           checked={clearIncludeSettings}
@@ -5355,7 +2952,7 @@ export default function App() {
                           setClearConfirmError('');
                         }}
                         placeholder="Enter Owner Password to confirm wipe..."
-                        className="w-full bg-white border border-rose-300 focus:border-rose-500 rounded-xl px-3 py-2 text-xs font-black text-slate-900 outline-none"
+                        className="w-full bg-white border border-rose-300 focus:border-rose-500 rounded-xl px-3 py-2 text-xs font-black text-zinc-900 outline-none"
                       />
                       {clearConfirmError && (
                         <p className="text-[11px] font-black text-rose-700">{clearConfirmError}</p>
@@ -5368,7 +2965,7 @@ export default function App() {
                             setClearConfirmPass('');
                             setClearConfirmError('');
                           }}
-                          className="flex-1 py-2 bg-white border border-slate-200 text-slate-700 rounded-xl text-[11px] font-black"
+                          className="flex-1 py-2 bg-white border border-zinc-200 text-zinc-700 rounded-xl text-[11px] font-black"
                         >
                           Cancel
                         </button>
@@ -5402,24 +2999,24 @@ export default function App() {
       {/* CHEF START-OF-DAY BOXES IN HAND MODAL */}
       {showChefBoxOpeningModal && systemMode === 'chef' && (
         <div
-          className="fixed inset-0 z-[120] bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-4"
+          className="fixed inset-0 z-[120] bg-zinc-950/70 backdrop-blur-sm flex items-center justify-center p-4"
           onClick={() => chefBoxStatus.isConfirmed && setShowChefBoxOpeningModal(false)}
         >
           <form
             onSubmit={handleConfirmChefOpeningBoxes}
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-md bg-white dark:bg-slate-900 rounded-3xl p-6 shadow-2xl border border-emerald-200 dark:border-slate-800 space-y-4"
+            className="w-full max-w-md bg-white  rounded-lg p-6  border border-zinc-200  space-y-4"
           >
-            <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
+            <div className="flex items-center justify-between border-b border-zinc-100  pb-3">
               <div className="flex items-center gap-2.5">
-                <div className="w-10 h-10 rounded-xl bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400 flex items-center justify-center">
+                <div className="w-10 h-10 rounded-xl bg-emerald-100  text-zinc-950  flex items-center justify-center">
                   <Package className="w-5 h-5" />
                 </div>
                 <div>
-                  <h3 className="text-base font-black text-slate-900 dark:text-white">
+                  <h3 className="text-base font-black text-zinc-900 ">
                     {language === 'am' ? 'የቀኑ መነሻ: በእጅ ያሉ ቦክሶች' : 'Start of Day: Boxes in Hand'}
                   </h3>
-                  <p className="text-[11px] font-bold text-slate-500 dark:text-slate-400">
+                  <p className="text-[11px] font-bold text-zinc-500 ">
                     {orderEthDate.formatted} • {language === 'am' ? 'ዛሬ በእጅዎ ያሉትን የቴክአዌይ ቦክሶች ብዛት ያስገቡ' : 'Confirm how many takeaway boxes you have today'}
                   </p>
                 </div>
@@ -5428,7 +3025,7 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => setShowChefBoxOpeningModal(false)}
-                  className="text-slate-400 hover:text-slate-700 dark:hover:text-white p-1"
+                  className="text-zinc-400 hover:text-zinc-700  p-1"
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -5436,15 +3033,15 @@ export default function App() {
             </div>
 
             {chefBoxStatus.prevDateIso && (
-              <div className="bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 rounded-2xl p-3 text-xs font-bold text-emerald-900 dark:text-emerald-200">
-                🔄 {language === 'am' ? `ባለፈው ቀን (${chefBoxStatus.prevDateIso}) የቀረው` : `Previous day (${chefBoxStatus.prevDateIso}) ended with`}{' '}
+              <div className="bg-emerald-50  border border-zinc-200  rounded-md p-3 text-xs font-bold text-emerald-900 ">
+                 {language === 'am' ? `ባለፈው ቀን (${chefBoxStatus.prevDateIso}) የቀረው` : `Previous day (${chefBoxStatus.prevDateIso}) ended with`}{' '}
                 <strong className="font-black">{chefBoxStatus.suggestedOpeningBoxes}</strong>{' '}
                 {language === 'am' ? 'ቦክስ(ሶች) ነበር።' : 'box(es) in hand.'}
               </div>
             )}
 
             <div>
-              <label className="text-xs font-black text-slate-700 dark:text-slate-200 block mb-1.5">
+              <label className="text-xs font-black text-zinc-700  block mb-1.5">
                 {language === 'am' ? 'በሼፍ እጅ ያሉ ቦክሶች ብዛት' : "Boxes Currently in Chef's Hand"}
               </label>
               <input
@@ -5457,15 +3054,15 @@ export default function App() {
                   setChefOpeningBoxesInput(e.target.value);
                   if (chefOpeningBoxError) setChefOpeningBoxError('');
                 }}
-                className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:border-emerald-500 rounded-xl px-4 py-3 text-xl font-black text-slate-900 dark:text-white outline-none"
+                className="w-full bg-zinc-50  border border-zinc-200  focus:border-zinc-200 rounded-xl px-4 py-3 text-xl font-black text-zinc-900  outline-none"
                 placeholder={language === 'am' ? 'ምሳሌ፡ 25' : 'e.g. 25'}
               />
               {chefOpeningBoxError && (
-                <p className="text-xs font-black text-rose-600 dark:text-rose-400 mt-1.5">
+                <p className="text-xs font-black text-rose-600  mt-1.5">
                   {chefOpeningBoxError}
                 </p>
               )}
-              <p className="text-[11px] text-slate-500 dark:text-slate-400 font-semibold mt-1">
+              <p className="text-[11px] text-zinc-500  font-semibold mt-1">
                 {language === 'am'
                   ? 'በቀኑ ውስጥ ተጨማሪ ቦክሶች ካስፈለጉ በማንኛውም ጊዜ "ቦክስ ጨምር / ተቀበል" ይጠቀሙ።'
                   : 'If you receive more boxes during the day, use "Receive / Add Boxes" anytime.'}
@@ -5477,14 +3074,14 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => setShowChefBoxOpeningModal(false)}
-                  className="flex-1 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-black"
+                  className="flex-1 py-2.5 rounded-xl bg-zinc-100  text-zinc-700  text-xs font-black"
                 >
                   {language === 'am' ? 'ይቅር' : 'Cancel'}
                 </button>
               )}
               <button
                 type="submit"
-                className="flex-1 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black shadow-md"
+                className="flex-1 py-2.5 rounded-xl bg-zinc-950 hover:bg-zinc-800 text-white text-xs font-black "
               >
                 {language === 'am' ? 'አረጋግጥና ስራ ጀምር' : 'Confirm & Start Working'}
               </button>
@@ -5496,24 +3093,24 @@ export default function App() {
       {/* CHEF RECEIVE / ADD BOXES MODAL */}
       {showChefReceiveBoxModal && systemMode === 'chef' && (
         <div
-          className="fixed inset-0 z-[120] bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-4"
+          className="fixed inset-0 z-[120] bg-zinc-950/70 backdrop-blur-sm flex items-center justify-center p-4"
           onClick={() => setShowChefReceiveBoxModal(false)}
         >
           <form
             onSubmit={handleChefReceiveBoxes}
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-md bg-white dark:bg-slate-900 rounded-3xl p-6 shadow-2xl border border-emerald-200 dark:border-slate-800 space-y-4"
+            className="w-full max-w-md bg-white  rounded-lg p-6  border border-zinc-200  space-y-4"
           >
-            <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
+            <div className="flex items-center justify-between border-b border-zinc-100  pb-3">
               <div className="flex items-center gap-2.5">
-                <div className="w-10 h-10 rounded-xl bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400 flex items-center justify-center">
+                <div className="w-10 h-10 rounded-xl bg-emerald-100  text-zinc-950  flex items-center justify-center">
                   <Plus className="w-5 h-5" />
                 </div>
                 <div>
-                  <h3 className="text-base font-black text-slate-900 dark:text-white">
+                  <h3 className="text-base font-black text-zinc-900 ">
                     {language === 'am' ? 'ወደ ኩሽና ቦክስ ጨምር / ተቀበል' : 'Receive / Add Boxes to Kitchen'}
                   </h3>
-                  <p className="text-[11px] font-bold text-slate-500 dark:text-slate-400">
+                  <p className="text-[11px] font-bold text-zinc-500 ">
                     {language === 'am' ? 'በእጅዎ ባሉት ቦክሶች ላይ ይጨምራል እና ከአጠቃላይ ክምችት ይቀንሳል' : 'Adds to your boxes in hand & deducts from overall storage stock'}
                   </p>
                 </div>
@@ -5521,37 +3118,37 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => setShowChefReceiveBoxModal(false)}
-                className="text-slate-400 hover:text-slate-700 dark:hover:text-white p-1"
+                className="text-zinc-400 hover:text-zinc-700  p-1"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
             {chefBoxShortageAlert && (
-              <div className="bg-rose-50 dark:bg-rose-950/50 border border-rose-300 dark:border-rose-800 rounded-2xl p-3 text-xs font-black text-rose-800 dark:text-rose-200">
-                ⛔ {language === 'am'
+              <div className="bg-rose-50  border border-rose-300  rounded-md p-3 text-xs font-black text-rose-800 ">
+                 {language === 'am'
                   ? `ትዕዛዝ ተከልክሏል: ይህ ትዕዛዝ ${chefBoxShortageAlert.needed} ቦክስ ይፈልጋል፣ በእጅዎ የቀረው ${chefBoxShortageAlert.available} ብቻ ነው። ለመቀጠል ከታች ቦክስ ይጨምሩ።`
                   : `Order blocked: This takeaway order needs ${chefBoxShortageAlert.needed} box(es), but you only have ${chefBoxShortageAlert.available} left in hand. Add boxes below to continue.`}
               </div>
             )}
 
             <div className="grid grid-cols-2 gap-2.5 text-xs">
-              <div className="bg-slate-50 dark:bg-slate-800 p-3 rounded-xl border border-slate-200 dark:border-slate-700">
-                <span className="text-slate-500 dark:text-slate-400 font-bold block">
+              <div className="bg-zinc-50  p-3 rounded-xl border border-zinc-200 ">
+                <span className="text-zinc-500  font-bold block">
                   {language === 'am' ? 'አሁን በእጅዎ ያለው' : 'In Your Hand Now'}
                 </span>
-                <strong className="text-base font-black text-slate-900 dark:text-white">
+                <strong className="text-base font-black text-zinc-900 ">
                   {chefBoxStatus.boxesLeftInHand} {language === 'am' ? 'ቦክሶች' : 'boxes'}
                 </strong>
               </div>
-              <div className="bg-slate-50 dark:bg-slate-800 p-3 rounded-xl border border-slate-200 dark:border-slate-700">
-                <span className="text-slate-500 dark:text-slate-400 font-bold block">
+              <div className="bg-zinc-50  p-3 rounded-xl border border-zinc-200 ">
+                <span className="text-zinc-500  font-bold block">
                   {language === 'am' ? 'አጠቃላይ የመጋዘን ክምችት' : 'Overall Storage Stock'}
                 </span>
                 <strong className={`text-base font-black ${
                   livePackagingAudit.boxes.storageRemaining <= 0
-                    ? 'text-rose-600 dark:text-rose-400'
-                    : 'text-emerald-700 dark:text-emerald-400'
+                    ? 'text-rose-600 '
+                    : 'text-zinc-950 '
                 }`}>
                   {livePackagingAudit.boxes.storageRemaining} {language === 'am' ? 'ቦክሶች' : 'boxes'}
                 </strong>
@@ -5560,20 +3157,20 @@ export default function App() {
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="text-xs font-black text-slate-700 dark:text-slate-200 block mb-1">
+                <label className="text-xs font-black text-zinc-700  block mb-1">
                   {language === 'am' ? 'የቦክስ ዓይነት' : 'Box Type'}
                 </label>
                 <select
                   value={chefReceiveBoxType}
                   onChange={(e) => setChefReceiveBoxType(e.target.value)}
-                  className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2.5 text-xs font-black text-slate-900 dark:text-white"
+                  className="w-full bg-zinc-50  border border-zinc-200  rounded-xl px-3 py-2.5 text-xs font-black text-zinc-900 "
                 >
-                  <option value="standard_box">{language === 'am' ? '📦 መደበኛ ቴክአዌይ ቦክስ' : '📦 Standard Takeaway Box'}</option>
-                  <option value="chofan_box">{language === 'am' ? '🥡 ቻኦ ፋን ቦክስ' : '🥡 Chao Fan Box'}</option>
+                  <option value="standard_box">{language === 'am' ? ' መደበኛ ቴክአዌይ ቦክስ' : ' Standard Takeaway Box'}</option>
+                  <option value="chofan_box">{language === 'am' ? ' ቻኦ ፋን ቦክስ' : ' Chao Fan Box'}</option>
                 </select>
               </div>
               <div>
-                <label className="text-xs font-black text-slate-700 dark:text-slate-200 block mb-1">
+                <label className="text-xs font-black text-zinc-700  block mb-1">
                   {language === 'am' ? 'የተጨመረው ብዛት *' : 'Quantity Added *'}
                 </label>
                 <input
@@ -5587,10 +3184,10 @@ export default function App() {
                     if (chefReceiveBoxError) setChefReceiveBoxError('');
                   }}
                   placeholder={language === 'am' ? 'ምሳሌ፡ 20' : 'e.g. 20'}
-                  className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2.5 text-sm font-black text-slate-900 dark:text-white"
+                  className="w-full bg-zinc-50  border border-zinc-200  rounded-xl px-3 py-2.5 text-sm font-black text-zinc-900 "
                 />
                 {chefReceiveBoxError && (
-                  <p className="text-[11px] font-black text-rose-600 dark:text-rose-400 mt-1">
+                  <p className="text-[11px] font-black text-rose-600  mt-1">
                     {chefReceiveBoxError}
                   </p>
                 )}
@@ -5598,7 +3195,7 @@ export default function App() {
             </div>
 
             <div>
-              <label className="text-xs font-black text-slate-700 dark:text-slate-200 block mb-1">
+              <label className="text-xs font-black text-zinc-700  block mb-1">
                 {language === 'am' ? 'ማስታወሻ (አማራጭ)' : 'Note (optional)'}
               </label>
               <input
@@ -5606,7 +3203,7 @@ export default function App() {
                 value={chefReceiveBoxNote}
                 onChange={(e) => setChefReceiveBoxNote(e.target.value)}
                 placeholder={language === 'am' ? 'ምሳሌ፡ 1 ፓኬት ከመጋዘን ተወሰደ' : 'e.g. Took 1 pack from store'}
-                className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-xs font-bold text-slate-900 dark:text-white"
+                className="w-full bg-zinc-50  border border-zinc-200  rounded-xl px-3 py-2 text-xs font-bold text-zinc-900 "
               />
             </div>
 
@@ -5614,13 +3211,13 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => setShowChefReceiveBoxModal(false)}
-                className="flex-1 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-black"
+                className="flex-1 py-2.5 rounded-xl bg-zinc-100  text-zinc-700  text-xs font-black"
               >
                 {language === 'am' ? 'ይቅር' : 'Cancel'}
               </button>
               <button
                 type="submit"
-                className="flex-1 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black shadow-md"
+                className="flex-1 py-2.5 rounded-xl bg-zinc-950 hover:bg-zinc-800 text-white text-xs font-black "
               >
                 {language === 'am' ? 'ቦክሶችን ጨምር' : 'Add Boxes to Hand'}
               </button>

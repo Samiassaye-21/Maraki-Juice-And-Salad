@@ -20,7 +20,7 @@ class MarakiKitchenApp extends StatefulWidget {
 class _MarakiKitchenAppState extends State<MarakiKitchenApp> {
   bool _isUnlocked = false;
   bool _isAmharic = true;
-  bool _isDark = true;
+  bool _isDark = false;
   String _chefPin = '0000';
 
   @override
@@ -59,18 +59,25 @@ class _MarakiKitchenAppState extends State<MarakiKitchenApp> {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Maraki Kitchen POS',
+      title: 'Maraki POS',
       debugShowCheckedModeBanner: false,
-      themeMode: _isDark ? ThemeMode.dark : ThemeMode.light,
+      themeMode: ThemeMode.light,
       theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF059669)),
-        useMaterial3: true,
-      ),
-      darkTheme: ThemeData(
-        brightness: Brightness.dark,
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: const Color(0xFF059669),
-          brightness: Brightness.dark,
+        scaffoldBackgroundColor: const Color(0xFFFAFAFA),
+        colorScheme: const ColorScheme.light(
+          primary: Color(0xFF09090B),
+          onPrimary: Colors.white,
+          surface: Colors.white,
+          onSurface: Color(0xFF09090B),
+          outline: Color(0xFFE4E4E7),
+        ),
+        cardTheme: CardThemeData(
+          color: Colors.white,
+          elevation: 0,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(8),
+            side: const BorderSide(color: Color(0xFFE4E4E7)),
+          ),
         ),
         useMaterial3: true,
       ),

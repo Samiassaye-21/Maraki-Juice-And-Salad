@@ -48,55 +48,8 @@ import {
 import ScheduleCalendarRemindMe from './ScheduleCalendarRemindMe';
 import WaiterPendingLedgerModal from './WaiterPendingLedgerModal';
 import OwnerIncomeAnalysisReport from './OwnerIncomeAnalysisReport';
-
-// ==============================================================
-// ETHIOPIAN CALENDAR CONVERSION HELPER
-// ==============================================================
-export function toEthiopianDateString(dateStr) {
-  if (!dateStr) return '';
-  const d = new Date(dateStr);
-  if (isNaN(d.getTime())) return dateStr;
-  const year = d.getFullYear();
-  const month = d.getMonth() + 1;
-  const day = d.getDate();
-  const a = Math.floor((14 - month) / 12);
-  const y = year + 4800 - a;
-  const m = month + 12 * a - 3;
-  const jdn = day + Math.floor((153 * m + 2) / 5) + 365 * y + Math.floor(y / 4) - Math.floor(y / 100) + Math.floor(y / 400) - 32045;
-  const r = (jdn - 1723856) % 1461;
-  const n = (r % 365) + 365 * Math.floor(r / 1460);
-  const ethYear = 4 * Math.floor((jdn - 1723856) / 1461) + Math.floor(r / 365) - Math.floor(r / 1460);
-  const ethMonthIndex = Math.floor(n / 30);
-  const ethDay = (n % 30) + 1;
-  const ETH_MONTH_NAMES = [
-    'መስከረም', 'ጥቅምት', 'ኅዳር', 'ታኅሣሥ', 'ጥር', 'የካቲት',
-    'መጋቢት', 'ሚያዝያ', 'ግንቦት', 'ሰኔ', 'ሐምሌ', 'ነሐሴ', 'ጳጉሜ'
-  ];
-  const mName = ETH_MONTH_NAMES[ethMonthIndex] || 'ኅዳር';
-  return `${mName} ${ethDay}, ${ethYear} ዓ.ም`;
-}
-
-export function toEthiopianShortDate(dateStr) {
-  if (!dateStr) return '';
-  const d = new Date(dateStr);
-  if (isNaN(d.getTime())) return dateStr;
-  const year = d.getFullYear();
-  const month = d.getMonth() + 1;
-  const day = d.getDate();
-  const a = Math.floor((14 - month) / 12);
-  const y = year + 4800 - a;
-  const m = month + 12 * a - 3;
-  const jdn = day + Math.floor((153 * m + 2) / 5) + 365 * y + Math.floor(y / 4) - Math.floor(y / 100) + Math.floor(y / 400) - 32045;
-  const r = (jdn - 1723856) % 1461;
-  const n = (r % 365) + 365 * Math.floor(r / 1460);
-  const ethMonthIndex = Math.floor(n / 30);
-  const ethDay = (n % 30) + 1;
-  const ETH_MONTH_NAMES = [
-    'መስከረም', 'ጥቅምት', 'ኅዳር', 'ታኅሣሥ', 'ጥር', 'የካቲት',
-    'መጋቢት', 'ሚያዝያ', 'ግንቦት', 'ሰኔ', 'ሐምሌ', 'ነሐሴ', 'ጳጉሜ'
-  ];
-  return `${ETH_MONTH_NAMES[ethMonthIndex] || 'ኅዳር'} ${ethDay}`;
-}
+import { toEthiopianDateString, toEthiopianShortDate } from '../utils/ethiopianDate';
+export { toEthiopianDateString, toEthiopianShortDate };
 
 // ==============================================================
 // OPTIONAL REFERENCE TEMPLATES (ONLY LOADED IF USER RESTORES SAMPLES)
@@ -990,22 +943,49 @@ export default function BusinessManagement({
   const handleQuickAddSubmit = (e) => {
     e.preventDefault();
     if (activeQuickAddModal === 'expense') {
-      const amt = Number(formInputs.amount) || 0;
-      const title = formInputs.title || 'Other Expense';
-      const expId = 'exp-' + Date.now();
-      const exp = {
-        id: expId,
-        title,
+      const qty = Number(formInputs.qty) || 0;
+      const unitPrice = Number(formInputs.unitPrice) || 0;
+      const laborAmt = Number(formInputs.laborAmount) || 0;
+      const hasQtyCalc = qty > 0 && unitPrice > 0;
+      const baseAmt = hasQtyCalc ? qty * unitPrice : (Number(formInputs.amount) || 0);
+      const rawTitle = formInputs.title || 'Other Expense';
+      const unitLabel = formInputs.unit || 'kg';
+      const mainTitle = hasQtyCalc ? `${rawTitle} (${qty} ${unitLabel} × ${unitPrice.toLocaleString()} ETB)` : rawTitle;
+      const dateStr = formInputs.date || new Date().toISOString().split('T')[0];
+      const paymentMethod = formInputs.paymentMethod || 'Cash';
+      const baseTime = Date.now();
+      const mainExp = {
+        id: 'exp-' + baseTime,
+        title: mainTitle,
         category: formInputs.category || 'General',
-        amount: amt,
-        date: formInputs.date || new Date().toISOString().split('T')[0],
-        paymentMethod: formInputs.paymentMethod || 'Cash',
+        amount: baseAmt,
+        date: dateStr,
+        paymentMethod,
         linkedPlan: 'Custom'
       };
-      setActualExpenses(prev => [exp, ...prev]);
-      triggerUndoableAction(`${title} (${amt.toLocaleString()} ETB) ተመዝግቧል!`, () => {
-        setActualExpenses(prev => prev.filter(e => e.id !== expId));
-      });
+      const allNew = [mainExp];
+      if (laborAmt > 0) {
+        allNew.push({
+          id: `exp-${baseTime}-labor`,
+          title: `${rawTitle} — ${formInputs.laborLabel || 'የጉልበት (Labor)'}`,
+          category: 'Salary',
+          amount: laborAmt,
+          date: dateStr,
+          paymentMethod,
+          linkedPlan: 'Custom'
+        });
+      }
+      const allIds = new Set(allNew.map(x => x.id));
+      const grandTotal = baseAmt + laborAmt;
+      setActualExpenses(prev => [...allNew, ...prev]);
+      triggerUndoableAction(
+        laborAmt > 0
+          ? `${mainTitle} + የጉልበት (${grandTotal.toLocaleString()} ETB) ተመዝግቧል!`
+          : `${mainTitle} (${baseAmt.toLocaleString()} ETB) ተመዝግቧል!`,
+        () => {
+          setActualExpenses(prev => prev.filter(e => !allIds.has(e.id)));
+        }
+      );
     } else if (activeQuickAddModal === 'purchase') {
       const qty = Number(formInputs.quantity) || 1;
       const unitPrice = Number(formInputs.unitPrice) || 0;
@@ -1133,7 +1113,7 @@ export default function BusinessManagement({
   };
 
   const handleFullSystemReset = () => {
-    if (!window.confirm('⚠️ ማስጠንቀቂያ፡ መላው የሲስተም መረጃ (ትዕዛዞች፣ ሺፍት፣ ቦክሶች፣ ወጪዎች፣ እዳዎች፣ እቅዶች) ሙሉ ለሙሉ ባዶ ይሆናል። እርግጠኛ ነዎት? (WARNING: Full wipe of all system data. Continue?)')) {
+    if (!window.confirm(' ማስጠንቀቂያ፡ መላው የሲስተም መረጃ (ትዕዛዞች፣ ሺፍት፣ ቦክሶች፣ ወጪዎች፣ እዳዎች፣ እቅዶች) ሙሉ ለሙሉ ባዶ ይሆናል። እርግጠኛ ነዎት? (WARNING: Full wipe of all system data. Continue?)')) {
       return;
     }
     setActualExpenses([]);
@@ -1174,19 +1154,19 @@ export default function BusinessManagement({
   return (
     <div className="space-y-6">
 
-      {/* TOP HEADER: 5 CLEAN TABS + QUICK ADD (+) + SETTINGS (⚙️) */}
-      <div className="bg-white p-2.5 sm:p-3 rounded-3xl border border-slate-200/80 shadow-sm flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3 sticky top-4 z-30 backdrop-blur-md">
+      {/* TOP HEADER: 5 CLEAN TABS + QUICK ADD (+) + SETTINGS () */}
+      <div className="bg-white p-2.5 sm:p-3 rounded-lg border border-zinc-200/80  flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3 sticky top-4 z-30 ">
         
         {/* Dynamic Scoped Tabs Bar */}
         <div className="flex items-center gap-1 overflow-x-auto no-scrollbar py-0.5">
           {[
-            { id: 'home', label: '🏠 Overview', badge: null },
-            { id: 'income_analysis', label: '📈 Shift & Income Analysis', badge: null },
-            { id: 'expenses', label: '💸 Expenses', badge: actualExpenses.length },
-            { id: 'topay', label: '💳 Payables & Dues', badge: recurringExpenses.filter(r => r.id === 'rec-2').length + purchasePlans.filter(p => p.status === 'Planned').length },
-            { id: 'reports', label: '📊 Budget & Day Closes', badge: null },
-            { id: 'plans', label: '🎯 Goals, Tasks & Plans', badge: tasks.filter(t => t.status !== 'Done').length },
-            { id: 'schedule', label: '📅 Schedule & Reminders', badge: null }
+            { id: 'home', label: ' Overview', badge: null },
+            { id: 'income_analysis', label: ' Shift & Income Analysis', badge: null },
+            { id: 'expenses', label: ' Expenses', badge: actualExpenses.length },
+            { id: 'topay', label: ' Payables & Dues', badge: recurringExpenses.filter(r => r.id === 'rec-2').length + purchasePlans.filter(p => p.status === 'Planned').length },
+            { id: 'reports', label: ' Budget & Day Closes', badge: null },
+            { id: 'plans', label: ' Goals, Tasks & Plans', badge: tasks.filter(t => t.status !== 'Done').length },
+            { id: 'schedule', label: ' Schedule & Reminders', badge: null }
           ]
             .filter(tab => !Array.isArray(visibleTabs) || visibleTabs.includes(tab.id))
             .map(tab => (
@@ -1194,16 +1174,16 @@ export default function BusinessManagement({
               key={tab.id}
               type="button"
               onClick={() => setActiveTab(tab.id)}
-              className={`px-3.5 py-2 rounded-2xl text-xs font-black transition-all flex items-center gap-1.5 whitespace-nowrap active:scale-95 ${
+              className={`px-3.5 py-2 rounded-md text-xs font-black transition-all flex items-center gap-1.5 whitespace-nowrap active:scale-95 ${
                 activeTab === tab.id
-                  ? 'bg-emerald-600 text-white shadow-md shadow-emerald-700/25 scale-[1.02]'
-                  : 'text-slate-600 hover:text-emerald-800 hover:bg-emerald-50'
+                  ? 'bg-zinc-950 text-white   scale-[1.02]'
+                  : 'text-zinc-600 hover:text-zinc-950 hover:bg-zinc-100'
               }`}
             >
               <span>{tab.label}</span>
               {tab.badge !== null && tab.badge > 0 && (
                 <span className={`text-[10px] font-black px-1.5 py-0.2 rounded-full ${
-                  activeTab === tab.id ? 'bg-emerald-200 text-emerald-950' : 'bg-slate-200 text-slate-700'
+                  activeTab === tab.id ? 'bg-zinc-200 text-zinc-950' : 'bg-zinc-200 text-zinc-700'
                 }`}>
                   {tab.badge}
                 </span>
@@ -1219,7 +1199,7 @@ export default function BusinessManagement({
             <button
               type="button"
               onClick={() => setShowQuickAddMenu(prev => !prev)}
-              className="px-3.5 py-2 rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-700 hover:from-emerald-500 hover:to-teal-600 text-white font-black text-xs flex items-center gap-1.5 shadow-md shadow-emerald-700/20 active:scale-95 transition-all"
+              className="px-3.5 py-2 rounded-md    hover: hover: text-white font-black text-xs flex items-center gap-1.5   active:scale-95 transition-all"
             >
               <Plus className="w-4 h-4 stroke-[3]" />
               <span>+ Add Plan / Expense</span>
@@ -1227,14 +1207,14 @@ export default function BusinessManagement({
 
             {/* Quick Add Dropdown Menu */}
             {showQuickAddMenu && (
-              <div className="absolute right-0 mt-2 w-64 bg-white rounded-3xl shadow-2xl border border-slate-200 p-2 z-50 animate-in fade-in zoom-in-95 space-y-1">
+              <div className="absolute right-0 mt-2 w-64 bg-white rounded-lg  border border-zinc-200 p-2 z-50 animate-in fade-in zoom-in-95 space-y-1">
                 {[
-                  { id: 'expense', label: '💸 Record Expense', desc: 'Cash or Telebirr operating cost' },
-                  { id: 'purchase', label: '🍏 Fruit Purchase Plan', desc: 'Orange, mango, avocado, cups' },
-                  { id: 'salary', label: '👥 Salary Obligation', desc: 'Monthly staff compensation' },
-                  { id: 'task', label: '✅ New Action Task', desc: 'To-do priority list' },
-                  { id: 'goal', label: '🎯 Business Goal', desc: 'Equipment or blender expansion' },
-                  { id: 'note', label: '📝 Quick Note', desc: 'Supplier contacts or idea' }
+                  { id: 'expense', label: ' Record Expense', desc: 'Cash or Telebirr operating cost' },
+                  { id: 'purchase', label: ' Fruit Purchase Plan', desc: 'Orange, mango, avocado, cups' },
+                  { id: 'salary', label: ' Salary Obligation', desc: 'Monthly staff compensation' },
+                  { id: 'task', label: ' New Action Task', desc: 'To-do priority list' },
+                  { id: 'goal', label: ' Business Goal', desc: 'Equipment or blender expansion' },
+                  { id: 'note', label: ' Quick Note', desc: 'Supplier contacts or idea' }
                 ].map(opt => (
                   <button
                     key={opt.id}
@@ -1244,12 +1224,12 @@ export default function BusinessManagement({
                       setShowQuickAddMenu(false);
                       setFormInputs({});
                     }}
-                    className="w-full text-left p-2.5 rounded-2xl hover:bg-emerald-50 transition-all group"
+                    className="w-full text-left p-2.5 rounded-md hover:bg-zinc-100 transition-all group"
                   >
-                    <span className="font-black text-xs text-slate-900 group-hover:text-emerald-700 block">
+                    <span className="font-black text-xs text-zinc-900 group-hover:text-zinc-950 block">
                       {opt.label}
                     </span>
-                    <span className="text-[10px] text-slate-400 font-bold block mt-0.5">
+                    <span className="text-[10px] text-zinc-400 font-bold block mt-0.5">
                       {opt.desc}
                     </span>
                   </button>
@@ -1262,7 +1242,7 @@ export default function BusinessManagement({
           <button
             type="button"
             onClick={() => setShowSettingsModal(true)}
-            className="p-2 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-700 transition-all active:scale-95"
+            className="p-2 rounded-md bg-zinc-100 hover:bg-zinc-200 text-zinc-700 transition-all active:scale-95"
             title="ቅንብሮች (Settings)"
           >
             <Settings className="w-4 h-4" />
@@ -1273,15 +1253,15 @@ export default function BusinessManagement({
 
       {/* 10-SECOND UNDO TOAST NOTIFICATION */}
       {undoToast && (
-        <div className="fixed bottom-6 right-6 z-50 bg-slate-900 text-white px-5 py-3.5 rounded-3xl shadow-2xl border border-slate-700 flex items-center gap-4 animate-in slide-in-from-bottom duration-300">
+        <div className="fixed bottom-6 right-6 z-50 bg-zinc-900 text-white px-5 py-3.5 rounded-lg  border border-zinc-700 flex items-center gap-4 animate-in slide-in-from-bottom duration-300">
           <div className="flex items-center gap-2">
-            <CheckCircle2 className="w-5 h-5 text-emerald-400" />
+            <CheckCircle2 className="w-5 h-5 text-zinc-700" />
             <span className="text-xs font-black">{undoToast.message}</span>
           </div>
           <button
             type="button"
             onClick={undoToast.action}
-            className="px-3 py-1 bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-black text-xs rounded-xl flex items-center gap-1 transition-all active:scale-95"
+            className="px-3 py-1 bg-zinc-200 hover:bg-zinc-100 text-zinc-950 font-black text-xs rounded-md flex items-center gap-1 transition-all active:scale-95"
           >
             <Undo className="w-3.5 h-3.5" />
             <span>Undo</span>
@@ -1290,7 +1270,7 @@ export default function BusinessManagement({
       )}
 
       {/* ============================================================== */}
-      {/* 1. TAB: 🏠 HOME (OVERVIEW)                                     */}
+      {/* 1. TAB:  HOME (OVERVIEW)                                     */}
       {/* ============================================================== */}
       {activeTab === 'home' && (
         <div className="space-y-6 animate-in fade-in duration-200">
@@ -1301,36 +1281,36 @@ export default function BusinessManagement({
             {/* Card 1: Current Balance */}
             <div 
               onClick={() => setActiveDrillDown('balance')}
-              className="bg-white rounded-3xl p-5 border border-slate-200/80 shadow-sm relative overflow-hidden group hover:border-emerald-300 hover:shadow-md transition-all cursor-pointer select-none"
+              className="bg-white rounded-lg p-5 border border-zinc-200/80  relative overflow-hidden group hover:border-zinc-200 hover: transition-all cursor-pointer select-none"
             >
-              <div className="flex items-center justify-between text-slate-500 mb-2">
-                <span className="text-[11px] font-black uppercase tracking-wider text-slate-600">CURRENT CASH BALANCE</span>
-                <Wallet className="w-4 h-4 text-emerald-600" />
+              <div className="flex items-center justify-between text-zinc-500 mb-2">
+                <span className="text-[11px] font-black uppercase tracking-wider text-zinc-600">CURRENT CASH BALANCE</span>
+                <Wallet className="w-4 h-4 text-zinc-950" />
               </div>
               <div className="flex items-baseline gap-1">
-                <span className="text-3xl font-black text-slate-900 tracking-tight">{currentBalance.toLocaleString()}</span>
-                <span className="text-xs font-bold text-slate-500">ETB</span>
+                <span className="text-3xl font-black text-zinc-900 tracking-tight">{currentBalance.toLocaleString()}</span>
+                <span className="text-xs font-bold text-zinc-500">ETB</span>
               </div>
-              <p className="text-[11px] font-bold text-emerald-600 mt-2 flex items-center gap-1">
+              <p className="text-[11px] font-bold text-zinc-950 mt-2 flex items-center gap-1">
                 <span>+{totalRealSales.toLocaleString()} ETB today's sales</span>
-                <span className="text-slate-400 font-normal">| Details →</span>
+                <span className="text-zinc-400 font-normal">| Details →</span>
               </p>
             </div>
 
             {/* Card 2: Planned Expenses */}
             <div 
               onClick={() => setActiveDrillDown('planned')}
-              className="bg-white rounded-3xl p-5 border border-slate-200/80 shadow-sm relative overflow-hidden group hover:border-rose-300 hover:shadow-md transition-all cursor-pointer select-none"
+              className="bg-white rounded-lg p-5 border border-zinc-200/80  relative overflow-hidden group hover:border-rose-300 hover: transition-all cursor-pointer select-none"
             >
-              <div className="flex items-center justify-between text-slate-500 mb-2">
-                <span className="text-[11px] font-black uppercase tracking-wider text-slate-600">PLANNED EXPENSES</span>
+              <div className="flex items-center justify-between text-zinc-500 mb-2">
+                <span className="text-[11px] font-black uppercase tracking-wider text-zinc-600">PLANNED EXPENSES</span>
                 <ArrowDownRight className="w-4 h-4 text-rose-500" />
               </div>
               <div className="flex items-baseline gap-1">
                 <span className="text-3xl font-black text-rose-600 tracking-tight">{totalPlannedExpenses.toLocaleString()}</span>
-                <span className="text-xs font-bold text-slate-500">ETB</span>
+                <span className="text-xs font-bold text-zinc-500">ETB</span>
               </div>
-              <p className="text-[11px] font-bold text-slate-400 mt-2">
+              <p className="text-[11px] font-bold text-zinc-400 mt-2">
                 Rent: {unpaidRecurringTotal.toLocaleString()} · Fruit: {unpaidFruitTotal.toLocaleString()} · Payroll: {unpaidSalariesTotal.toLocaleString()}
               </p>
             </div>
@@ -1338,20 +1318,20 @@ export default function BusinessManagement({
             {/* Card 3: Expected Income */}
             <div 
               onClick={() => setActiveDrillDown('expected')}
-              className="bg-white rounded-3xl p-5 border border-slate-200/80 shadow-sm relative overflow-hidden group hover:border-teal-300 hover:shadow-md transition-all cursor-pointer select-none"
+              className="bg-white rounded-lg p-5 border border-zinc-200/80  relative overflow-hidden group hover:border-zinc-200 hover: transition-all cursor-pointer select-none"
             >
-              <div className="flex items-center justify-between text-slate-500 mb-2">
+              <div className="flex items-center justify-between text-zinc-500 mb-2">
                 <div className="flex items-center gap-1">
-                  <span className="text-[11px] font-black uppercase tracking-wider text-slate-600">EXPECTED REVENUE</span>
-                  <span className="text-[9px] font-black text-teal-700 bg-teal-100 px-1.5 py-0.5 rounded-md">forecast</span>
+                  <span className="text-[11px] font-black uppercase tracking-wider text-zinc-600">EXPECTED REVENUE</span>
+                  <span className="text-[9px] font-black text-zinc-950 bg-zinc-100 px-1.5 py-0.5 rounded-md">forecast</span>
                 </div>
-                <TrendingUp className="w-4 h-4 text-teal-600" />
+                <TrendingUp className="w-4 h-4 text-zinc-950" />
               </div>
               <div className="flex items-baseline gap-1">
-                <span className="text-3xl font-black text-slate-900 tracking-tight">{remainingExpectedIncome.toLocaleString()}</span>
-                <span className="text-xs font-bold text-slate-500">ETB</span>
+                <span className="text-3xl font-black text-zinc-900 tracking-tight">{remainingExpectedIncome.toLocaleString()}</span>
+                <span className="text-xs font-bold text-zinc-500">ETB</span>
               </div>
-              <p className="text-[11px] font-bold text-slate-400 mt-2">
+              <p className="text-[11px] font-bold text-zinc-400 mt-2">
                 Monthly Target: {expectedMonthlyIncome.toLocaleString()} ETB
               </p>
             </div>
@@ -1359,20 +1339,20 @@ export default function BusinessManagement({
             {/* Card 4: Projected Remaining */}
             <div 
               onClick={() => setActiveDrillDown('projected')}
-              className="bg-gradient-to-br from-emerald-800 via-teal-800 to-emerald-950 text-white rounded-3xl p-5 shadow-xl shadow-emerald-950/20 relative overflow-hidden group hover:border-emerald-400 transition-all cursor-pointer select-none border border-emerald-700/50"
+              className="    text-white rounded-lg p-5   relative overflow-hidden group hover:border-zinc-200 transition-all cursor-pointer select-none border border-zinc-200/50"
             >
-              <div className="flex items-center justify-between text-slate-300 mb-2">
+              <div className="flex items-center justify-between text-zinc-300 mb-2">
                 <div className="flex items-center gap-1">
-                  <span className="text-[11px] font-black uppercase tracking-wider text-emerald-200">PROJECTED NET REMAINING</span>
-                  <span className="text-[9px] font-black text-emerald-300 bg-emerald-400/20 px-1.5 py-0.5 rounded-md">forecast</span>
+                  <span className="text-[11px] font-black uppercase tracking-wider text-zinc-400">PROJECTED NET REMAINING</span>
+                  <span className="text-[9px] font-black text-zinc-400 bg-zinc-200/20 px-1.5 py-0.5 rounded-md">forecast</span>
                 </div>
-                <Sparkles className="w-4 h-4 text-emerald-300" />
+                <Sparkles className="w-4 h-4 text-zinc-400" />
               </div>
               <div className="flex items-baseline gap-1">
-                <span className="text-3xl font-black text-emerald-300 tracking-tight">{projectedRemaining.toLocaleString()}</span>
-                <span className="text-xs font-bold text-emerald-100">ETB</span>
+                <span className="text-3xl font-black text-zinc-400 tracking-tight">{projectedRemaining.toLocaleString()}</span>
+                <span className="text-xs font-bold text-zinc-400">ETB</span>
               </div>
-              <p className="text-[11px] font-bold text-emerald-200/80 mt-2">
+              <p className="text-[11px] font-bold text-zinc-400/80 mt-2">
                 Cash + Expected Revenue - Planned Expenses
               </p>
             </div>
@@ -1380,13 +1360,13 @@ export default function BusinessManagement({
           </div>
 
           {/* 3.2 CASH CHECK BANNER */}
-          <div className={`p-4 sm:p-5 rounded-3xl border flex flex-col md:flex-row items-start md:items-center justify-between gap-3 ${
+          <div className={`p-4 sm:p-5 rounded-lg border flex flex-col md:flex-row items-start md:items-center justify-between gap-3 ${
             cashCheckObligations.isCovered 
-              ? 'bg-emerald-50/80 border-emerald-200 text-emerald-950' 
+              ? 'bg-zinc-100/80 border-zinc-200 text-zinc-950' 
               : 'bg-amber-50 border-amber-300/80 text-amber-950'
           }`}>
             <div className="flex items-start gap-3">
-              <span className="text-2xl mt-0.5">💡</span>
+              <span className="text-2xl mt-0.5"></span>
               <div>
                 <div className="flex items-center gap-2">
                   <h4 className="font-black text-sm">
@@ -1394,29 +1374,29 @@ export default function BusinessManagement({
                   </h4>
                   <span className={`text-[10px] font-black px-2 py-0.5 rounded-full ${
                     cashCheckObligations.hasObligations 
-                      ? (cashCheckObligations.isCovered ? 'bg-emerald-200 text-emerald-900' : 'bg-amber-200 text-amber-900')
-                      : 'bg-emerald-200 text-emerald-900'
+                      ? (cashCheckObligations.isCovered ? 'bg-zinc-200 text-zinc-950' : 'bg-amber-200 text-amber-900')
+                      : 'bg-zinc-200 text-zinc-950'
                   }`}>
                     {cashCheckObligations.hasObligations 
-                      ? (cashCheckObligations.isCovered ? '✅ Covered' : '⚠️ Short')
-                      : '✓ Clean'}
+                      ? (cashCheckObligations.isCovered ? ' Covered' : ' Short')
+                      : ' Clean'}
                   </span>
                 </div>
                 {cashCheckObligations.hasObligations ? (
                   <>
-                    <p className="text-xs font-bold mt-1 text-slate-700">
-                      Need to Pay: <span className="font-black text-slate-900">{cashCheckObligations.need.toLocaleString()} ETB</span> {cashCheckObligations.breakdownText} · Cash Available: <span className="font-black text-slate-900">{currentBalance.toLocaleString()} ETB</span>
+                    <p className="text-xs font-bold mt-1 text-zinc-700">
+                      Need to Pay: <span className="font-black text-zinc-900">{cashCheckObligations.need.toLocaleString()} ETB</span> {cashCheckObligations.breakdownText} · Cash Available: <span className="font-black text-zinc-900">{currentBalance.toLocaleString()} ETB</span>
                     </p>
-                    <p className="text-xs font-black mt-1 text-slate-900">
+                    <p className="text-xs font-black mt-1 text-zinc-900">
                       {cashCheckObligations.isCovered ? (
-                        <span className="text-emerald-700">✓ Fully Covered — Discretionary Spending Buffer: {cashCheckObligations.safeToSpend.toLocaleString()} ETB</span>
+                        <span className="text-zinc-950"> Fully Covered — Discretionary Spending Buffer: {cashCheckObligations.safeToSpend.toLocaleString()} ETB</span>
                       ) : (
-                        <span className="text-amber-900">⚠️ Cash Gap: {cashCheckObligations.gap.toLocaleString()} ETB — Daily sales target needed: ~{cashCheckObligations.salesPerDayNeeded.toLocaleString()} ETB</span>
+                        <span className="text-amber-900"> Cash Gap: {cashCheckObligations.gap.toLocaleString()} ETB — Daily sales target needed: ~{cashCheckObligations.salesPerDayNeeded.toLocaleString()} ETB</span>
                       )}
                     </p>
                   </>
                 ) : (
-                  <p className="text-xs font-bold mt-1 text-emerald-800">
+                  <p className="text-xs font-bold mt-1 text-zinc-950">
                     No pending debts or due obligations · Available Cash: <span className="font-black">{currentBalance.toLocaleString()} ETB</span>
                   </p>
                 )}
@@ -1430,7 +1410,7 @@ export default function BusinessManagement({
                   setFormInputs({ date: new Date().toISOString().split('T')[0], paymentMethod: 'Cash', category: 'Ingredients' });
                   setActiveQuickAddModal('expense');
                 }}
-                className="px-3.5 py-2 bg-gradient-to-r from-rose-600 to-rose-700 hover:from-rose-500 hover:to-rose-600 text-white font-black text-xs rounded-2xl flex items-center gap-1.5 shadow-md shadow-rose-700/20 active:scale-95 transition-all whitespace-nowrap"
+                className="px-3.5 py-2  from-rose-600 to-rose-700 hover:from-rose-500 hover:to-rose-600 text-white font-black text-xs rounded-md flex items-center gap-1.5  shadow-rose-700/20 active:scale-95 transition-all whitespace-nowrap"
               >
                 <Plus className="w-3.5 h-3.5 stroke-[3]" />
                 <span>+ Log Expense</span>
@@ -1438,7 +1418,7 @@ export default function BusinessManagement({
               <button
                 type="button"
                 onClick={() => setActiveTab('topay')}
-                className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs rounded-2xl whitespace-nowrap active:scale-95 transition-all shadow-md shadow-emerald-700/20"
+                className="px-4 py-2 bg-zinc-950 hover:bg-zinc-800 text-white font-black text-xs rounded-md whitespace-nowrap active:scale-95 transition-all  "
               >
                 View Payables →
               </button>
@@ -1446,33 +1426,33 @@ export default function BusinessManagement({
           </div>
 
           {/* 3.3 ACTION REQUIRED */}
-          <div className="bg-white rounded-3xl p-5 border border-slate-200/80 shadow-sm space-y-3">
+          <div className="bg-white rounded-lg p-5 border border-zinc-200/80  space-y-3">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <AlertTriangle className={`w-4 h-4 ${actionRequiredItems.length > 0 ? 'text-rose-600' : 'text-slate-400'}`} />
-                <h3 className="text-sm font-black text-slate-900">Action Required (Due Soon / Overdue)</h3>
+                <AlertTriangle className={`w-4 h-4 ${actionRequiredItems.length > 0 ? 'text-rose-600' : 'text-zinc-400'}`} />
+                <h3 className="text-sm font-black text-zinc-900">Action Required (Due Soon / Overdue)</h3>
               </div>
               <button 
                 type="button"
                 onClick={() => setActiveTab('topay')}
-                className="text-xs font-black text-emerald-700 hover:underline"
+                className="text-xs font-black text-zinc-950 hover:underline"
               >
                 View All ({actionRequiredItems.length}) →
               </button>
             </div>
 
             {actionRequiredItems.length === 0 ? (
-              <div className="p-6 rounded-2xl bg-slate-50 border border-slate-100 text-center">
-                <CheckCircle2 className="w-8 h-8 text-emerald-600 mx-auto mb-1.5" />
-                <p className="font-black text-xs text-slate-800">No Action Required</p>
-                <p className="text-[11px] text-slate-400 mt-0.5">All bills and upcoming plans are up to date.</p>
+              <div className="p-6 rounded-md bg-zinc-50 border border-zinc-100 text-center">
+                <CheckCircle2 className="w-8 h-8 text-zinc-950 mx-auto mb-1.5" />
+                <p className="font-black text-xs text-zinc-800">No Action Required</p>
+                <p className="text-[11px] text-zinc-400 mt-0.5">All bills and upcoming plans are up to date.</p>
               </div>
             ) : (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 {actionRequiredItems.slice(0, 4).map((alert, idx) => (
                   <div 
                     key={idx} 
-                    className={`p-4 rounded-2xl border flex items-center justify-between ${
+                    className={`p-4 rounded-md border flex items-center justify-between ${
                       alert.isOverdue ? 'bg-rose-50 border-rose-200/80' : 'bg-amber-50 border-amber-200/80'
                     }`}
                   >
@@ -1483,7 +1463,7 @@ export default function BusinessManagement({
                         }`}>
                           {alert.isOverdue ? 'Overdue' : 'Due Soon'}
                         </span>
-                        <span className="font-black text-sm text-slate-900">{alert.title}</span>
+                        <span className="font-black text-sm text-zinc-900">{alert.title}</span>
                       </div>
                       <p className={`text-xs font-bold ${alert.isOverdue ? 'text-rose-700' : 'text-amber-800'}`}>
                         Due: {toEthiopianShortDate(alert.dueDate)} • {alert.amount.toLocaleString()} ETB
@@ -1498,8 +1478,8 @@ export default function BusinessManagement({
                         date: new Date().toISOString().split('T')[0],
                         paymentMethod: alert.paymentMethod || 'Cash'
                       })}
-                      className={`px-3.5 py-1.5 rounded-xl font-black text-xs shadow-sm transition-all active:scale-95 ${
-                        alert.isOverdue ? 'bg-rose-600 hover:bg-rose-700 text-white' : 'bg-amber-500 hover:bg-amber-600 text-slate-950'
+                      className={`px-3.5 py-1.5 rounded-md font-black text-xs  transition-all active:scale-95 ${
+                        alert.isOverdue ? 'bg-rose-600 hover:bg-rose-700 text-white' : 'bg-amber-500 hover:bg-amber-600 text-zinc-950'
                       }`}
                     >
                       {alert.isOverdue ? 'Pay Now' : 'Pay'}
@@ -1514,52 +1494,52 @@ export default function BusinessManagement({
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
             
             {/* Column 1: My Tasks (Today / Overdue) */}
-            <div className="bg-white rounded-3xl p-5 border border-slate-200/80 shadow-sm space-y-4">
+            <div className="bg-white rounded-lg p-5 border border-zinc-200/80  space-y-4">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
-                  <CheckSquare className="w-4 h-4 text-emerald-600" />
-                  <h3 className="text-sm font-black text-slate-900">Action Tasks (My Tasks)</h3>
+                  <CheckSquare className="w-4 h-4 text-zinc-950" />
+                  <h3 className="text-sm font-black text-zinc-900">Action Tasks (My Tasks)</h3>
                 </div>
                 <button 
                   type="button"
                   onClick={() => { setActiveTab('plans'); setPlansSubTab('tasks'); }}
-                  className="text-xs font-black text-emerald-700 hover:underline"
+                  className="text-xs font-black text-zinc-950 hover:underline"
                 >
                   View All ({tasks.length}) →
                 </button>
               </div>
 
               {tasks.length === 0 ? (
-                <div className="p-6 rounded-2xl bg-slate-50 border border-slate-100 text-center">
-                  <CheckSquare className="w-7 h-7 text-slate-300 mx-auto mb-1.5" />
-                  <p className="font-black text-xs text-slate-700">No Tasks Recorded</p>
-                  <p className="text-[11px] text-slate-400 mt-0.5">Use "+ Add Plan / Expense" to create a task.</p>
+                <div className="p-6 rounded-md bg-zinc-50 border border-zinc-100 text-center">
+                  <CheckSquare className="w-7 h-7 text-zinc-300 mx-auto mb-1.5" />
+                  <p className="font-black text-xs text-zinc-700">No Tasks Recorded</p>
+                  <p className="text-[11px] text-zinc-400 mt-0.5">Use "+ Add Plan / Expense" to create a task.</p>
                 </div>
               ) : (
                 <div className="space-y-2">
                   {tasks.slice(0, 3).map(task => (
-                    <div key={task.id} className="p-3 rounded-2xl bg-slate-50 border border-slate-100 flex items-center justify-between">
+                    <div key={task.id} className="p-3 rounded-md bg-zinc-50 border border-zinc-100 flex items-center justify-between">
                       <div className="flex items-center gap-3">
                         <button
                           type="button"
                           onClick={() => setTasks(prev => prev.map(t => t.id === task.id ? { ...t, status: t.status === 'Done' ? 'To do' : 'Done' } : t))}
                           className={`w-5 h-5 rounded-lg border flex items-center justify-center transition-all ${
-                            task.status === 'Done' ? 'bg-emerald-600 border-emerald-600 text-white' : 'border-slate-300 bg-white'
+                            task.status === 'Done' ? 'bg-zinc-950 border-zinc-200 text-white' : 'border-zinc-300 bg-white'
                           }`}
                         >
                           {task.status === 'Done' && <Check className="w-3.5 h-3.5 stroke-[3]" />}
                         </button>
                         <div>
-                          <span className={`text-xs font-black block ${task.status === 'Done' ? 'line-through text-slate-400' : 'text-slate-900'}`}>
+                          <span className={`text-xs font-black block ${task.status === 'Done' ? 'line-through text-zinc-400' : 'text-zinc-900'}`}>
                             {task.title}
                           </span>
-                          <span className="text-[10px] text-slate-400 font-bold">
+                          <span className="text-[10px] text-zinc-400 font-bold">
                             Due: {toEthiopianShortDate(task.dueDate)} · {task.priority}
                           </span>
                         </div>
                       </div>
                       {task.estimatedCost > 0 && (
-                        <span className="text-xs font-bold text-slate-600">{task.estimatedCost.toLocaleString()} ETB</span>
+                        <span className="text-xs font-bold text-zinc-600">{task.estimatedCost.toLocaleString()} ETB</span>
                       )}
                     </div>
                   ))}
@@ -1568,33 +1548,33 @@ export default function BusinessManagement({
             </div>
 
             {/* Column 2: Close the Day Call-out (ቀኑን ዝጋ) */}
-            <div className="bg-gradient-to-br from-emerald-900 via-teal-900 to-slate-900 text-white rounded-3xl p-5 shadow-lg shadow-emerald-950/20 border border-emerald-700/50 flex flex-col justify-between space-y-4">
+            <div className="   to-zinc-900 text-white rounded-lg p-5   border border-zinc-200/50 flex flex-col justify-between space-y-4">
               <div>
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
-                    <span className="text-xl">🌅</span>
-                    <h3 className="text-sm font-black text-emerald-300 uppercase tracking-wider">
+                    <span className="text-xl"></span>
+                    <h3 className="text-sm font-black text-zinc-400 uppercase tracking-wider">
                       Shift & Drawer Reconciliation (Close the Day)
                     </h3>
                   </div>
-                  <span className="text-[10px] bg-white/10 px-2 py-0.5 rounded-full font-bold text-emerald-200 border border-emerald-500/30">
+                  <span className="text-[10px] bg-white/10 px-2 py-0.5 rounded-full font-bold text-zinc-400 border border-zinc-200/30">
                     Quick 10s Check
                   </span>
                 </div>
-                <p className="text-xs text-slate-300 font-bold mt-2">
+                <p className="text-xs text-zinc-300 font-bold mt-2">
                   Count physical drawer cash and reconcile against system shift sales. Any discrepancy is automatically logged.
                 </p>
               </div>
 
-              <div className="bg-white/10 p-3 rounded-2xl flex items-center justify-between text-xs border border-white/10">
+              <div className="bg-white/10 p-3 rounded-md flex items-center justify-between text-xs border border-white/10">
                 <div>
-                  <span className="text-emerald-200/80 block text-[10px] font-bold">Expected Drawer Cash</span>
-                  <span className="text-lg font-black text-emerald-300">{currentBalance.toLocaleString()} ETB</span>
+                  <span className="text-zinc-400/80 block text-[10px] font-bold">Expected Drawer Cash</span>
+                  <span className="text-lg font-black text-zinc-400">{currentBalance.toLocaleString()} ETB</span>
                 </div>
                 <button
                   type="button"
                   onClick={() => setShowCloseDayModal(true)}
-                  className="px-4 py-2.5 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs rounded-xl transition-all shadow-md active:scale-95"
+                  className="px-4 py-2.5 bg-zinc-200 hover:bg-zinc-100 text-zinc-950 font-black text-xs rounded-md transition-all  active:scale-95"
                 >
                   Close Day →
                 </button>
@@ -1607,7 +1587,7 @@ export default function BusinessManagement({
       )}
 
       {/* ============================================================== */}
-      {/* TAB: 📈 SHIFT & INCOME ANALYSIS                                 */}
+      {/* TAB:  SHIFT & INCOME ANALYSIS                                 */}
       {/* ============================================================== */}
       {activeTab === 'income_analysis' && (
         <div className="space-y-6 animate-in fade-in duration-200">
@@ -1616,7 +1596,7 @@ export default function BusinessManagement({
       )}
 
       {/* ============================================================== */}
-      {/* TAB: 📅 SCHEDULE (ቀን መቁጠሪያና ቀጠሮ - REMINDME UI)           */}
+      {/* TAB:  SCHEDULE (ቀን መቁጠሪያና ቀጠሮ - REMINDME UI)           */}
       {/* ============================================================== */}
       {activeTab === 'schedule' && (
         <div className="space-y-6 animate-in fade-in duration-200">
@@ -1638,23 +1618,23 @@ export default function BusinessManagement({
       )}
 
       {/* ============================================================== */}
-      {/* 2. TAB: 💳 TO PAY (ክፍያዎች)                                     */}
+      {/* 2. TAB:  TO PAY (ክፍያዎች)                                     */}
       {/* ============================================================== */}
       {activeTab === 'topay' && (
         <div className="space-y-6 animate-in fade-in duration-200">
           
           {/* Header & Filter Row */}
-          <div className="bg-white p-5 rounded-3xl border border-slate-200/80 shadow-sm flex flex-col md:flex-row items-stretch md:items-center justify-between gap-4">
+          <div className="bg-white p-5 rounded-lg border border-zinc-200/80  flex flex-col md:flex-row items-stretch md:items-center justify-between gap-4">
             <div>
               <div className="flex items-center gap-2">
-                <span className="w-8 h-8 rounded-xl bg-emerald-100 text-emerald-800 flex items-center justify-center font-black text-sm">
-                  💳
+                <span className="w-8 h-8 rounded-md bg-zinc-100 text-zinc-950 flex items-center justify-center font-black text-sm">
+                  
                 </span>
-                <h3 className="text-base font-black text-slate-900">
+                <h3 className="text-base font-black text-zinc-900">
                   Payables & Scheduled Procurement
                 </h3>
               </div>
-              <p className="text-xs text-slate-400 font-bold mt-1">
+              <p className="text-xs text-zinc-400 font-bold mt-1">
                 Shop rent, utilities, fruit inventory purchases, and staff salaries in one place
               </p>
             </div>
@@ -1663,39 +1643,39 @@ export default function BusinessManagement({
             <div className="flex items-center gap-2 flex-wrap">
               {[
                 { id: 'all', label: 'All Payables' },
-                { id: 'bills', label: '🏢 Recurring Bills' },
-                { id: 'fruit', label: '🍏 Fruit Procurement' },
-                { id: 'salary', label: '👥 Payroll' }
+                { id: 'bills', label: ' Recurring Bills' },
+                { id: 'fruit', label: ' Fruit Procurement' },
+                { id: 'salary', label: ' Payroll' }
               ].map(f => (
                 <button
                   key={f.id}
                   type="button"
                   onClick={() => setToPayFilter(f.id)}
-                  className={`px-3 py-1 rounded-xl text-xs font-black transition-all ${
+                  className={`px-3 py-1 rounded-md text-xs font-black transition-all ${
                     toPayFilter === f.id
-                      ? 'bg-emerald-600 text-white shadow-2xs'
-                      : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                      ? 'bg-zinc-950 text-white '
+                      : 'bg-zinc-100 text-zinc-600 hover:bg-zinc-200'
                   }`}
                 >
                   {f.label}
                 </button>
               ))}
 
-              <div className="h-5 w-[1px] bg-slate-200 mx-1 hidden sm:block" />
+              <div className="h-5 w-[1px] bg-zinc-200 mx-1 hidden sm:block" />
 
               <button
                 type="button"
                 onClick={() => setToPayView(v => v === 'list' ? 'calendar' : 'list')}
-                className="px-3 py-1 rounded-xl text-xs font-black bg-emerald-50 text-emerald-800 border border-emerald-200 hover:bg-emerald-100 transition-all flex items-center gap-1"
+                className="px-3 py-1 rounded-md text-xs font-black bg-zinc-100 text-zinc-950 border border-zinc-200 hover:bg-zinc-100 transition-all flex items-center gap-1"
               >
                 <Calendar className="w-3.5 h-3.5" />
-                <span>{toPayView === 'list' ? '📅 Calendar View' : '📋 List View'}</span>
+                <span>{toPayView === 'list' ? ' Calendar View' : ' List View'}</span>
               </button>
 
               <button
                 type="button"
                 onClick={handleRepeatLastFruitOrder}
-                className="px-3 py-1 rounded-xl text-xs font-black bg-emerald-50 text-emerald-900 border border-emerald-200 hover:bg-emerald-100 transition-all flex items-center gap-1"
+                className="px-3 py-1 rounded-md text-xs font-black bg-zinc-100 text-zinc-950 border border-zinc-200 hover:bg-zinc-100 transition-all flex items-center gap-1"
                 title="Repeat the previous fruit procurement plan"
               >
                 <Copy className="w-3.5 h-3.5" />
@@ -1705,10 +1685,10 @@ export default function BusinessManagement({
               <button
                 type="button"
                 onClick={() => setShowWaiterDebtsModal(true)}
-                className="px-3 py-1 rounded-xl text-xs font-black bg-emerald-50 text-emerald-900 border border-emerald-300 hover:bg-emerald-100 transition-all flex items-center gap-1.5 shadow-2xs"
+                className="px-3 py-1 rounded-md text-xs font-black bg-zinc-100 text-zinc-950 border border-zinc-200 hover:bg-zinc-100 transition-all flex items-center gap-1.5 "
                 title="Waiter Uncollected Pending Debts Ledger"
               >
-                <Clock className="w-3.5 h-3.5 text-emerald-700" />
+                <Clock className="w-3.5 h-3.5 text-zinc-950" />
                 <span>⏳ Waiter Debts ({activeWaiterDebtsCount})</span>
               </button>
             </div>
@@ -1716,9 +1696,9 @@ export default function BusinessManagement({
 
           {/* LIST VIEW */}
           {toPayView === 'list' && (
-            <div className="bg-white rounded-3xl border border-slate-200/80 shadow-sm overflow-hidden p-5 space-y-4">
+            <div className="bg-white rounded-lg border border-zinc-200/80  overflow-hidden p-5 space-y-4">
               <table className="w-full text-left text-xs">
-                <thead className="bg-slate-50 text-slate-500 font-black border-b border-slate-200/60">
+                <thead className="bg-zinc-50 text-zinc-500 font-black border-b border-zinc-200/60">
                   <tr>
                     <th className="py-3 px-4">Due Date</th>
                     <th className="py-3 px-4">Item / Obligation</th>
@@ -1728,17 +1708,17 @@ export default function BusinessManagement({
                     <th className="py-3 px-4 text-right">Action</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100 font-bold text-slate-700">
+                <tbody className="divide-y divide-zinc-100 font-bold text-zinc-700">
                   {recurringExpenses.length === 0 && purchasePlans.length === 0 && salaryPlans.length === 0 && (
                     <tr>
                       <td colSpan={6} className="py-12 text-center">
-                        <div className="w-12 h-12 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center mx-auto mb-3">
+                        <div className="w-12 h-12 rounded-md bg-zinc-100 text-zinc-950 flex items-center justify-center mx-auto mb-3">
                           <CheckCircle2 className="w-6 h-6" />
                         </div>
-                        <h4 className="font-black text-sm text-slate-800">
+                        <h4 className="font-black text-sm text-zinc-800">
                           No Scheduled Payables
                         </h4>
-                        <p className="text-xs text-slate-400 mt-1 max-w-sm mx-auto font-medium">
+                        <p className="text-xs text-zinc-400 mt-1 max-w-sm mx-auto font-medium">
                           All business obligations are clear. To plan rent, utilities, fruit, or payroll, use "+ Add Plan / Expense" above.
                         </p>
                       </td>
@@ -1749,27 +1729,27 @@ export default function BusinessManagement({
                   {(toPayFilter === 'all' || toPayFilter === 'bills') && recurringExpenses.map(item => {
                     const isOverdue = item.id === 'rec-2';
                     return (
-                      <tr key={item.id} className="hover:bg-slate-50/80 transition-colors">
-                        <td className="py-3.5 px-4 font-black text-slate-900 whitespace-nowrap">
+                      <tr key={item.id} className="hover:bg-zinc-50/80 transition-colors">
+                        <td className="py-3.5 px-4 font-black text-zinc-900 whitespace-nowrap">
                           {toEthiopianShortDate(item.nextDueDate)}
                         </td>
                         <td className="py-3.5 px-4">
-                          <span className="font-black text-slate-900 block">{item.name}</span>
-                          <span className="text-[10px] text-slate-400">Repeats: {item.frequency}</span>
+                          <span className="font-black text-zinc-900 block">{item.name}</span>
+                          <span className="text-[10px] text-zinc-400">Repeats: {item.frequency}</span>
                         </td>
                         <td className="py-3.5 px-4">
-                          <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-slate-100 text-slate-700">
+                          <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-zinc-100 text-zinc-700">
                             {item.category}
                           </span>
                         </td>
-                        <td className="py-3.5 px-4 font-black text-slate-900">
+                        <td className="py-3.5 px-4 font-black text-zinc-900">
                           {item.amount.toLocaleString()} ETB
                         </td>
                         <td className="py-3.5 px-4">
                           <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-black ${
                             isOverdue ? 'bg-rose-100 text-rose-700' : 'bg-amber-100 text-amber-800'
                           }`}>
-                            {isOverdue ? '🔴 Overdue' : '🟡 Due Soon'}
+                            {isOverdue ? ' Overdue' : ' Due Soon'}
                           </span>
                         </td>
                         <td className="py-3.5 px-4 text-right">
@@ -1782,7 +1762,7 @@ export default function BusinessManagement({
                               date: new Date().toISOString().split('T')[0],
                               paymentMethod: 'Cash'
                             })}
-                            className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-black rounded-xl text-xs transition-all shadow-sm active:scale-95"
+                            className="px-3 py-1.5 bg-zinc-950 hover:bg-zinc-800 text-white font-black rounded-md text-xs transition-all  active:scale-95"
                           >
                             ክፈል (Pay)
                           </button>
@@ -1795,32 +1775,32 @@ export default function BusinessManagement({
                   {(toPayFilter === 'all' || toPayFilter === 'fruit') && purchasePlans.map(item => {
                     const isRec = item.status === 'Received';
                     return (
-                      <tr key={item.id} className="hover:bg-slate-50/80 transition-colors">
-                        <td className="py-3.5 px-4 font-black text-slate-900 whitespace-nowrap">
+                      <tr key={item.id} className="hover:bg-zinc-50/80 transition-colors">
+                        <td className="py-3.5 px-4 font-black text-zinc-900 whitespace-nowrap">
                           {toEthiopianShortDate(item.plannedDate)}
                         </td>
                         <td className="py-3.5 px-4">
-                          <span className="font-black text-slate-900 block">{item.itemName} ({item.quantity} {item.unit})</span>
-                          <span className="text-[10px] text-slate-400">አቅራቢ: {item.supplier}</span>
+                          <span className="font-black text-zinc-900 block">{item.itemName} ({item.quantity} {item.unit})</span>
+                          <span className="text-[10px] text-zinc-400">አቅራቢ: {item.supplier}</span>
                         </td>
                         <td className="py-3.5 px-4">
-                          <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-teal-100 text-teal-800">
+                          <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-zinc-100 text-zinc-950">
                             Fruit
                           </span>
                         </td>
-                        <td className="py-3.5 px-4 font-black text-slate-900">
+                        <td className="py-3.5 px-4 font-black text-zinc-900">
                           {item.estimatedTotal.toLocaleString()} ETB
                         </td>
                         <td className="py-3.5 px-4">
                           <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-black ${
-                            isRec ? 'bg-emerald-100 text-emerald-800' : 'bg-indigo-100 text-indigo-800'
+                            isRec ? 'bg-zinc-100 text-zinc-950' : 'bg-zinc-100 text-zinc-950'
                           }`}>
-                            {isRec ? '🟢 Received' : 'Planned'}
+                            {isRec ? ' Received' : 'Planned'}
                           </span>
                         </td>
                         <td className="py-3.5 px-4 text-right">
                           {isRec ? (
-                            <span className="text-xs text-slate-400 font-bold">ደርሷል ✓</span>
+                            <span className="text-xs text-zinc-400 font-bold">ደርሷል </span>
                           ) : (
                             <button
                               type="button"
@@ -1833,7 +1813,7 @@ export default function BusinessManagement({
                                 date: new Date().toISOString().split('T')[0],
                                 paymentMethod: 'Cash'
                               })}
-                              className="px-3 py-1.5 bg-teal-600 hover:bg-teal-700 text-white font-black rounded-xl text-xs transition-all shadow-sm active:scale-95"
+                              className="px-3 py-1.5 bg-zinc-950 hover:bg-zinc-800 text-white font-black rounded-md text-xs transition-all  active:scale-95"
                             >
                               እንደደረሰ መዝግብ
                             </button>
@@ -1848,32 +1828,32 @@ export default function BusinessManagement({
                     const net = (item.netSalary !== undefined) ? item.netSalary : (item.baseSalary + (item.bonus || 0) - (item.deduction || 0));
                     const isPaid = item.status === 'Paid';
                     return (
-                      <tr key={item.id} className="hover:bg-slate-50/80 transition-colors">
-                        <td className="py-3.5 px-4 font-black text-slate-900 whitespace-nowrap">
+                      <tr key={item.id} className="hover:bg-zinc-50/80 transition-colors">
+                        <td className="py-3.5 px-4 font-black text-zinc-900 whitespace-nowrap">
                           {toEthiopianShortDate(item.payDate)}
                         </td>
                         <td className="py-3.5 px-4">
-                          <span className="font-black text-slate-900 block">{item.employeeName}</span>
-                          <span className="text-[10px] text-slate-400">{item.role}</span>
+                          <span className="font-black text-zinc-900 block">{item.employeeName}</span>
+                          <span className="text-[10px] text-zinc-400">{item.role}</span>
                         </td>
                         <td className="py-3.5 px-4">
-                          <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-purple-100 text-purple-800">
+                          <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-zinc-100 text-zinc-950">
                             Salary
                           </span>
                         </td>
-                        <td className="py-3.5 px-4 font-black text-slate-900">
+                        <td className="py-3.5 px-4 font-black text-zinc-900">
                           {net.toLocaleString()} ETB
                         </td>
                         <td className="py-3.5 px-4">
                           <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-black ${
-                            isPaid ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'
+                            isPaid ? 'bg-zinc-100 text-zinc-950' : 'bg-amber-100 text-amber-800'
                           }`}>
-                            {isPaid ? '🟢 Paid' : 'Pending'}
+                            {isPaid ? ' Paid' : 'Pending'}
                           </span>
                         </td>
                         <td className="py-3.5 px-4 text-right">
                           {isPaid ? (
-                            <span className="text-xs text-slate-400 font-bold">ተከፍሏል ✓</span>
+                            <span className="text-xs text-zinc-400 font-bold">ተከፍሏል </span>
                           ) : (
                             <button
                               type="button"
@@ -1884,7 +1864,7 @@ export default function BusinessManagement({
                                 date: new Date().toISOString().split('T')[0],
                                 paymentMethod: 'Cash'
                               })}
-                              className="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white font-black rounded-xl text-xs transition-all shadow-sm active:scale-95"
+                              className="px-3 py-1.5 bg-zinc-950 hover:bg-zinc-800 text-white font-black rounded-md text-xs transition-all  active:scale-95"
                             >
                               ደመወዝ ክፈል
                             </button>
@@ -1923,29 +1903,29 @@ export default function BusinessManagement({
       )}
 
       {/* ============================================================== */}
-      {/* 3. TAB: 💸 EXPENSES                                            */}
+      {/* 3. TAB:  EXPENSES                                            */}
       {/* ============================================================== */}
       {activeTab === 'expenses' && (
         <div className="space-y-6 animate-in fade-in duration-200">
           
           {/* Header Action Bar */}
-          <div className="bg-white p-5 rounded-3xl border border-slate-200/80 shadow-sm flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+          <div className="bg-white p-5 rounded-lg border border-zinc-200/80  flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
             <div>
               <div className="flex items-center gap-2">
-                <span className="w-8 h-8 rounded-xl bg-rose-100 text-rose-700 flex items-center justify-center font-black text-sm">
-                  💸
+                <span className="w-8 h-8 rounded-md bg-rose-100 text-rose-700 flex items-center justify-center font-black text-sm">
+                  
                 </span>
-                <h3 className="text-base font-black text-slate-900">
+                <h3 className="text-base font-black text-zinc-900">
                   Finance: All Expenses (Salary, Utilities & Bills) + Net Profit
                 </h3>
               </div>
-              <p className="text-xs text-slate-400 font-bold mt-1">
+              <p className="text-xs text-zinc-400 font-bold mt-1">
                 Record every Salary, Utility (Electricity/Water/Internet), Rent, Ingredient & Transport cost to calculate exact Net Profit = Income − Expenses
               </p>
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
-              <div className="flex flex-wrap items-center gap-1 bg-slate-100 p-1 rounded-2xl border border-slate-200">
+              <div className="flex flex-wrap items-center gap-1 bg-zinc-100 p-1 rounded-md border border-zinc-200">
                 {[
                   { id: 'all', label: 'All' },
                   { id: 'daily', label: 'Daily' },
@@ -1957,8 +1937,8 @@ export default function BusinessManagement({
                     key={p.id}
                     type="button"
                     onClick={() => setFinanceRange(p.id)}
-                    className={`px-2.5 py-1 rounded-xl text-[11px] font-black transition-all ${
-                      financeRange === p.id ? 'bg-emerald-600 text-white shadow-2xs' : 'text-slate-600 hover:text-slate-900'
+                    className={`px-2.5 py-1 rounded-md text-[11px] font-black transition-all ${
+                      financeRange === p.id ? 'bg-zinc-950 text-white ' : 'text-zinc-600 hover:text-zinc-900'
                     }`}
                   >
                     {p.label}
@@ -1970,7 +1950,7 @@ export default function BusinessManagement({
                   type="date"
                   value={financeDate}
                   onChange={(e) => setFinanceDate(e.target.value)}
-                  className="bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1.5 text-xs font-black"
+                  className="bg-zinc-50 border border-zinc-200 rounded-md px-2.5 py-1.5 text-xs font-black"
                 />
               )}
               {financeRange === 'custom' && (
@@ -1979,14 +1959,14 @@ export default function BusinessManagement({
                     type="date"
                     value={financeCustomStart}
                     onChange={(e) => setFinanceCustomStart(e.target.value)}
-                    className="bg-slate-50 border border-slate-200 rounded-xl px-2 py-1 text-xs font-bold"
+                    className="bg-zinc-50 border border-zinc-200 rounded-md px-2 py-1 text-xs font-bold"
                   />
                   <span>→</span>
                   <input
                     type="date"
                     value={financeCustomEnd}
                     onChange={(e) => setFinanceCustomEnd(e.target.value)}
-                    className="bg-slate-50 border border-slate-200 rounded-xl px-2 py-1 text-xs font-bold"
+                    className="bg-zinc-50 border border-zinc-200 rounded-md px-2 py-1 text-xs font-bold"
                   />
                 </div>
               )}
@@ -1997,7 +1977,7 @@ export default function BusinessManagement({
                   setFormInputs({ date: toLocalIsoDate(new Date()), paymentMethod: 'Cash', category: 'Salary' });
                   setActiveQuickAddModal('expense');
                 }}
-                className="px-4 py-2.5 bg-gradient-to-r from-rose-600 to-rose-700 hover:from-rose-500 hover:to-rose-600 text-white font-black text-xs rounded-2xl flex items-center gap-2 transition-all shadow-md shadow-rose-700/20 active:scale-95"
+                className="px-4 py-2.5  from-rose-600 to-rose-700 hover:from-rose-500 hover:to-rose-600 text-white font-black text-xs rounded-md flex items-center gap-2 transition-all  shadow-rose-700/20 active:scale-95"
               >
                 <Plus className="w-4 h-4 stroke-[3]" />
                 <span>+ Record Expense / Salary</span>
@@ -2007,28 +1987,28 @@ export default function BusinessManagement({
 
           {/* INCOME vs TOTAL EXPENSES (INCL. SALARY & UTILITIES) -> NET PROFIT BANNER */}
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <div className="bg-white p-5 rounded-3xl border border-emerald-200 shadow-sm space-y-1">
-              <span className="text-[11px] font-black uppercase text-emerald-700 tracking-wider">💰 Total Income ({financeRange})</span>
-              <p className="text-2xl font-black text-emerald-800 tabular-nums">{financePeriodSummary.totalIncome.toLocaleString()} <span className="text-xs font-bold text-slate-500">ETB</span></p>
-              <p className="text-[11px] text-slate-500 font-bold">
+            <div className="bg-white p-5 rounded-lg border border-zinc-200  space-y-1">
+              <span className="text-[11px] font-black uppercase text-zinc-950 tracking-wider"> Total Income ({financeRange})</span>
+              <p className="text-2xl font-black text-zinc-950 tabular-nums">{financePeriodSummary.totalIncome.toLocaleString()} <span className="text-xs font-bold text-zinc-500">ETB</span></p>
+              <p className="text-[11px] text-zinc-500 font-bold">
                 Food & Juice: {financePeriodSummary.foodAndJuiceIncome.toLocaleString()} • BEU: {financePeriodSummary.beuFoodIncome.toLocaleString()} ETB
               </p>
             </div>
 
-            <div className="bg-white p-5 rounded-3xl border border-rose-200 shadow-sm space-y-1">
-              <span className="text-[11px] font-black uppercase text-rose-600 tracking-wider">💸 Total All Expenses ({financeRange})</span>
-              <p className="text-2xl font-black text-rose-700 tabular-nums">-{financePeriodSummary.combinedExpensesTotal.toLocaleString()} <span className="text-xs font-bold text-slate-500">ETB</span></p>
-              <p className="text-[11px] text-slate-500 font-bold">
+            <div className="bg-white p-5 rounded-lg border border-rose-200  space-y-1">
+              <span className="text-[11px] font-black uppercase text-rose-600 tracking-wider"> Total All Expenses ({financeRange})</span>
+              <p className="text-2xl font-black text-rose-700 tabular-nums">-{financePeriodSummary.combinedExpensesTotal.toLocaleString()} <span className="text-xs font-bold text-zinc-500">ETB</span></p>
+              <p className="text-[11px] text-zinc-500 font-bold">
                 Owner/Salary/Utility: {financePeriodSummary.ownerExpensesTotal.toLocaleString()} + Shift Drawer: {financePeriodSummary.shiftExpensesTotal.toLocaleString()} ETB
               </p>
             </div>
 
-            <div className={`p-5 rounded-3xl border-2 shadow-sm space-y-1 ${financePeriodSummary.netProfit >= 0 ? 'bg-emerald-50 border-emerald-400' : 'bg-rose-50 border-rose-400'}`}>
-              <span className="text-[11px] font-black uppercase text-slate-600 tracking-wider">🏆 Net Profit (Income − Expenses)</span>
-              <p className={`text-2xl sm:text-3xl font-black tabular-nums ${financePeriodSummary.netProfit >= 0 ? 'text-emerald-900' : 'text-rose-700'}`}>
+            <div className={`p-5 rounded-lg border-2  space-y-1 ${financePeriodSummary.netProfit >= 0 ? 'bg-zinc-100 border-zinc-200' : 'bg-rose-50 border-rose-400'}`}>
+              <span className="text-[11px] font-black uppercase text-zinc-600 tracking-wider"> Net Profit (Income − Expenses)</span>
+              <p className={`text-2xl sm:text-3xl font-black tabular-nums ${financePeriodSummary.netProfit >= 0 ? 'text-zinc-950' : 'text-rose-700'}`}>
                 {financePeriodSummary.netProfit.toLocaleString()} <span className="text-xs font-bold">ETB</span>
               </p>
-              <p className="text-[11px] font-bold text-slate-600">
+              <p className="text-[11px] font-bold text-zinc-600">
                 Includes Salary ({financePeriodSummary.salaryTotal.toLocaleString()}) & Utilities/Rent ({(financePeriodSummary.utilitiesTotal + financePeriodSummary.rentTotal).toLocaleString()})
               </p>
             </div>
@@ -2036,37 +2016,37 @@ export default function BusinessManagement({
 
           {/* 4 CATEGORY EXPENSE SUBTOTAL CARDS */}
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-            <div className="bg-white p-4 rounded-3xl border border-slate-200/80 shadow-xs space-y-1">
-              <span className="text-[11px] font-black uppercase text-indigo-700 tracking-wider">👥 Staff Salary</span>
-              <p className="text-xl font-black text-slate-900 tabular-nums">{financePeriodSummary.salaryTotal.toLocaleString()} <span className="text-xs font-bold text-slate-500">ETB</span></p>
-              <p className="text-[11px] text-slate-400 font-bold">Salaries & Staff Allowances</p>
+            <div className="bg-white p-4 rounded-lg border border-zinc-200/80  space-y-1">
+              <span className="text-[11px] font-black uppercase text-zinc-950 tracking-wider"> Staff Salary</span>
+              <p className="text-xl font-black text-zinc-900 tabular-nums">{financePeriodSummary.salaryTotal.toLocaleString()} <span className="text-xs font-bold text-zinc-500">ETB</span></p>
+              <p className="text-[11px] text-zinc-400 font-bold">Salaries & Staff Allowances</p>
             </div>
 
-            <div className="bg-white p-4 rounded-3xl border border-slate-200/80 shadow-xs space-y-1">
-              <span className="text-[11px] font-black uppercase text-amber-700 tracking-wider">⚡ Utilities & Rent</span>
-              <p className="text-xl font-black text-slate-900 tabular-nums">
-                {(financePeriodSummary.utilitiesTotal + financePeriodSummary.rentTotal).toLocaleString()} <span className="text-xs font-bold text-slate-500">ETB</span>
+            <div className="bg-white p-4 rounded-lg border border-zinc-200/80  space-y-1">
+              <span className="text-[11px] font-black uppercase text-amber-700 tracking-wider"> Utilities & Rent</span>
+              <p className="text-xl font-black text-zinc-900 tabular-nums">
+                {(financePeriodSummary.utilitiesTotal + financePeriodSummary.rentTotal).toLocaleString()} <span className="text-xs font-bold text-zinc-500">ETB</span>
               </p>
-              <p className="text-[11px] text-slate-400 font-bold">Power/Water/WiFi: {financePeriodSummary.utilitiesTotal.toLocaleString()} • Rent: {financePeriodSummary.rentTotal.toLocaleString()}</p>
+              <p className="text-[11px] text-zinc-400 font-bold">Power/Water/WiFi: {financePeriodSummary.utilitiesTotal.toLocaleString()} • Rent: {financePeriodSummary.rentTotal.toLocaleString()}</p>
             </div>
 
-            <div className="bg-white p-4 rounded-3xl border border-slate-200/80 shadow-xs space-y-1">
-              <span className="text-[11px] font-black uppercase text-emerald-700 tracking-wider">🥑 Stock & Ops</span>
-              <p className="text-xl font-black text-slate-900 tabular-nums">
-                {(financePeriodSummary.ingredientsTotal + financePeriodSummary.suppliesTotal + financePeriodSummary.transportTotal + financePeriodSummary.maintenanceTotal + financePeriodSummary.generalTotal).toLocaleString()} <span className="text-xs font-bold text-slate-500">ETB</span>
+            <div className="bg-white p-4 rounded-lg border border-zinc-200/80  space-y-1">
+              <span className="text-[11px] font-black uppercase text-zinc-950 tracking-wider"> Stock & Ops</span>
+              <p className="text-xl font-black text-zinc-900 tabular-nums">
+                {(financePeriodSummary.ingredientsTotal + financePeriodSummary.suppliesTotal + financePeriodSummary.transportTotal + financePeriodSummary.maintenanceTotal + financePeriodSummary.generalTotal).toLocaleString()} <span className="text-xs font-bold text-zinc-500">ETB</span>
               </p>
-              <p className="text-[11px] text-slate-400 font-bold">Ingredients, Packaging, Taxi, Cleaning</p>
+              <p className="text-[11px] text-zinc-400 font-bold">Ingredients, Packaging, Taxi, Cleaning</p>
             </div>
 
-            <div className="bg-white p-4 rounded-3xl border border-slate-200/80 shadow-xs space-y-1">
-              <span className="text-[11px] font-black uppercase text-slate-500 tracking-wider">💵 Cash vs Digital</span>
-              <p className="text-xl font-black text-slate-900 tabular-nums">
+            <div className="bg-white p-4 rounded-lg border border-zinc-200/80  space-y-1">
+              <span className="text-[11px] font-black uppercase text-zinc-500 tracking-wider"> Cash vs Digital</span>
+              <p className="text-xl font-black text-zinc-900 tabular-nums">
                 {financePeriodSummary.periodOwnerExp
                   .filter(e => e.paymentMethod === 'Cash' || !e.paymentMethod)
                   .reduce((sum, e) => sum + (Number(e.amount) || 0), 0)
-                  .toLocaleString()} <span className="text-xs font-bold text-slate-500">Cash</span>
+                  .toLocaleString()} <span className="text-xs font-bold text-zinc-500">Cash</span>
               </p>
-              <p className="text-[11px] text-emerald-700 font-bold">
+              <p className="text-[11px] text-zinc-950 font-bold">
                 Digital: {financePeriodSummary.periodOwnerExp
                   .filter(e => e.paymentMethod === 'Telebirr' || e.paymentMethod === 'Bank / Telebirr' || e.paymentMethod === 'CBE Birr')
                   .reduce((sum, e) => sum + (Number(e.amount) || 0), 0)
@@ -2076,17 +2056,17 @@ export default function BusinessManagement({
           </div>
 
           {/* INLINE QUICK EXPENSE ENTRY (ZERO MODAL LATENCY) */}
-          <div className="bg-white p-5 rounded-3xl border border-slate-200/80 shadow-sm space-y-3.5">
-            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 pb-2 border-b border-slate-100">
+          <div className="bg-white p-5 rounded-lg border border-zinc-200/80  space-y-3.5">
+            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 pb-2 border-b border-zinc-100">
               <div className="flex items-center gap-2">
-                <div className="w-8 h-8 rounded-xl bg-rose-100 text-rose-700 flex items-center justify-center font-black text-sm">
-                  💸
+                <div className="w-8 h-8 rounded-md bg-rose-100 text-rose-700 flex items-center justify-center font-black text-sm">
+                  
                 </div>
                 <div>
-                  <h4 className="font-black text-sm text-slate-900">
+                  <h4 className="font-black text-sm text-zinc-900">
                     Quick Expense Entry
                   </h4>
-                  <p className="text-[11px] text-slate-400 font-bold">
+                  <p className="text-[11px] text-zinc-400 font-bold">
                     Log directly into ledger with 10-second undo
                   </p>
                 </div>
@@ -2097,7 +2077,7 @@ export default function BusinessManagement({
                   setFormInputs({ date: new Date().toISOString().split('T')[0], paymentMethod: 'Cash', category: 'Ingredients' });
                   setActiveQuickAddModal('expense');
                 }}
-                className="text-xs font-black text-emerald-700 hover:text-emerald-800 flex items-center gap-1 active:scale-95 transition-all"
+                className="text-xs font-black text-zinc-950 hover:text-zinc-950 flex items-center gap-1 active:scale-95 transition-all"
               >
                 <span>Detailed Form</span>
                 <ChevronRight className="w-3.5 h-3.5" />
@@ -2108,7 +2088,7 @@ export default function BusinessManagement({
               <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
                 {/* Title Input */}
                 <div className="sm:col-span-4">
-                  <label className="text-[10px] font-black uppercase text-slate-400 block mb-1">
+                  <label className="text-[10px] font-black uppercase text-zinc-400 block mb-1">
                     Description (e.g. Salary, Electricity, Water)
                   </label>
                   <input
@@ -2117,13 +2097,13 @@ export default function BusinessManagement({
                     placeholder="ለምሳሌ፡ የሰራተኛ ደመወዝ፣ መብራት፣ ውሃ፣ አቮካዶ..."
                     value={inlineExpenseTitle}
                     onChange={(e) => setInlineExpenseTitle(e.target.value)}
-                    className="w-full bg-slate-50 border border-slate-200 focus:border-rose-500 focus:bg-white rounded-2xl px-3.5 py-2.5 text-xs font-bold text-slate-800 outline-none transition-all"
+                    className="w-full bg-zinc-50 border border-zinc-200 focus:border-rose-500 focus:bg-white rounded-md px-3.5 py-2.5 text-xs font-bold text-zinc-800 outline-none transition-all"
                   />
                 </div>
 
                 {/* Amount Input */}
                 <div className="sm:col-span-2">
-                  <label className="text-[10px] font-black uppercase text-slate-400 block mb-1">
+                  <label className="text-[10px] font-black uppercase text-zinc-400 block mb-1">
                     Amount (ETB)
                   </label>
                   <div className="relative">
@@ -2135,9 +2115,9 @@ export default function BusinessManagement({
                       placeholder="0.00"
                       value={inlineExpenseAmount}
                       onChange={(e) => setInlineExpenseAmount(e.target.value)}
-                      className="w-full bg-slate-50 border border-slate-200 focus:border-rose-500 focus:bg-white rounded-2xl pl-3 pr-10 py-2.5 text-xs font-black text-slate-900 outline-none transition-all"
+                      className="w-full bg-zinc-50 border border-zinc-200 focus:border-rose-500 focus:bg-white rounded-md pl-3 pr-10 py-2.5 text-xs font-black text-zinc-900 outline-none transition-all"
                     />
-                    <span className="absolute right-2.5 top-2.5 text-[10px] font-black text-slate-400">
+                    <span className="absolute right-2.5 top-2.5 text-[10px] font-black text-zinc-400">
                       ETB
                     </span>
                   </div>
@@ -2145,35 +2125,35 @@ export default function BusinessManagement({
 
                 {/* Category Select */}
                 <div className="sm:col-span-2">
-                  <label className="text-[10px] font-black uppercase text-slate-400 block mb-1">
+                  <label className="text-[10px] font-black uppercase text-zinc-400 block mb-1">
                     Category
                   </label>
                   <select
                     value={inlineExpenseCategory}
                     onChange={(e) => setInlineExpenseCategory(e.target.value)}
-                    className="w-full bg-slate-50 border border-slate-200 focus:border-rose-500 focus:bg-white rounded-2xl px-2.5 py-2.5 text-xs font-bold text-slate-800 outline-none transition-all"
+                    className="w-full bg-zinc-50 border border-zinc-200 focus:border-rose-500 focus:bg-white rounded-md px-2.5 py-2.5 text-xs font-bold text-zinc-800 outline-none transition-all"
                   >
-                    <option value="Ingredients">🥑 ፍራፍሬ/ግብአት</option>
-                    <option value="Salary">👥 ደመወዝ (Salary)</option>
-                    <option value="Utilities">⚡ መብራት/ውሃ/ጋዝ (Utilities)</option>
-                    <option value="Rent">🏢 ኪራይ (Rent)</option>
-                    <option value="Transport">🚕 ትራንስፖርት</option>
-                    <option value="Maintenance">🧹 ጽዳት/ጥገና</option>
-                    <option value="Supplies">📦 ማሸጊያ</option>
-                    <option value="General">✨ ጠቅላላ</option>
+                    <option value="Ingredients"> ፍራፍሬ/ግብአት</option>
+                    <option value="Salary"> ደመወዝ (Salary)</option>
+                    <option value="Utilities"> መብራት/ውሃ/ጋዝ (Utilities)</option>
+                    <option value="Rent"> ኪራይ (Rent)</option>
+                    <option value="Transport"> ትራንስፖርት</option>
+                    <option value="Maintenance"> ጽዳት/ጥገና</option>
+                    <option value="Supplies"> ማሸጊያ</option>
+                    <option value="General"> ጠቅላላ</option>
                   </select>
                 </div>
 
                 {/* Date Input */}
                 <div className="sm:col-span-2">
-                  <label className="text-[10px] font-black uppercase text-slate-400 block mb-1">
+                  <label className="text-[10px] font-black uppercase text-zinc-400 block mb-1">
                     Date
                   </label>
                   <input
                     type="date"
                     value={inlineExpenseDate}
                     onChange={(e) => setInlineExpenseDate(e.target.value)}
-                    className="w-full bg-slate-50 border border-slate-200 focus:border-rose-500 focus:bg-white rounded-2xl px-2.5 py-2.5 text-xs font-bold text-slate-800 outline-none transition-all"
+                    className="w-full bg-zinc-50 border border-zinc-200 focus:border-rose-500 focus:bg-white rounded-md px-2.5 py-2.5 text-xs font-bold text-zinc-800 outline-none transition-all"
                   />
                 </div>
 
@@ -2181,7 +2161,7 @@ export default function BusinessManagement({
                 <div className="sm:col-span-2 flex flex-col justify-end">
                   <button
                     type="submit"
-                    className="w-full py-2.5 bg-gradient-to-r from-rose-600 to-rose-700 hover:from-rose-500 hover:to-rose-600 text-white font-black text-xs rounded-2xl flex items-center justify-center gap-1.5 shadow-md shadow-rose-700/20 active:scale-95 transition-all"
+                    className="w-full py-2.5  from-rose-600 to-rose-700 hover:from-rose-500 hover:to-rose-600 text-white font-black text-xs rounded-md flex items-center justify-center gap-1.5  shadow-rose-700/20 active:scale-95 transition-all"
                   >
                     <Plus className="w-4 h-4 stroke-[3]" />
                     <span>ወጪ መዝግብ</span>
@@ -2190,33 +2170,33 @@ export default function BusinessManagement({
               </div>
 
               {/* Quick Preset Pills & Payment Method Selector */}
-              <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 pt-2 border-t border-slate-100">
+              <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 pt-2 border-t border-zinc-100">
                 <div className="flex items-center gap-1.5 flex-wrap">
-                  <span className="text-[10px] font-black text-slate-400 uppercase mr-1">ፈጣን መጠን:</span>
+                  <span className="text-[10px] font-black text-zinc-400 uppercase mr-1">ፈጣን መጠን:</span>
                   {[50, 100, 200, 300, 500, 1000].map(amt => (
                     <button
                       key={amt}
                       type="button"
                       onClick={() => setInlineExpenseAmount(amt.toString())}
-                      className="px-2.5 py-1 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-black transition-all active:scale-95"
+                      className="px-2.5 py-1 rounded-md bg-zinc-100 hover:bg-zinc-200 text-zinc-700 text-[11px] font-black transition-all active:scale-95"
                     >
                       +{amt} ETB
                     </button>
                   ))}
                 </div>
 
-                <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-2xl self-stretch sm:self-auto justify-center">
+                <div className="flex items-center gap-1 bg-zinc-100 p-1 rounded-md self-stretch sm:self-auto justify-center">
                   {[
-                    { id: 'Cash', label: '💵 ጥሬ ገንዘብ' },
-                    { id: 'Telebirr', label: '📱 ቴሌብር' },
-                    { id: 'CBE Birr', label: '🏦 ሲቢኢ' }
+                    { id: 'Cash', label: ' ጥሬ ገንዘብ' },
+                    { id: 'Telebirr', label: ' ቴሌብር' },
+                    { id: 'CBE Birr', label: ' ሲቢኢ' }
                   ].map(m => (
                     <button
                       key={m.id}
                       type="button"
                       onClick={() => setInlineExpenseMethod(m.id)}
-                      className={`px-3 py-1 rounded-xl text-[11px] font-black transition-all ${
-                        inlineExpenseMethod === m.id ? 'bg-white text-slate-900 shadow-2xs font-black' : 'text-slate-500 hover:text-slate-900'
+                      className={`px-3 py-1 rounded-md text-[11px] font-black transition-all ${
+                        inlineExpenseMethod === m.id ? 'bg-white text-zinc-900  font-black' : 'text-zinc-500 hover:text-zinc-900'
                       }`}
                     >
                       {m.label}
@@ -2228,38 +2208,38 @@ export default function BusinessManagement({
           </div>
 
           {/* ONE-TAP QUICK EXPENSE PRESETS WITH 10S UNDO */}
-          <div className="bg-white dark:bg-slate-900 text-slate-900 dark:text-white border border-slate-200 dark:border-slate-800 p-5 rounded-3xl shadow-sm space-y-3">
+          <div className="bg-white  text-zinc-900  border border-zinc-200  p-5 rounded-lg  space-y-3">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <Zap className="w-4 h-4 text-amber-500 dark:text-amber-400" />
-                <h4 className="text-xs font-black uppercase tracking-wider text-amber-700 dark:text-amber-300">
+                <Zap className="w-4 h-4 text-amber-500 " />
+                <h4 className="text-xs font-black uppercase tracking-wider text-amber-700 ">
                   ፈጣን የዕለት ወጪ መመዝገቢያ (One-Tap Quick Presets)
                 </h4>
               </div>
-              <span className="text-[10px] text-slate-500 dark:text-slate-400 font-bold">አንዴ በመንካት ወዲያውኑ ይመዘገባል (10 ሰከንድ ቀልብስ አለው)</span>
+              <span className="text-[10px] text-zinc-500  font-bold">አንዴ በመንካት ወዲያውኑ ይመዘገባል (10 ሰከንድ ቀልብስ አለው)</span>
             </div>
 
             <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-2.5">
               {[
-                { title: 'የሰራተኛ ደመወዝ (Staff Salary)', category: 'Salary', amount: 3500, emoji: '👥' },
-                { title: 'የመብራትና ጋዝ ቢል (Electricity)', category: 'Utilities', amount: 1500, emoji: '⚡' },
-                { title: 'የውሃና ኢንተርኔት (Water / WiFi)', category: 'Utilities', amount: 800, emoji: '💧' },
-                { title: 'የቤት ኪራይ (Shop Rent)', category: 'Rent', amount: 15000, emoji: '🏢' },
-                { title: 'የበረዶ ግዢ (Ice)', category: 'Ingredients', amount: 350, emoji: '🧊' },
-                { title: 'ታክሲና ትራንስፖርት (Transport)', category: 'Transport', amount: 150, emoji: '🚕' }
+                { title: 'የሰራተኛ ደመወዝ (Staff Salary)', category: 'Salary', amount: 3500, emoji: '' },
+                { title: 'የመብራትና ጋዝ ቢል (Electricity)', category: 'Utilities', amount: 1500, emoji: '' },
+                { title: 'የውሃና ኢንተርኔት (Water / WiFi)', category: 'Utilities', amount: 800, emoji: '' },
+                { title: 'የቤት ኪራይ (Shop Rent)', category: 'Rent', amount: 15000, emoji: '' },
+                { title: 'የበረዶ ግዢ (Ice)', category: 'Ingredients', amount: 350, emoji: '' },
+                { title: 'ታክሲና ትራንስፖርት (Transport)', category: 'Transport', amount: 150, emoji: '' }
               ].map((preset, idx) => (
                 <button
                   key={idx}
                   type="button"
                   onClick={() => handleQuickPreset(preset.title, preset.category, preset.amount, 'Cash')}
-                  className="bg-slate-50 dark:bg-white/10 hover:bg-slate-100 dark:hover:bg-white/20 active:scale-95 border border-slate-200 dark:border-white/10 rounded-2xl p-3 text-left transition-all group flex flex-col justify-between gap-2"
+                  className="bg-zinc-50  hover:bg-zinc-100  active:scale-95 border border-zinc-200  rounded-md p-3 text-left transition-all group flex flex-col justify-between gap-2"
                 >
                   <span className="text-2xl">{preset.emoji}</span>
                   <div>
-                    <span className="font-black text-xs text-slate-900 dark:text-white block truncate leading-tight group-hover:text-emerald-600 dark:group-hover:text-amber-300">
+                    <span className="font-black text-xs text-zinc-900  block truncate leading-tight group-hover:text-zinc-950 ">
                       {preset.title.split(' ')[0]}
                     </span>
-                    <span className="text-xs font-black text-emerald-600 dark:text-emerald-400 block mt-0.5">
+                    <span className="text-xs font-black text-zinc-950  block mt-0.5">
                       +{preset.amount} ETB
                     </span>
                   </div>
@@ -2269,10 +2249,10 @@ export default function BusinessManagement({
           </div>
 
           {/* FILTER TOOLBAR & EXPENSES TABLE */}
-          <div className="bg-white rounded-3xl border border-slate-200/80 shadow-sm overflow-hidden space-y-4 p-5">
-            <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3 pb-3 border-b border-slate-100">
+          <div className="bg-white rounded-lg border border-zinc-200/80  overflow-hidden space-y-4 p-5">
+            <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3 pb-3 border-b border-zinc-100">
               <div className="flex items-center gap-2 flex-wrap flex-1">
-                <span className="text-[11px] font-black text-slate-400 uppercase tracking-wider mr-1">ዘርፍ:</span>
+                <span className="text-[11px] font-black text-zinc-400 uppercase tracking-wider mr-1">ዘርፍ:</span>
                 {[
                   { id: 'all', label: 'ሁሉም (All)' },
                   { id: 'Ingredients', label: 'ፍራፍሬና ግብአት' },
@@ -2287,10 +2267,10 @@ export default function BusinessManagement({
                     key={cat.id}
                     type="button"
                     onClick={() => setExpenseCategoryFilter(cat.id)}
-                    className={`px-3 py-1 rounded-xl text-xs font-black transition-all ${
+                    className={`px-3 py-1 rounded-md text-xs font-black transition-all ${
                       expenseCategoryFilter === cat.id 
-                        ? 'bg-slate-900 text-white shadow-2xs' 
-                        : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                        ? 'bg-zinc-900 text-white ' 
+                        : 'bg-zinc-100 text-zinc-600 hover:bg-zinc-200'
                     }`}
                   >
                     {cat.label}
@@ -2305,7 +2285,7 @@ export default function BusinessManagement({
                     placeholder="ፈልግ / Search expense..."
                     value={expenseSearch}
                     onChange={(e) => setExpenseSearch(e.target.value)}
-                    className="w-full bg-slate-50 border border-slate-200 rounded-2xl px-3 py-1.5 text-xs font-bold text-slate-800 placeholder-slate-400 outline-none focus:ring-2 focus:ring-emerald-500"
+                    className="w-full bg-zinc-50 border border-zinc-200 rounded-md px-3 py-1.5 text-xs font-bold text-zinc-800 placeholder-zinc-400 outline-none focus:ring-2 focus:ring-zinc-500"
                   />
                 </div>
 
@@ -2313,7 +2293,7 @@ export default function BusinessManagement({
                   <button
                     type="button"
                     onClick={handleClearAllExpenses}
-                    className="px-3 py-1.5 bg-rose-50 hover:bg-rose-100 active:scale-95 text-rose-700 border border-rose-200 rounded-xl text-xs font-black flex items-center gap-1.5 transition-all whitespace-nowrap shadow-2xs"
+                    className="px-3 py-1.5 bg-rose-50 hover:bg-rose-100 active:scale-95 text-rose-700 border border-rose-200 rounded-md text-xs font-black flex items-center gap-1.5 transition-all whitespace-nowrap "
                     title="ሁሉንም የተመዘገቡ ወጪዎች አጽዳ"
                   >
                     <Trash2 className="w-3.5 h-3.5 text-rose-600" />
@@ -2325,7 +2305,7 @@ export default function BusinessManagement({
 
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
-                <thead className="bg-slate-50 text-slate-500 font-black border-b border-slate-200/60">
+                <thead className="bg-zinc-50 text-zinc-500 font-black border-b border-zinc-200/60">
                   <tr>
                     <th className="py-3 px-4">ቀን (Date)</th>
                     <th className="py-3 px-4">የወጪው ስም (Description)</th>
@@ -2335,7 +2315,7 @@ export default function BusinessManagement({
                     <th className="py-3 px-4 text-right">እርምጃ (Action)</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100 font-bold text-slate-700">
+                <tbody className="divide-y divide-zinc-100 font-bold text-zinc-700">
                   {financePeriodSummary.periodOwnerExp
                     .filter(exp => {
                       if (expenseCategoryFilter !== 'all' && exp.category !== expenseCategoryFilter) return false;
@@ -2346,7 +2326,7 @@ export default function BusinessManagement({
                       return true;
                     }).length === 0 ? (
                     <tr>
-                      <td colSpan={6} className="py-8 text-center text-slate-400 text-xs font-bold">
+                      <td colSpan={6} className="py-8 text-center text-zinc-400 text-xs font-bold">
                         {actualExpenses.length === 0 ? 'እስካሁን የተመዘገበ ወጪ የለም (No Expenses Recorded)' : 'ለዚህ ቀን/ዘርፍ የተመዘገበ ወጪ የለም'}
                       </td>
                     </tr>
@@ -2361,26 +2341,26 @@ export default function BusinessManagement({
                         return true;
                       })
                       .map(exp => (
-                        <tr key={exp.id} className="hover:bg-slate-50/80 transition-colors">
-                          <td className="py-3.5 px-4 text-slate-500 whitespace-nowrap">{toEthiopianShortDate(exp.date)}</td>
+                        <tr key={exp.id} className="hover:bg-zinc-50/80 transition-colors">
+                          <td className="py-3.5 px-4 text-zinc-500 whitespace-nowrap">{toEthiopianShortDate(exp.date)}</td>
                           <td className="py-3.5 px-4">
-                            <span className="font-black text-slate-900 block">{exp.title}</span>
+                            <span className="font-black text-zinc-900 block">{exp.title}</span>
                             {exp.linkedPlan && (
-                              <span className="text-[9px] font-bold text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded border border-emerald-200 inline-block mt-0.5">
+                              <span className="text-[9px] font-bold text-zinc-950 bg-zinc-100 px-1.5 py-0.5 rounded border border-zinc-200 inline-block mt-0.5">
                                 {exp.linkedPlan}
                               </span>
                             )}
                           </td>
                           <td className="py-3.5 px-4">
-                            <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black bg-slate-100 text-slate-700 border border-slate-200">
+                            <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black bg-zinc-100 text-zinc-700 border border-zinc-200">
                               {exp.category}
                             </span>
                           </td>
-                          <td className="py-3.5 px-4 text-slate-600">
+                          <td className="py-3.5 px-4 text-zinc-600">
                             <span className="inline-flex items-center gap-1">
-                              {exp.paymentMethod === 'Telebirr' && '📱'}
-                              {exp.paymentMethod === 'Cash' && '💵'}
-                              {exp.paymentMethod === 'CBE Birr' && '🏦'}
+                              {exp.paymentMethod === 'Telebirr' && ''}
+                              {exp.paymentMethod === 'Cash' && ''}
+                              {exp.paymentMethod === 'CBE Birr' && ''}
                               <span>{exp.paymentMethod || 'Cash'}</span>
                             </span>
                           </td>
@@ -2397,7 +2377,7 @@ export default function BusinessManagement({
                                   setActualExpenses(prev => [deleted, ...prev]);
                                 });
                               }}
-                              className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-xl transition-all"
+                              className="p-1.5 text-zinc-400 hover:text-rose-600 hover:bg-rose-50 rounded-md transition-all"
                               title="ወጪውን ሰርዝ"
                             >
                               <Trash2 className="w-4 h-4" />
@@ -2415,26 +2395,26 @@ export default function BusinessManagement({
       )}
 
       {/* ============================================================== */}
-      {/* 4. TAB: 🎯 PLANS (እቅዶች)                                       */}
+      {/* 4. TAB:  PLANS (እቅዶች)                                       */}
       {/* ============================================================== */}
       {activeTab === 'plans' && (
         <div className="space-y-6 animate-in fade-in duration-200">
           
           {/* Sub-Tabs Selector */}
-          <div className="flex items-center gap-2 border-b border-slate-200 pb-2">
+          <div className="flex items-center gap-2 border-b border-zinc-200 pb-2">
             {[
-              { id: 'goals', label: '🎯 Business Goals', count: goals.length },
-              { id: 'tasks', label: '📋 Tasks & Operations', count: tasks.filter(t => t.status !== 'Done').length },
-              { id: 'notes', label: '📝 Ideas & Notes', count: notes.length }
+              { id: 'goals', label: ' Business Goals', count: goals.length },
+              { id: 'tasks', label: ' Tasks & Operations', count: tasks.filter(t => t.status !== 'Done').length },
+              { id: 'notes', label: ' Ideas & Notes', count: notes.length }
             ].map(sub => (
               <button
                 key={sub.id}
                 type="button"
                 onClick={() => setPlansSubTab(sub.id)}
-                className={`px-4 py-2 rounded-2xl text-xs font-black transition-all flex items-center gap-1.5 ${
+                className={`px-4 py-2 rounded-md text-xs font-black transition-all flex items-center gap-1.5 ${
                   plansSubTab === sub.id 
-                    ? 'bg-emerald-600 text-white shadow-sm' 
-                    : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                    ? 'bg-zinc-950 text-white ' 
+                    : 'bg-zinc-100 text-zinc-600 hover:bg-zinc-200'
                 }`}
               >
                 <span>{sub.label}</span>
@@ -2447,10 +2427,10 @@ export default function BusinessManagement({
           {plansSubTab === 'goals' && (
             <div className="space-y-4">
               {goals.length === 0 ? (
-                <div className="bg-white rounded-3xl p-8 border border-slate-200/80 text-center">
-                  <Target className="w-8 h-8 text-slate-300 mx-auto mb-2" />
-                  <h4 className="font-black text-sm text-slate-800">ምንም የንግድ ግብ አልተመዘገበም (No Goals Yet)</h4>
-                  <p className="text-xs text-slate-400 mt-1 max-w-sm mx-auto">
+                <div className="bg-white rounded-lg p-8 border border-zinc-200/80 text-center">
+                  <Target className="w-8 h-8 text-zinc-300 mx-auto mb-2" />
+                  <h4 className="font-black text-sm text-zinc-800">ምንም የንግድ ግብ አልተመዘገበም (No Goals Yet)</h4>
+                  <p className="text-xs text-zinc-400 mt-1 max-w-sm mx-auto">
                     የመሳሪያ ግዢ ወይም የማስፋፊያ ግብ ለማስቀመጥ ከላይ "+ አዲስ እቅድ/ወጪ" ይጠቀሙ።
                   </p>
                 </div>
@@ -2460,20 +2440,20 @@ export default function BusinessManagement({
                     const pct = Math.min(100, Math.round((goal.currentAmount / goal.targetAmount) * 100));
                     const stillNeeded = Math.max(0, goal.targetAmount - goal.currentAmount);
                     return (
-                      <div key={goal.id} className="bg-white rounded-3xl p-5 border border-slate-200/80 shadow-sm space-y-4 flex flex-col justify-between">
+                      <div key={goal.id} className="bg-white rounded-lg p-5 border border-zinc-200/80  space-y-4 flex flex-col justify-between">
                         <div className="space-y-2">
                           <span className="text-[10px] font-black uppercase text-amber-700 bg-amber-100 px-2 py-0.5 rounded-full">
                             {goal.status}
                           </span>
-                          <h4 className="font-black text-sm text-slate-900">{goal.title}</h4>
+                          <h4 className="font-black text-sm text-zinc-900">{goal.title}</h4>
                           <div className="flex items-baseline justify-between text-xs pt-1">
-                            <span className="font-bold text-slate-500">ዒላማ: {goal.targetAmount.toLocaleString()} ETB</span>
-                            <span className="font-black text-emerald-600">{pct}%</span>
+                            <span className="font-bold text-zinc-500">ዒላማ: {goal.targetAmount.toLocaleString()} ETB</span>
+                            <span className="font-black text-zinc-950">{pct}%</span>
                           </div>
-                          <div className="w-full bg-slate-100 h-2.5 rounded-full overflow-hidden">
-                            <div className="bg-gradient-to-r from-emerald-500 to-teal-600 h-full rounded-full transition-all duration-500" style={{ width: `${pct}%` }} />
+                          <div className="w-full bg-zinc-100 h-2.5 rounded-full overflow-hidden">
+                            <div className="   h-full rounded-full transition-all duration-500" style={{ width: `${pct}%` }} />
                           </div>
-                          <p className="text-[11px] font-bold text-slate-400">
+                          <p className="text-[11px] font-bold text-zinc-400">
                             ቀሪ: {stillNeeded.toLocaleString()} ETB · ቀነ-ገደብ: {toEthiopianShortDate(goal.deadline)}
                           </p>
                         </div>
@@ -2484,7 +2464,7 @@ export default function BusinessManagement({
                             const amt = prompt('ምን ያህል ገንዘብ መመደብ ይፈልጋሉ? (Amount in ETB):', '1000');
                             if (amt && Number(amt) > 0) handleAllocateGoalFunds(goal.id, Number(amt));
                           }}
-                          className="w-full py-2 bg-slate-900 hover:bg-slate-800 text-white font-black text-xs rounded-xl transition-all shadow-sm active:scale-95 flex items-center justify-center gap-1.5"
+                          className="w-full py-2 bg-zinc-900 hover:bg-zinc-800 text-white font-black text-xs rounded-md transition-all  active:scale-95 flex items-center justify-center gap-1.5"
                         >
                           <Plus className="w-3.5 h-3.5" />
                           <span>+ ገንዘብ መድብ (Allocate Funds)</span>
@@ -2499,13 +2479,13 @@ export default function BusinessManagement({
 
           {/* SUB-SECTION 2: TASKS */}
           {plansSubTab === 'tasks' && (
-            <div className="bg-white rounded-3xl p-5 border border-slate-200/80 shadow-sm space-y-3">
-              <div className="flex items-center justify-between pb-2 border-b border-slate-100">
-                <h4 className="font-black text-sm text-slate-900">የስራ እቅዶችና ተግባራት (Operational Tasks)</h4>
+            <div className="bg-white rounded-lg p-5 border border-zinc-200/80  space-y-3">
+              <div className="flex items-center justify-between pb-2 border-b border-zinc-100">
+                <h4 className="font-black text-sm text-zinc-900">የስራ እቅዶችና ተግባራት (Operational Tasks)</h4>
                 <button
                   type="button"
                   onClick={() => { setActiveQuickAddModal('task'); setFormInputs({}); }}
-                  className="px-3 py-1 bg-slate-900 text-white font-black text-xs rounded-xl"
+                  className="px-3 py-1 bg-zinc-900 text-white font-black text-xs rounded-md"
                 >
                   + አዲስ ተግባር
                 </button>
@@ -2513,35 +2493,35 @@ export default function BusinessManagement({
 
               <div className="space-y-2">
                 {tasks.length === 0 ? (
-                  <div className="py-8 text-center text-slate-400">
-                    <CheckSquare className="w-8 h-8 text-slate-300 mx-auto mb-2" />
-                    <p className="font-black text-xs text-slate-700">ምንም የስራ ተግባር አልተመዘገበም (No Tasks Yet)</p>
-                    <p className="text-[11px] text-slate-400 mt-0.5">አዲስ ተግባር ለማከል "+ አዲስ ተግባር" ይጫኑ።</p>
+                  <div className="py-8 text-center text-zinc-400">
+                    <CheckSquare className="w-8 h-8 text-zinc-300 mx-auto mb-2" />
+                    <p className="font-black text-xs text-zinc-700">ምንም የስራ ተግባር አልተመዘገበም (No Tasks Yet)</p>
+                    <p className="text-[11px] text-zinc-400 mt-0.5">አዲስ ተግባር ለማከል "+ አዲስ ተግባር" ይጫኑ።</p>
                   </div>
                 ) : (
                   tasks.map(task => (
-                    <div key={task.id} className="p-3.5 rounded-2xl bg-slate-50 border border-slate-100 flex items-center justify-between">
+                    <div key={task.id} className="p-3.5 rounded-md bg-zinc-50 border border-zinc-100 flex items-center justify-between">
                       <div className="flex items-center gap-3">
                         <button
                           type="button"
                           onClick={() => setTasks(prev => prev.map(t => t.id === task.id ? { ...t, status: t.status === 'Done' ? 'To do' : 'Done' } : t))}
                           className={`w-5 h-5 rounded-lg border flex items-center justify-center transition-all ${
-                            task.status === 'Done' ? 'bg-emerald-600 border-emerald-600 text-white' : 'border-slate-300 bg-white'
+                            task.status === 'Done' ? 'bg-zinc-950 border-zinc-200 text-white' : 'border-zinc-300 bg-white'
                           }`}
                         >
                           {task.status === 'Done' && <Check className="w-3.5 h-3.5 stroke-[3]" />}
                         </button>
                         <div>
-                          <span className={`text-xs font-black block ${task.status === 'Done' ? 'line-through text-slate-400' : 'text-slate-900'}`}>
+                          <span className={`text-xs font-black block ${task.status === 'Done' ? 'line-through text-zinc-400' : 'text-zinc-900'}`}>
                             {task.title}
                           </span>
-                          <span className="text-[10px] text-slate-400 font-bold">
+                          <span className="text-[10px] text-zinc-400 font-bold">
                             ቀን: {toEthiopianShortDate(task.dueDate)} · ቅድሚያ: {task.priority}
                           </span>
                         </div>
                       </div>
                       {task.estimatedCost > 0 && (
-                        <span className="text-xs font-black text-slate-700">{task.estimatedCost.toLocaleString()} ETB</span>
+                        <span className="text-xs font-black text-zinc-700">{task.estimatedCost.toLocaleString()} ETB</span>
                       )}
                     </div>
                   ))
@@ -2554,42 +2534,42 @@ export default function BusinessManagement({
           {plansSubTab === 'notes' && (
             <div className="space-y-4">
               <div className="flex items-center justify-between">
-                <h4 className="font-black text-sm text-slate-900">የአቅራቢዎችና የንግድ ሃሳቦች ማስታወሻ (Ideas & Notes)</h4>
+                <h4 className="font-black text-sm text-zinc-900">የአቅራቢዎችና የንግድ ሃሳቦች ማስታወሻ (Ideas & Notes)</h4>
                 <button
                   type="button"
                   onClick={() => { setActiveQuickAddModal('note'); setFormInputs({}); }}
-                  className="px-3.5 py-1.5 bg-slate-900 text-white font-black text-xs rounded-xl"
+                  className="px-3.5 py-1.5 bg-zinc-900 text-white font-black text-xs rounded-md"
                 >
                   + ማስታወሻ ጻፍ
                 </button>
               </div>
 
               {notes.length === 0 ? (
-                <div className="bg-white rounded-3xl p-8 border border-slate-200/80 text-center">
-                  <FileText className="w-8 h-8 text-slate-300 mx-auto mb-2" />
-                  <p className="font-black text-xs text-slate-700">ምንም ማስታወሻ የለም (No Notes Yet)</p>
-                  <p className="text-[11px] text-slate-400 mt-0.5">የአቅራቢዎች አድራሻ ወይም አዳዲስ ሀሳቦችን ለማስቀመጥ "+ ማስታወሻ ጻፍ" ይጫኑ።</p>
+                <div className="bg-white rounded-lg p-8 border border-zinc-200/80 text-center">
+                  <FileText className="w-8 h-8 text-zinc-300 mx-auto mb-2" />
+                  <p className="font-black text-xs text-zinc-700">ምንም ማስታወሻ የለም (No Notes Yet)</p>
+                  <p className="text-[11px] text-zinc-400 mt-0.5">የአቅራቢዎች አድራሻ ወይም አዳዲስ ሀሳቦችን ለማስቀመጥ "+ ማስታወሻ ጻፍ" ይጫኑ።</p>
                 </div>
               ) : (
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   {notes.map(note => (
-                    <div key={note.id} className="bg-white rounded-3xl p-5 border border-slate-200/80 shadow-sm space-y-3 flex flex-col justify-between">
+                    <div key={note.id} className="bg-white rounded-lg p-5 border border-zinc-200/80  space-y-3 flex flex-col justify-between">
                       <div>
                         <div className="flex items-center justify-between mb-1">
-                          <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-slate-100 text-slate-700">
+                          <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-zinc-100 text-zinc-700">
                             {note.tag}
                           </span>
-                          <span className="text-[10px] text-slate-400 font-bold">{toEthiopianShortDate(note.createdAt)}</span>
+                          <span className="text-[10px] text-zinc-400 font-bold">{toEthiopianShortDate(note.createdAt)}</span>
                         </div>
-                        <h4 className="font-black text-sm text-slate-900">{note.title}</h4>
-                        <p className="text-xs text-slate-600 font-bold mt-1 whitespace-pre-wrap">{note.content}</p>
+                        <h4 className="font-black text-sm text-zinc-900">{note.title}</h4>
+                        <p className="text-xs text-zinc-600 font-bold mt-1 whitespace-pre-wrap">{note.content}</p>
                       </div>
 
-                      <div className="flex items-center justify-between pt-2 border-t border-slate-100">
+                      <div className="flex items-center justify-between pt-2 border-t border-zinc-100">
                         <button
                           type="button"
                           onClick={() => handleConvertNoteToTask(note)}
-                          className="text-xs font-black text-emerald-700 hover:underline flex items-center gap-1"
+                          className="text-xs font-black text-zinc-950 hover:underline flex items-center gap-1"
                         >
                           <CheckSquare className="w-3.5 h-3.5" />
                           <span>ወደ ተግባር ቀይር (Make Task)</span>
@@ -2597,7 +2577,7 @@ export default function BusinessManagement({
                         <button
                           type="button"
                           onClick={() => setNotes(prev => prev.filter(n => n.id !== note.id))}
-                          className="text-xs text-slate-400 hover:text-rose-600"
+                          className="text-xs text-zinc-400 hover:text-rose-600"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>
@@ -2613,28 +2593,28 @@ export default function BusinessManagement({
       )}
 
       {/* ============================================================== */}
-      {/* 5. TAB: 📊 REPORTS (ሪፖርቶች)                                   */}
+      {/* 5. TAB:  REPORTS (ሪፖርቶች)                                   */}
       {/* ============================================================== */}
       {activeTab === 'reports' && (
         <div className="space-y-6 animate-in fade-in duration-200">
           
           {/* Sub-Tabs: Calendar Reports & Schedule / Budget vs Actual / Orders Audit / Day Closes */}
-          <div className="flex items-center justify-between border-b border-slate-200 pb-3 flex-wrap gap-2">
+          <div className="flex items-center justify-between border-b border-zinc-200 pb-3 flex-wrap gap-2">
             <div className="flex items-center gap-2 flex-wrap">
               {[
-                { id: 'calendar', label: '📅 Calendar Schedule & Reminders' },
-                { id: 'budget', label: '📊 Budget vs Actual' },
-                { id: 'audit', label: `🧾 Orders Audit (${orders.length})` },
-                { id: 'closes', label: '🌅 Daily Drawer Closes' }
+                { id: 'calendar', label: ' Calendar Schedule & Reminders' },
+                { id: 'budget', label: ' Budget vs Actual' },
+                { id: 'audit', label: ` Orders Audit (${orders.length})` },
+                { id: 'closes', label: ' Daily Drawer Closes' }
               ].map(sub => (
                 <button
                   key={sub.id}
                   type="button"
                   onClick={() => setReportsSubTab(sub.id)}
-                  className={`px-4 py-2 rounded-2xl text-xs font-black transition-all ${
+                  className={`px-4 py-2 rounded-md text-xs font-black transition-all ${
                     reportsSubTab === sub.id 
-                      ? 'bg-emerald-600 text-white shadow-sm' 
-                      : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                      ? 'bg-zinc-950 text-white ' 
+                      : 'bg-zinc-100 text-zinc-600 hover:bg-zinc-200'
                   }`}
                 >
                   {sub.label}
@@ -2645,7 +2625,7 @@ export default function BusinessManagement({
             <button
               type="button"
               onClick={handleDownloadAllData}
-              className="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs rounded-xl flex items-center gap-1.5 shadow-sm active:scale-95 transition-all"
+              className="px-3.5 py-2 bg-zinc-950 hover:bg-zinc-800 text-white font-black text-xs rounded-md flex items-center gap-1.5  active:scale-95 transition-all"
             >
               <Download className="w-3.5 h-3.5" />
               <span>ኤክሴል አውርድ (Export All CSV)</span>
@@ -2676,15 +2656,15 @@ export default function BusinessManagement({
 
           {/* REPORT SUB 1: BUDGET VS ACTUAL */}
           {reportsSubTab === 'budget' && (
-            <div className="bg-white rounded-3xl border border-slate-200/80 shadow-sm p-5 space-y-4">
+            <div className="bg-white rounded-lg border border-zinc-200/80  p-5 space-y-4">
               <div>
-                <h3 className="font-black text-base text-slate-900">የኅዳር ወር የበጀትና ትክክለኛ ወጪ ንፅፅር (Budget vs Actual)</h3>
-                <p className="text-xs text-slate-400 font-bold mt-0.5">የታቀዱ ወጪዎች ከእውነተኛ ወጪዎች ጋር ሲነፃፀሩ</p>
+                <h3 className="font-black text-base text-zinc-900">የኅዳር ወር የበጀትና ትክክለኛ ወጪ ንፅፅር (Budget vs Actual)</h3>
+                <p className="text-xs text-zinc-400 font-bold mt-0.5">የታቀዱ ወጪዎች ከእውነተኛ ወጪዎች ጋር ሲነፃፀሩ</p>
               </div>
 
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs">
-                  <thead className="bg-slate-50 text-slate-500 font-black border-b border-slate-200/60">
+                  <thead className="bg-zinc-50 text-zinc-500 font-black border-b border-zinc-200/60">
                     <tr>
                       <th className="py-3 px-4">የወጪ ዘርፍ (Category)</th>
                       <th className="py-3 px-4">የታቀደ በጀት (Planned)</th>
@@ -2693,34 +2673,34 @@ export default function BusinessManagement({
                       <th className="py-3 px-4 text-right">ሁኔታ (Status)</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100 font-bold text-slate-700">
+                  <tbody className="divide-y divide-zinc-100 font-bold text-zinc-700">
                     <tr>
-                      <td className="py-3.5 px-4 font-black text-slate-900">🏢 የቤት ኪራይና መደበኛ ሂሳቦች (Recurring Bills)</td>
+                      <td className="py-3.5 px-4 font-black text-zinc-900"> የቤት ኪራይና መደበኛ ሂሳቦች (Recurring Bills)</td>
                       <td className="py-3.5 px-4">{unpaidRecurringTotal.toLocaleString()} ETB</td>
-                      <td className="py-3.5 px-4 text-emerald-700">0 ETB</td>
+                      <td className="py-3.5 px-4 text-zinc-950">0 ETB</td>
                       <td className="py-3.5 px-4 text-rose-600">-{unpaidRecurringTotal.toLocaleString()} ETB</td>
                       <td className="py-3.5 px-4 text-right"><span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px]">Due Soon</span></td>
                     </tr>
                     <tr>
-                      <td className="py-3.5 px-4 font-black text-slate-900">🍏 የፍራፍሬና ማሸጊያ ግዢዎች (Fruit Purchases)</td>
+                      <td className="py-3.5 px-4 font-black text-zinc-900"> የፍራፍሬና ማሸጊያ ግዢዎች (Fruit Purchases)</td>
                       <td className="py-3.5 px-4">{unpaidFruitTotal.toLocaleString()} ETB</td>
-                      <td className="py-3.5 px-4 text-emerald-700">{actualExpenses.filter(e => e.category === 'Ingredients').reduce((s, e) => s + e.amount, 0).toLocaleString()} ETB</td>
-                      <td className="py-3.5 px-4 text-slate-700">-{unpaidFruitTotal.toLocaleString()} ETB</td>
-                      <td className="py-3.5 px-4 text-right"><span className="px-2 py-0.5 rounded-full bg-teal-100 text-teal-800 text-[10px]">Active</span></td>
+                      <td className="py-3.5 px-4 text-zinc-950">{actualExpenses.filter(e => e.category === 'Ingredients').reduce((s, e) => s + e.amount, 0).toLocaleString()} ETB</td>
+                      <td className="py-3.5 px-4 text-zinc-700">-{unpaidFruitTotal.toLocaleString()} ETB</td>
+                      <td className="py-3.5 px-4 text-right"><span className="px-2 py-0.5 rounded-full bg-zinc-100 text-zinc-950 text-[10px]">Active</span></td>
                     </tr>
                     <tr>
-                      <td className="py-3.5 px-4 font-black text-slate-900">👥 የሰራተኞች ደመወዝ (Staff Salaries)</td>
+                      <td className="py-3.5 px-4 font-black text-zinc-900"> የሰራተኞች ደመወዝ (Staff Salaries)</td>
                       <td className="py-3.5 px-4">{unpaidSalariesTotal.toLocaleString()} ETB</td>
-                      <td className="py-3.5 px-4 text-emerald-700">0 ETB</td>
+                      <td className="py-3.5 px-4 text-zinc-950">0 ETB</td>
                       <td className="py-3.5 px-4 text-rose-600">-{unpaidSalariesTotal.toLocaleString()} ETB</td>
-                      <td className="py-3.5 px-4 text-right"><span className="px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-800 text-[10px]">Due ኅዳር 22</span></td>
+                      <td className="py-3.5 px-4 text-right"><span className="px-2 py-0.5 rounded-full bg-zinc-100 text-zinc-950 text-[10px]">Due ኅዳር 22</span></td>
                     </tr>
                     <tr>
-                      <td className="py-3.5 px-4 font-black text-slate-900">⚡ ዕለታዊ ያልታቀዱ ወጪዎች (Unplanned / Running)</td>
+                      <td className="py-3.5 px-4 font-black text-zinc-900"> ዕለታዊ ያልታቀዱ ወጪዎች (Unplanned / Running)</td>
                       <td className="py-3.5 px-4">—</td>
                       <td className="py-3.5 px-4 text-rose-600">{actualExpenses.filter(e => !e.linkedPlan || e.linkedPlan === 'One-Tap Preset').reduce((s, e) => s + e.amount, 0).toLocaleString()} ETB</td>
-                      <td className="py-3.5 px-4 text-slate-500">—</td>
-                      <td className="py-3.5 px-4 text-right"><span className="px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 text-[10px]">Tracked</span></td>
+                      <td className="py-3.5 px-4 text-zinc-500">—</td>
+                      <td className="py-3.5 px-4 text-right"><span className="px-2 py-0.5 rounded-full bg-zinc-100 text-zinc-700 text-[10px]">Tracked</span></td>
                     </tr>
                   </tbody>
                 </table>
@@ -2730,17 +2710,17 @@ export default function BusinessManagement({
 
           {/* REPORT SUB 2: ORDERS AUDIT LOG */}
           {reportsSubTab === 'audit' && (
-            <div className="bg-white rounded-3xl border border-slate-200/80 shadow-sm p-5 space-y-4">
+            <div className="bg-white rounded-lg border border-zinc-200/80  p-5 space-y-4">
               <div className="flex items-center justify-between">
                 <div>
-                  <h3 className="font-black text-base text-slate-900">የትዕዛዞች ኦዲት መዝገብ (Orders Audit Log)</h3>
-                  <p className="text-xs text-slate-400 font-bold mt-0.5">በኩሽና ፖስ ሲስተም የተመዘገቡ ሙሉ ትዕዛዞች</p>
+                  <h3 className="font-black text-base text-zinc-900">የትዕዛዞች ኦዲት መዝገብ (Orders Audit Log)</h3>
+                  <p className="text-xs text-zinc-400 font-bold mt-0.5">በኩሽና ፖስ ሲስተም የተመዘገቡ ሙሉ ትዕዛዞች</p>
                 </div>
                 {onSwitchToOrdersLog && (
                   <button
                     type="button"
                     onClick={onSwitchToOrdersLog}
-                    className="px-3.5 py-1.5 bg-slate-900 text-white font-black text-xs rounded-xl"
+                    className="px-3.5 py-1.5 bg-zinc-900 text-white font-black text-xs rounded-md"
                   >
                     ሙሉ ኦዲት ማሳያ →
                   </button>
@@ -2748,13 +2728,13 @@ export default function BusinessManagement({
               </div>
 
               {orders.length === 0 ? (
-                <div className="text-center py-10 text-slate-400 font-bold text-xs">
+                <div className="text-center py-10 text-zinc-400 font-bold text-xs">
                   እስካሁን የተመዘገበ ትዕዛዝ የለም (No orders logged yet)
                 </div>
               ) : (
                 <div className="overflow-x-auto">
                   <table className="w-full text-left text-xs">
-                    <thead className="bg-slate-50 text-slate-500 font-black border-b border-slate-200/60">
+                    <thead className="bg-zinc-50 text-zinc-500 font-black border-b border-zinc-200/60">
                       <tr>
                         <th className="py-3 px-4">ቀን (Date)</th>
                         <th className="py-3 px-4">የምግብ ዝርዝር (Food)</th>
@@ -2763,14 +2743,14 @@ export default function BusinessManagement({
                         <th className="py-3 px-4">ዋጋ (Amount)</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-slate-100 font-bold text-slate-700">
+                    <tbody className="divide-y divide-zinc-100 font-bold text-zinc-700">
                       {orders.slice(0, 10).map((ord, idx) => (
                         <tr key={ord.id || idx}>
                           <td className="py-3 px-4">{ord.ethiopianDate || toEthiopianShortDate(ord.createdAt)}</td>
-                          <td className="py-3 px-4 font-black text-slate-900">{ord.foodSummary || (ord.items && ord.items.map(i => `${i.qty}x ${i.name}`).join(', '))}</td>
+                          <td className="py-3 px-4 font-black text-zinc-900">{ord.foodSummary || (ord.items && ord.items.map(i => `${i.qty}x ${i.name}`).join(', '))}</td>
                           <td className="py-3 px-4">{ord.shiftType || 'Day Shift'}</td>
                           <td className="py-3 px-4">{ord.waiterName || 'Staff'}</td>
-                          <td className="py-3 px-4 font-black text-emerald-700">{(ord.totalAmount || 0).toLocaleString()} ETB</td>
+                          <td className="py-3 px-4 font-black text-zinc-950">{(ord.totalAmount || 0).toLocaleString()} ETB</td>
                         </tr>
                       ))}
                     </tbody>
@@ -2782,16 +2762,16 @@ export default function BusinessManagement({
 
           {/* REPORT SUB 3: DAY CLOSES HISTORY */}
           {reportsSubTab === 'closes' && (
-            <div className="bg-white rounded-3xl border border-slate-200/80 shadow-sm p-5 space-y-4">
+            <div className="bg-white rounded-lg border border-zinc-200/80  p-5 space-y-4">
               <div className="flex items-center justify-between">
                 <div>
-                  <h3 className="font-black text-base text-slate-900">የቀን መዝጊያዎች ታሪክ (Day Closes History)</h3>
-                  <p className="text-xs text-slate-400 font-bold mt-0.5">ዕለታዊ የካዝና ጥሬ ገንዘብ ፍተሻና የልዩነት መዝገብ</p>
+                  <h3 className="font-black text-base text-zinc-900">የቀን መዝጊያዎች ታሪክ (Day Closes History)</h3>
+                  <p className="text-xs text-zinc-400 font-bold mt-0.5">ዕለታዊ የካዝና ጥሬ ገንዘብ ፍተሻና የልዩነት መዝገብ</p>
                 </div>
                 <button
                   type="button"
                   onClick={() => setShowCloseDayModal(true)}
-                  className="px-3.5 py-1.5 bg-slate-900 text-white font-black text-xs rounded-xl"
+                  className="px-3.5 py-1.5 bg-zinc-900 text-white font-black text-xs rounded-md"
                 >
                   + የዛሬውን ቀን ዝጋ
                 </button>
@@ -2799,7 +2779,7 @@ export default function BusinessManagement({
 
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs">
-                  <thead className="bg-slate-50 text-slate-500 font-black border-b border-slate-200/60">
+                  <thead className="bg-zinc-50 text-zinc-500 font-black border-b border-zinc-200/60">
                     <tr>
                       <th className="py-3 px-4">ቀን (Date)</th>
                       <th className="py-3 px-4">የተገመተ ገንዘብ (Expected)</th>
@@ -2808,20 +2788,20 @@ export default function BusinessManagement({
                       <th className="py-3 px-4">ማስታወሻ (Note)</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100 font-bold text-slate-700">
+                  <tbody className="divide-y divide-zinc-100 font-bold text-zinc-700">
                     {dayCloses.map(dc => (
                       <tr key={dc.id}>
                         <td className="py-3 px-4 font-black">{toEthiopianShortDate(dc.date)}</td>
                         <td className="py-3 px-4">{dc.expectedCash.toLocaleString()} ETB</td>
-                        <td className="py-3 px-4 font-black text-slate-900">{dc.countedCash.toLocaleString()} ETB</td>
+                        <td className="py-3 px-4 font-black text-zinc-900">{dc.countedCash.toLocaleString()} ETB</td>
                         <td className="py-3 px-4">
                           <span className={`font-black px-2 py-0.5 rounded-full text-[10px] ${
-                            dc.difference === 0 ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-700'
+                            dc.difference === 0 ? 'bg-zinc-100 text-zinc-950' : 'bg-rose-100 text-rose-700'
                           }`}>
                             {dc.difference === 0 ? '0 ETB (Matched)' : `${dc.difference} ETB`}
                           </span>
                         </td>
-                        <td className="py-3 px-4 text-slate-500">{dc.note}</td>
+                        <td className="py-3 px-4 text-zinc-500">{dc.note}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -2837,12 +2817,12 @@ export default function BusinessManagement({
       {/* PRE-FILLED CONFIRMATION PAYMENT SHEET (TAP, CHECK, CONFIRM)   */}
       {/* ============================================================== */}
       {activePaymentSheet && (
-        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in">
-          <div className="bg-white rounded-3xl p-6 max-w-md w-full shadow-2xl border border-slate-200 space-y-4">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+        <div className="fixed inset-0 z-50 bg-zinc-900/60  flex items-center justify-center p-4 animate-in fade-in">
+          <div className="bg-white rounded-lg p-6 max-w-md w-full  border border-zinc-200 space-y-4">
+            <div className="flex items-center justify-between border-b border-zinc-100 pb-3">
               <div className="flex items-center gap-2">
-                <span className="text-xl">💳</span>
-                <h3 className="font-black text-sm text-slate-900">
+                <span className="text-xl"></span>
+                <h3 className="font-black text-sm text-zinc-900">
                   {activePaymentSheet.type === 'bill' && 'የቢል ክፍያ ማረጋገጫ (Confirm Bill Payment)'}
                   {activePaymentSheet.type === 'fruit' && 'የፍራፍሬ ግዢ መቀበያ ማረጋገጫ (Confirm Fruit Delivery)'}
                   {activePaymentSheet.type === 'salary' && 'የደመወዝ ክፍያ ማረጋገጫ (Confirm Salary Payout)'}
@@ -2851,7 +2831,7 @@ export default function BusinessManagement({
               <button 
                 type="button" 
                 onClick={() => setActivePaymentSheet(null)}
-                className="text-slate-400 hover:text-slate-600"
+                className="text-zinc-400 hover:text-zinc-600"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -2859,12 +2839,12 @@ export default function BusinessManagement({
 
             <div className="space-y-3 text-xs">
               <div>
-                <label className="font-black text-slate-700 block mb-1">የክፍያው ስም (Item):</label>
+                <label className="font-black text-zinc-700 block mb-1">የክፍያው ስም (Item):</label>
                 <input
                   type="text"
                   disabled
                   value={activePaymentSheet.item.name || activePaymentSheet.item.itemName || activePaymentSheet.item.employeeName}
-                  className="w-full bg-slate-100 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-800"
+                  className="w-full bg-zinc-100 border border-zinc-200 rounded-md px-3 py-2 text-xs font-bold text-zinc-800"
                 />
               </div>
 
@@ -2872,21 +2852,21 @@ export default function BusinessManagement({
               {activePaymentSheet.type === 'fruit' && (
                 <div className="grid grid-cols-2 gap-2">
                   <div>
-                    <label className="font-black text-slate-700 block mb-1">የደረሰ ብዛት (Qty Received):</label>
+                    <label className="font-black text-zinc-700 block mb-1">የደረሰ ብዛት (Qty Received):</label>
                     <input
                       type="number"
                       value={activePaymentSheet.qty || ''}
                       onChange={(e) => setActivePaymentSheet({ ...activePaymentSheet, qty: e.target.value })}
-                      className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-800 outline-none focus:ring-2 focus:ring-emerald-500"
+                      className="w-full bg-zinc-50 border border-zinc-200 rounded-md px-3 py-2 text-xs font-bold text-zinc-800 outline-none focus:ring-2 focus:ring-zinc-500"
                     />
                   </div>
                   <div>
-                    <label className="font-black text-slate-700 block mb-1">ዋጋ በኪሎ/ቁራጭ (Unit Price):</label>
+                    <label className="font-black text-zinc-700 block mb-1">ዋጋ በኪሎ/ቁራጭ (Unit Price):</label>
                     <input
                       type="number"
                       value={activePaymentSheet.unitPrice || ''}
                       onChange={(e) => setActivePaymentSheet({ ...activePaymentSheet, unitPrice: e.target.value })}
-                      className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-800 outline-none focus:ring-2 focus:ring-emerald-500"
+                      className="w-full bg-zinc-50 border border-zinc-200 rounded-md px-3 py-2 text-xs font-bold text-zinc-800 outline-none focus:ring-2 focus:ring-zinc-500"
                     />
                   </div>
                 </div>
@@ -2894,36 +2874,36 @@ export default function BusinessManagement({
 
               <div className="grid grid-cols-2 gap-2">
                 <div>
-                  <label className="font-black text-slate-700 block mb-1">የሚከፈል መጠን (Amount ETB):</label>
+                  <label className="font-black text-zinc-700 block mb-1">የሚከፈል መጠን (Amount ETB):</label>
                   <input
                     type="number"
                     value={activePaymentSheet.amount || ''}
                     onChange={(e) => setActivePaymentSheet({ ...activePaymentSheet, amount: e.target.value })}
-                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-800 outline-none focus:ring-2 focus:ring-emerald-500"
+                    className="w-full bg-zinc-50 border border-zinc-200 rounded-md px-3 py-2 text-xs font-bold text-zinc-800 outline-none focus:ring-2 focus:ring-zinc-500"
                   />
                 </div>
                 <div>
-                  <label className="font-black text-slate-700 block mb-1">የክፍያ ዘዴ (Method):</label>
+                  <label className="font-black text-zinc-700 block mb-1">የክፍያ ዘዴ (Method):</label>
                   <select
                     value={activePaymentSheet.paymentMethod || 'Cash'}
                     onChange={(e) => setActivePaymentSheet({ ...activePaymentSheet, paymentMethod: e.target.value })}
-                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-800 outline-none focus:ring-2 focus:ring-emerald-500"
+                    className="w-full bg-zinc-50 border border-zinc-200 rounded-md px-3 py-2 text-xs font-bold text-zinc-800 outline-none focus:ring-2 focus:ring-zinc-500"
                   >
-                    <option value="Cash">💵 ጥሬ ገንዘብ (Cash)</option>
-                    <option value="Telebirr">📱 ቴሌብር (Telebirr)</option>
-                    <option value="CBE Birr">🏦 ሲቢኢ ብር (CBE Birr)</option>
-                    <option value="Bank / Telebirr">💳 የባንክ ዝውውር (Bank)</option>
+                    <option value="Cash"> ጥሬ ገንዘብ (Cash)</option>
+                    <option value="Telebirr"> ቴሌብር (Telebirr)</option>
+                    <option value="CBE Birr"> ሲቢኢ ብር (CBE Birr)</option>
+                    <option value="Bank / Telebirr"> የባንክ ዝውውር (Bank)</option>
                   </select>
                 </div>
               </div>
 
               <div>
-                <label className="font-black text-slate-700 block mb-1">ቀን (Payment Date):</label>
+                <label className="font-black text-zinc-700 block mb-1">ቀን (Payment Date):</label>
                 <input
                   type="date"
                   value={activePaymentSheet.date || new Date().toISOString().split('T')[0]}
                   onChange={(e) => setActivePaymentSheet({ ...activePaymentSheet, date: e.target.value })}
-                  className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-800 outline-none focus:ring-2 focus:ring-emerald-500"
+                  className="w-full bg-zinc-50 border border-zinc-200 rounded-md px-3 py-2 text-xs font-bold text-zinc-800 outline-none focus:ring-2 focus:ring-zinc-500"
                 />
               </div>
 
@@ -2931,7 +2911,7 @@ export default function BusinessManagement({
                 <button
                   type="button"
                   onClick={() => setActivePaymentSheet(null)}
-                  className="w-1/2 py-2.5 rounded-xl border border-slate-200 hover:bg-slate-50 font-black text-slate-600 text-xs transition-all"
+                  className="w-1/2 py-2.5 rounded-md border border-zinc-200 hover:bg-zinc-50 font-black text-zinc-600 text-xs transition-all"
                 >
                   ሰርዝ (Cancel)
                 </button>
@@ -2939,7 +2919,7 @@ export default function BusinessManagement({
                   type="button"
                   disabled={isActionLocked}
                   onClick={handleConfirmPaymentSheet}
-                  className="w-1/2 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs rounded-xl shadow-md transition-all active:scale-95"
+                  className="w-1/2 py-2.5 bg-zinc-950 hover:bg-zinc-800 text-white font-black text-xs rounded-md  transition-all active:scale-95"
                 >
                   አረጋግጥ (Confirm)
                 </button>
@@ -2953,57 +2933,57 @@ export default function BusinessManagement({
       {/* CLOSE THE DAY MODAL (ቀኑን ዝጋ)                                  */}
       {/* ============================================================== */}
       {showCloseDayModal && (
-        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in">
-          <div className="bg-white rounded-3xl p-6 max-w-md w-full shadow-2xl border border-slate-200 space-y-4">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+        <div className="fixed inset-0 z-50 bg-zinc-900/60  flex items-center justify-center p-4 animate-in fade-in">
+          <div className="bg-white rounded-lg p-6 max-w-md w-full  border border-zinc-200 space-y-4">
+            <div className="flex items-center justify-between border-b border-zinc-100 pb-3">
               <div className="flex items-center gap-2">
-                <span className="text-xl">🌅</span>
-                <h3 className="font-black text-sm text-slate-900">የዕለቱ የካዝና ሂሳብ መዝጊያ (Close the Day)</h3>
+                <span className="text-xl"></span>
+                <h3 className="font-black text-sm text-zinc-900">የዕለቱ የካዝና ሂሳብ መዝጊያ (Close the Day)</h3>
               </div>
               <button 
                 type="button" 
                 onClick={() => setShowCloseDayModal(false)}
-                className="text-slate-400 hover:text-slate-600"
+                className="text-zinc-400 hover:text-zinc-600"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
             <div className="space-y-3 text-xs">
-              <div className="bg-slate-50 p-3.5 rounded-2xl border border-slate-200 space-y-1.5">
+              <div className="bg-zinc-50 p-3.5 rounded-md border border-zinc-200 space-y-1.5">
                 <div className="flex justify-between">
-                  <span className="text-slate-500 font-bold">የዛሬ ሽያጭ:</span>
-                  <span className="font-black text-slate-900">+{totalRealSales.toLocaleString()} ETB</span>
+                  <span className="text-zinc-500 font-bold">የዛሬ ሽያጭ:</span>
+                  <span className="font-black text-zinc-900">+{totalRealSales.toLocaleString()} ETB</span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-slate-500 font-bold">የዛሬ የወጡ ወጪዎች (Cash):</span>
+                  <span className="text-zinc-500 font-bold">የዛሬ የወጡ ወጪዎች (Cash):</span>
                   <span className="font-black text-rose-600">
                     -{actualExpenses.filter(e => e.date === new Date().toISOString().split('T')[0] && (e.paymentMethod === 'Cash' || !e.paymentMethod)).reduce((s, e) => s + e.amount, 0).toLocaleString()} ETB
                   </span>
                 </div>
-                <div className="border-t border-slate-200 pt-1.5 flex justify-between">
-                  <span className="text-slate-900 font-black">የሚጠበቅ የካዝና ጥሬ ገንዘብ:</span>
-                  <span className="font-black text-emerald-700 text-sm">{currentBalance.toLocaleString()} ETB</span>
+                <div className="border-t border-zinc-200 pt-1.5 flex justify-between">
+                  <span className="text-zinc-900 font-black">የሚጠበቅ የካዝና ጥሬ ገንዘብ:</span>
+                  <span className="font-black text-zinc-950 text-sm">{currentBalance.toLocaleString()} ETB</span>
                 </div>
               </div>
 
               <div>
-                <label className="font-black text-slate-700 block mb-1">የተቆጠረ ትክክለኛ ጥሬ ገንዘብ (Counted Cash):</label>
+                <label className="font-black text-zinc-700 block mb-1">የተቆጠረ ትክክለኛ ጥሬ ገንዘብ (Counted Cash):</label>
                 <input
                   type="number"
                   placeholder={currentBalance.toString()}
                   onChange={(e) => setFormInputs({ ...formInputs, countedCash: e.target.value })}
-                  className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-800 outline-none focus:ring-2 focus:ring-emerald-500"
+                  className="w-full bg-zinc-50 border border-zinc-200 rounded-md px-3 py-2 text-xs font-bold text-zinc-800 outline-none focus:ring-2 focus:ring-zinc-500"
                 />
               </div>
 
               <div>
-                <label className="font-black text-slate-700 block mb-1">ማስታወሻ / አስተያየት (Note):</label>
+                <label className="font-black text-zinc-700 block mb-1">ማስታወሻ / አስተያየት (Note):</label>
                 <input
                   type="text"
                   placeholder="ለምሳሌ፡ ጥሬ ገንዘቡ ሙሉ በሙሉ ተመጣጥኗል"
                   onChange={(e) => setFormInputs({ ...formInputs, closeNote: e.target.value })}
-                  className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-800 outline-none focus:ring-2 focus:ring-emerald-500"
+                  className="w-full bg-zinc-50 border border-zinc-200 rounded-md px-3 py-2 text-xs font-bold text-zinc-800 outline-none focus:ring-2 focus:ring-zinc-500"
                 />
               </div>
 
@@ -3011,14 +2991,14 @@ export default function BusinessManagement({
                 <button
                   type="button"
                   onClick={() => setShowCloseDayModal(false)}
-                  className="w-1/2 py-2.5 rounded-xl border border-slate-200 hover:bg-slate-50 font-black text-slate-600 text-xs transition-all"
+                  className="w-1/2 py-2.5 rounded-md border border-zinc-200 hover:bg-zinc-50 font-black text-zinc-600 text-xs transition-all"
                 >
                   ሰርዝ (Cancel)
                 </button>
                 <button
                   type="button"
                   onClick={() => handleSaveCloseDay(formInputs.countedCash || currentBalance, formInputs.closeNote)}
-                  className="w-1/2 py-2.5 bg-slate-900 hover:bg-slate-800 text-white font-black text-xs rounded-xl shadow-md transition-all active:scale-95"
+                  className="w-1/2 py-2.5 bg-zinc-900 hover:bg-zinc-800 text-white font-black text-xs rounded-md  transition-all active:scale-95"
                 >
                   መዝግብና ዝጋ (Save & Close)
                 </button>
@@ -3032,17 +3012,17 @@ export default function BusinessManagement({
       {/* SETTINGS MODAL (ቅንብሮች)                                       */}
       {/* ============================================================== */}
       {showSettingsModal && (
-        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in">
-          <div className="bg-white rounded-3xl p-6 max-w-md w-full shadow-2xl border border-slate-200 space-y-4">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+        <div className="fixed inset-0 z-50 bg-zinc-900/60  flex items-center justify-center p-4 animate-in fade-in">
+          <div className="bg-white rounded-lg p-6 max-w-md w-full  border border-zinc-200 space-y-4">
+            <div className="flex items-center justify-between border-b border-zinc-100 pb-3">
               <div className="flex items-center gap-2">
-                <Settings className="w-5 h-5 text-slate-900" />
-                <h3 className="font-black text-sm text-slate-900">የሲስተም ቅንብሮች (Settings)</h3>
+                <Settings className="w-5 h-5 text-zinc-900" />
+                <h3 className="font-black text-sm text-zinc-900">የሲስተም ቅንብሮች (Settings)</h3>
               </div>
               <button 
                 type="button" 
                 onClick={() => setShowSettingsModal(false)}
-                className="text-slate-400 hover:text-slate-600"
+                className="text-zinc-400 hover:text-zinc-600"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -3050,36 +3030,36 @@ export default function BusinessManagement({
 
             <div className="space-y-3 text-xs">
               <div>
-                <label className="font-black text-slate-700 block mb-1">የመነሻ የካዝና ጥሬ ገንዘብ (Opening Cash ETB):</label>
+                <label className="font-black text-zinc-700 block mb-1">የመነሻ የካዝና ጥሬ ገንዘብ (Opening Cash ETB):</label>
                 <input
                   type="number"
                   value={openingBalance}
                   onChange={(e) => setOpeningBalance(Number(e.target.value) || 0)}
-                  className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-800 outline-none focus:ring-2 focus:ring-emerald-500"
+                  className="w-full bg-zinc-50 border border-zinc-200 rounded-md px-3 py-2 text-xs font-bold text-zinc-800 outline-none focus:ring-2 focus:ring-zinc-500"
                 />
               </div>
 
               <div>
-                <label className="font-black text-slate-700 block mb-1">የወሩ የታቀደ የሽያጭ ግብ (Monthly Revenue Target ETB):</label>
+                <label className="font-black text-zinc-700 block mb-1">የወሩ የታቀደ የሽያጭ ግብ (Monthly Revenue Target ETB):</label>
                 <input
                   type="number"
                   value={expectedMonthlyIncome}
                   onChange={(e) => setExpectedMonthlyIncome(Number(e.target.value) || 0)}
-                  className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-800 outline-none focus:ring-2 focus:ring-emerald-500"
+                  className="w-full bg-zinc-50 border border-zinc-200 rounded-md px-3 py-2 text-xs font-bold text-zinc-800 outline-none focus:ring-2 focus:ring-zinc-500"
                 />
               </div>
 
-              <div className="pt-2 border-t border-slate-100 space-y-2.5">
-                <h4 className="font-black text-xs text-slate-900 flex items-center justify-between">
+              <div className="pt-2 border-t border-zinc-100 space-y-2.5">
+                <h4 className="font-black text-xs text-zinc-900 flex items-center justify-between">
                   <span>የዳታ አያያዝና ማጽጃ (Data & Clear Controls):</span>
-                  <span className="text-[10px] text-slate-400 font-bold">እርምጃዎች</span>
+                  <span className="text-[10px] text-zinc-400 font-bold">እርምጃዎች</span>
                 </h4>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                   <button
                     type="button"
                     onClick={handleClearAllExpenses}
-                    className="py-2 px-3 bg-rose-50 hover:bg-rose-100 active:scale-95 text-rose-800 border border-rose-200 font-black text-xs rounded-xl flex items-center justify-center gap-1.5 transition-all"
+                    className="py-2 px-3 bg-rose-50 hover:bg-rose-100 active:scale-95 text-rose-800 border border-rose-200 font-black text-xs rounded-md flex items-center justify-center gap-1.5 transition-all"
                   >
                     <Trash2 className="w-3.5 h-3.5 text-rose-600" />
                     <span>ወጪዎችን አጽዳ ({actualExpenses.length})</span>
@@ -3088,7 +3068,7 @@ export default function BusinessManagement({
                   <button
                     type="button"
                     onClick={handleClearAllOrders}
-                    className="py-2 px-3 bg-amber-50 hover:bg-amber-100 active:scale-95 text-amber-800 border border-amber-200 font-black text-xs rounded-xl flex items-center justify-center gap-1.5 transition-all"
+                    className="py-2 px-3 bg-amber-50 hover:bg-amber-100 active:scale-95 text-amber-800 border border-amber-200 font-black text-xs rounded-md flex items-center justify-center gap-1.5 transition-all"
                   >
                     <Trash2 className="w-3.5 h-3.5 text-amber-600" />
                     <span>ትዕዛዞችን አጽዳ ({orders.length})</span>
@@ -3097,18 +3077,18 @@ export default function BusinessManagement({
                   <button
                     type="button"
                     onClick={handleClearAllPlans}
-                    className="py-2 px-3 bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-800 border border-slate-200 font-black text-xs rounded-xl flex items-center justify-center gap-1.5 transition-all"
+                    className="py-2 px-3 bg-zinc-100 hover:bg-zinc-200 active:scale-95 text-zinc-800 border border-zinc-200 font-black text-xs rounded-md flex items-center justify-center gap-1.5 transition-all"
                   >
-                    <Trash2 className="w-3.5 h-3.5 text-slate-600" />
+                    <Trash2 className="w-3.5 h-3.5 text-zinc-600" />
                     <span>እቅዶችን አጽዳ (Clear Plans)</span>
                   </button>
 
                   <button
                     type="button"
                     onClick={handleRestoreDefaults}
-                    className="py-2 px-3 bg-blue-50 hover:bg-blue-100 active:scale-95 text-blue-800 border border-blue-200 font-black text-xs rounded-xl flex items-center justify-center gap-1.5 transition-all"
+                    className="py-2 px-3 bg-zinc-100 hover:bg-zinc-100 active:scale-95 text-zinc-950 border border-zinc-200 font-black text-xs rounded-md flex items-center justify-center gap-1.5 transition-all"
                   >
-                    <RotateCcw className="w-3.5 h-3.5 text-blue-600" />
+                    <RotateCcw className="w-3.5 h-3.5 text-zinc-950" />
                     <span>መደበኛ እቅዶች መልስ</span>
                   </button>
                 </div>
@@ -3116,16 +3096,16 @@ export default function BusinessManagement({
                 <button
                   type="button"
                   onClick={handleFullSystemReset}
-                  className="w-full py-2.5 bg-red-600 hover:bg-red-700 active:scale-95 text-white font-black text-xs rounded-xl flex items-center justify-center gap-1.5 transition-all shadow-sm shadow-red-700/20"
+                  className="w-full py-2.5 bg-red-600 hover:bg-red-700 active:scale-95 text-white font-black text-xs rounded-md flex items-center justify-center gap-1.5 transition-all  shadow-red-700/20"
                 >
                   <Trash2 className="w-3.5 h-3.5" />
-                  <span>⚠️ መላውን ዳታ ሙሉ በሙሉ አጽዳ (Full System Wipe)</span>
+                  <span> መላውን ዳታ ሙሉ በሙሉ አጽዳ (Full System Wipe)</span>
                 </button>
 
                 <button
                   type="button"
                   onClick={handleDownloadAllData}
-                  className="w-full py-2 bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border border-emerald-200 font-black text-xs rounded-xl flex items-center justify-center gap-1.5 transition-all"
+                  className="w-full py-2 bg-zinc-100 hover:bg-zinc-100 text-zinc-950 border border-zinc-200 font-black text-xs rounded-md flex items-center justify-center gap-1.5 transition-all"
                 >
                   <Download className="w-3.5 h-3.5" />
                   <span>ሁሉንም መረጃ በኤክሴል አውርድ (Download Everything CSV)</span>
@@ -3136,7 +3116,7 @@ export default function BusinessManagement({
                 <button
                   type="button"
                   onClick={() => setShowSettingsModal(false)}
-                  className="w-full py-2.5 bg-slate-900 text-white font-black text-xs rounded-xl"
+                  className="w-full py-2.5 bg-zinc-900 text-white font-black text-xs rounded-md"
                 >
                   ቅንብሮችን ዝጋ (Done)
                 </button>
@@ -3150,10 +3130,10 @@ export default function BusinessManagement({
       {/* DRILL-DOWN MODAL FOR 4 HERO KPI CARDS                          */}
       {/* ============================================================== */}
       {activeDrillDown && (
-        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in">
-          <div className="bg-white rounded-3xl p-6 max-w-lg w-full shadow-2xl border border-slate-200 space-y-4 max-h-[85vh] overflow-y-auto">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-              <h3 className="font-black text-sm text-slate-900">
+        <div className="fixed inset-0 z-50 bg-zinc-900/60  flex items-center justify-center p-4 animate-in fade-in">
+          <div className="bg-white rounded-lg p-6 max-w-lg w-full  border border-zinc-200 space-y-4 max-h-[85vh] overflow-y-auto">
+            <div className="flex items-center justify-between border-b border-zinc-100 pb-3">
+              <h3 className="font-black text-sm text-zinc-900">
                 {activeDrillDown === 'balance' && 'የአሁን ጥሬ ገንዘብ ስሌት ዝርዝር (Current Balance Breakdown)'}
                 {activeDrillDown === 'planned' && 'የታቀዱ ወጪዎች ሙሉ ዝርዝር (Planned Expenses Breakdown)'}
                 {activeDrillDown === 'expected' && 'የሚጠበቅ ገቢ ትንበያ (Expected Income Breakdown)'}
@@ -3162,7 +3142,7 @@ export default function BusinessManagement({
               <button 
                 type="button" 
                 onClick={() => setActiveDrillDown(null)}
-                className="text-slate-400 hover:text-slate-600"
+                className="text-zinc-400 hover:text-zinc-600"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -3171,40 +3151,40 @@ export default function BusinessManagement({
             <div className="space-y-3 text-xs">
               {activeDrillDown === 'balance' && (
                 <div className="space-y-2">
-                  <div className="flex justify-between py-1.5 border-b border-slate-100 font-bold">
+                  <div className="flex justify-between py-1.5 border-b border-zinc-100 font-bold">
                     <span>የመነሻ ጥሬ ገንዘብ (Opening Cash):</span>
-                    <span className="font-black text-slate-900">+{openingBalance.toLocaleString()} ETB</span>
+                    <span className="font-black text-zinc-900">+{openingBalance.toLocaleString()} ETB</span>
                   </div>
-                  <div className="flex justify-between py-1.5 border-b border-slate-100 font-bold">
+                  <div className="flex justify-between py-1.5 border-b border-zinc-100 font-bold">
                     <span>ጠቅላላ የኩሽና ሽያጭ (Total Real POS Sales):</span>
-                    <span className="font-black text-emerald-700">+{totalRealSales.toLocaleString()} ETB</span>
+                    <span className="font-black text-zinc-950">+{totalRealSales.toLocaleString()} ETB</span>
                   </div>
-                  <div className="flex justify-between py-1.5 border-b border-slate-100 font-bold">
+                  <div className="flex justify-between py-1.5 border-b border-zinc-100 font-bold">
                     <span>ጠቅላላ የወጡ እውነተኛ ወጪዎች (Actual Expenses):</span>
                     <span className="font-black text-rose-600">-{totalActualExpenses.toLocaleString()} ETB</span>
                   </div>
-                  <div className="flex justify-between py-2 bg-slate-50 px-3 rounded-xl font-black text-sm">
+                  <div className="flex justify-between py-2 bg-zinc-50 px-3 rounded-md font-black text-sm">
                     <span>የአሁን ጥሬ ገንዘብ ሚዛን (Current Balance):</span>
-                    <span className="text-emerald-700">{currentBalance.toLocaleString()} ETB</span>
+                    <span className="text-zinc-950">{currentBalance.toLocaleString()} ETB</span>
                   </div>
                 </div>
               )}
 
               {activeDrillDown === 'planned' && (
                 <div className="space-y-2">
-                  <div className="flex justify-between py-1.5 border-b border-slate-100 font-bold">
+                  <div className="flex justify-between py-1.5 border-b border-zinc-100 font-bold">
                     <span>ያልተከፈሉ ወርሃዊ ቢሎች (Unpaid Bills):</span>
-                    <span className="font-black text-slate-900">{unpaidRecurringTotal.toLocaleString()} ETB</span>
+                    <span className="font-black text-zinc-900">{unpaidRecurringTotal.toLocaleString()} ETB</span>
                   </div>
-                  <div className="flex justify-between py-1.5 border-b border-slate-100 font-bold">
+                  <div className="flex justify-between py-1.5 border-b border-zinc-100 font-bold">
                     <span>ያልተረከቡ የፍራፍሬ ግዢዎች (Pending Fruit):</span>
-                    <span className="font-black text-slate-900">{unpaidFruitTotal.toLocaleString()} ETB</span>
+                    <span className="font-black text-zinc-900">{unpaidFruitTotal.toLocaleString()} ETB</span>
                   </div>
-                  <div className="flex justify-between py-1.5 border-b border-slate-100 font-bold">
+                  <div className="flex justify-between py-1.5 border-b border-zinc-100 font-bold">
                     <span>ያልተከፈሉ የሰራተኞች ደመወዝ (Pending Salaries):</span>
-                    <span className="font-black text-slate-900">{unpaidSalariesTotal.toLocaleString()} ETB</span>
+                    <span className="font-black text-zinc-900">{unpaidSalariesTotal.toLocaleString()} ETB</span>
                   </div>
-                  <div className="flex justify-between py-2 bg-rose-50 px-3 rounded-xl font-black text-sm">
+                  <div className="flex justify-between py-2 bg-rose-50 px-3 rounded-md font-black text-sm">
                     <span>ጠቅላላ የታቀዱ ወጪዎች ድምር:</span>
                     <span className="text-rose-600">{totalPlannedExpenses.toLocaleString()} ETB</span>
                   </div>
@@ -3213,38 +3193,38 @@ export default function BusinessManagement({
 
               {activeDrillDown === 'expected' && (
                 <div className="space-y-2">
-                  <div className="flex justify-between py-1.5 border-b border-slate-100 font-bold">
+                  <div className="flex justify-between py-1.5 border-b border-zinc-100 font-bold">
                     <span>የወሩ ጠቅላላ የሽያጭ ዒላማ (Monthly Revenue Target):</span>
-                    <span className="font-black text-slate-900">{expectedMonthlyIncome.toLocaleString()} ETB</span>
+                    <span className="font-black text-zinc-900">{expectedMonthlyIncome.toLocaleString()} ETB</span>
                   </div>
-                  <div className="flex justify-between py-1.5 border-b border-slate-100 font-bold">
+                  <div className="flex justify-between py-1.5 border-b border-zinc-100 font-bold">
                     <span>እስካሁን የተከናወነ ሽያጭ (Sales so far):</span>
-                    <span className="font-black text-emerald-700">-{totalRealSales.toLocaleString()} ETB</span>
+                    <span className="font-black text-zinc-950">-{totalRealSales.toLocaleString()} ETB</span>
                   </div>
-                  <div className="flex justify-between py-2 bg-teal-50 px-3 rounded-xl font-black text-sm">
+                  <div className="flex justify-between py-2 bg-zinc-100 px-3 rounded-md font-black text-sm">
                     <span>ቀሪ የሚጠበቅ ሽያጭ (Remaining Target to be Sold):</span>
-                    <span className="text-teal-800">{remainingExpectedIncome.toLocaleString()} ETB</span>
+                    <span className="text-zinc-950">{remainingExpectedIncome.toLocaleString()} ETB</span>
                   </div>
                 </div>
               )}
 
               {activeDrillDown === 'projected' && (
                 <div className="space-y-2">
-                  <div className="flex justify-between py-1.5 border-b border-slate-100 font-bold">
+                  <div className="flex justify-between py-1.5 border-b border-zinc-100 font-bold">
                     <span>የአሁን ጥሬ ገንዘብ (Current Balance):</span>
-                    <span className="font-black text-slate-900">{currentBalance.toLocaleString()} ETB</span>
+                    <span className="font-black text-zinc-900">{currentBalance.toLocaleString()} ETB</span>
                   </div>
-                  <div className="flex justify-between py-1.5 border-b border-slate-100 font-bold">
+                  <div className="flex justify-between py-1.5 border-b border-zinc-100 font-bold">
                     <span>የሚጠበቅ ገቢ (Expected Income Forecast):</span>
-                    <span className="font-black text-teal-700">+{remainingExpectedIncome.toLocaleString()} ETB</span>
+                    <span className="font-black text-zinc-950">+{remainingExpectedIncome.toLocaleString()} ETB</span>
                   </div>
-                  <div className="flex justify-between py-1.5 border-b border-slate-100 font-bold">
+                  <div className="flex justify-between py-1.5 border-b border-zinc-100 font-bold">
                     <span>የታቀዱ ወጪዎች (Planned Expenses):</span>
                     <span className="font-black text-rose-600">-{totalPlannedExpenses.toLocaleString()} ETB</span>
                   </div>
-                  <div className="flex justify-between py-2 bg-slate-950 text-white px-3 rounded-xl font-black text-sm">
+                  <div className="flex justify-between py-2 bg-zinc-950 text-white px-3 rounded-md font-black text-sm">
                     <span className="text-amber-300">የተገመተ የወሩ መጨረሻ ትርፍ:</span>
-                    <span className="text-emerald-400">{projectedRemaining.toLocaleString()} ETB</span>
+                    <span className="text-zinc-700">{projectedRemaining.toLocaleString()} ETB</span>
                   </div>
                 </div>
               )}
@@ -3258,54 +3238,59 @@ export default function BusinessManagement({
       {/* ============================================================== */}
       {activeQuickAddModal === 'expense' && (() => {
         const currentDateIso = formInputs.date || toLocalIsoDate(new Date());
-        const currentAmount = Number(formInputs.amount) || 0;
+        const qtyVal = Number(formInputs.qty) || 0;
+        const unitPriceVal = Number(formInputs.unitPrice) || 0;
+        const laborVal = Number(formInputs.laborAmount) || 0;
+        const hasQtyCalc = qtyVal > 0 && unitPriceVal > 0;
+        const currentAmount = hasQtyCalc ? qtyVal * unitPriceVal : (Number(formInputs.amount) || 0);
+        const grandTotal = currentAmount + laborVal;
         const quickSuggestions = [
-          { label: 'በረዶ', title: 'የበረዶ ግዢ', cat: 'Ingredients', emoji: '🧊' },
-          { label: 'ሎሚ', title: 'የሎሚ ግዢ', cat: 'Ingredients', emoji: '🍋' },
-          { label: 'ወተት', title: 'የወተት ግዢ', cat: 'Ingredients', emoji: '🥛' },
-          { label: 'አቮካዶ', title: 'የአቮካዶ ግዢ', cat: 'Ingredients', emoji: '🥑' },
-          { label: 'ታክሲ', title: 'ታክሲና ትራንስፖርት', cat: 'Transport', emoji: '🚕' },
-          { label: 'ጽዳት', title: 'ሳሙናና ጽዳት', cat: 'Maintenance', emoji: '🧹' },
-          { label: 'ማሸጊያ', title: 'ኩባያና ማሸጊያ', cat: 'Supplies', emoji: '📦' },
-          { label: 'ምሳ', title: 'የሰራተኛ ምሳ', cat: 'Salary', emoji: '🍲' }
+          { label: 'በረዶ', title: 'የበረዶ ግዢ', cat: 'Ingredients', emoji: '' },
+          { label: 'ሎሚ', title: 'የሎሚ ግዢ', cat: 'Ingredients', emoji: '' },
+          { label: 'ወተት', title: 'የወተት ግዢ', cat: 'Ingredients', emoji: '' },
+          { label: 'አቮካዶ', title: 'የአቮካዶ ግዢ', cat: 'Ingredients', emoji: '' },
+          { label: 'ታክሲ', title: 'ታክሲና ትራንስፖርት', cat: 'Transport', emoji: '' },
+          { label: 'ጽዳት', title: 'ሳሙናና ጽዳት', cat: 'Maintenance', emoji: '' },
+          { label: 'ማሸጊያ', title: 'ኩባያና ማሸጊያ', cat: 'Supplies', emoji: '' },
+          { label: 'ምሳ', title: 'የሰራተኛ ምሳ', cat: 'Salary', emoji: '' }
         ];
         const categories = [
-          { id: 'Ingredients', label: 'ፍራፍሬ / ግብአት', emoji: '🥑' },
-          { id: 'Transport', label: 'ትራንስፖርት', emoji: '🚕' },
-          { id: 'Maintenance', label: 'ጽዳትና ጥገና', emoji: '🧹' },
-          { id: 'Supplies', label: 'ማሸጊያ', emoji: '📦' },
-          { id: 'Utilities', label: 'መብራት / ውሃ', emoji: '⚡' },
-          { id: 'Rent', label: 'የቤት ኪራይ', emoji: '🏢' },
-          { id: 'Salary', label: 'ደመወዝ / አበል', emoji: '👥' },
-          { id: 'General', label: 'ጠቅላላ ወጪ', emoji: '✨' }
+          { id: 'Ingredients', label: 'ፍራፍሬ / ግብአት', emoji: '' },
+          { id: 'Transport', label: 'ትራንስፖርት', emoji: '' },
+          { id: 'Maintenance', label: 'ጽዳትና ጥገና', emoji: '' },
+          { id: 'Supplies', label: 'ማሸጊያ', emoji: '' },
+          { id: 'Utilities', label: 'መብራት / ውሃ', emoji: '' },
+          { id: 'Rent', label: 'የቤት ኪራይ', emoji: '' },
+          { id: 'Salary', label: 'ደመወዝ / አበል', emoji: '' },
+          { id: 'General', label: 'ጠቅላላ ወጪ', emoji: '' }
         ];
         const paymentMethods = [
-          { id: 'Cash', label: 'ጥሬ ገንዘብ', sub: 'Cash', emoji: '💵' },
-          { id: 'Telebirr', label: 'ቴሌብር', sub: 'Telebirr', emoji: '📱' },
-          { id: 'CBE Birr', label: 'ሲቢኢ ብር', sub: 'CBE', emoji: '🏦' },
-          { id: 'Bank / Telebirr', label: 'ባንክ ዝውውር', sub: 'Transfer', emoji: '💳' }
+          { id: 'Cash', label: 'ጥሬ ገንዘብ', sub: 'Cash', emoji: '' },
+          { id: 'Telebirr', label: 'ቴሌብር', sub: 'Telebirr', emoji: '' },
+          { id: 'CBE Birr', label: 'ሲቢኢ ብር', sub: 'CBE', emoji: '' },
+          { id: 'Bank / Telebirr', label: 'ባንክ ዝውውር', sub: 'Transfer', emoji: '' }
         ];
 
         return (
           <div
-            className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4 animate-in fade-in"
+            className="fixed inset-0 z-50 bg-zinc-950/70  flex items-end sm:items-center justify-center p-0 sm:p-4 animate-in fade-in"
             onClick={() => setActiveQuickAddModal(null)}
           >
             <div
               onClick={(e) => e.stopPropagation()}
-              className="bg-white rounded-t-3xl sm:rounded-3xl max-w-xl w-full max-h-[92vh] flex flex-col shadow-2xl border border-emerald-200 overflow-hidden animate-in slide-in-from-bottom sm:zoom-in-95 duration-200"
+              className="bg-white rounded-t-3xl sm:rounded-lg max-w-xl w-full max-h-[92vh] flex flex-col  border border-zinc-200 overflow-hidden animate-in slide-in-from-bottom sm:zoom-in-95 duration-200"
             >
               {/* Dark Slate + Emerald Header */}
-              <div className="bg-gradient-to-r from-slate-900 via-emerald-950 to-slate-900 px-5 py-3.5 text-white flex items-center justify-between shrink-0">
+              <div className=" from-zinc-900  to-zinc-900 px-5 py-3.5 text-white flex items-center justify-between shrink-0">
                 <div className="flex items-center gap-3">
-                  <div className="w-9 h-9 rounded-2xl bg-emerald-500/20 border border-emerald-400/30 flex items-center justify-center text-lg">
-                    💸
+                  <div className="w-9 h-9 rounded-md bg-zinc-200/20 border border-zinc-200/30 flex items-center justify-center text-lg">
+                    
                   </div>
                   <div>
                     <h3 className="font-black text-sm sm:text-base text-white leading-tight">
                       አዲስ ወጪ መዝግብ • Record Expense
                     </h3>
-                    <p className="text-[11px] text-emerald-300 font-bold leading-tight mt-0.5">
+                    <p className="text-[11px] text-zinc-400 font-bold leading-tight mt-0.5">
                       የዕለት ወጪዎችን በካዝና ወይም በቴሌብር ወዲያውኑ ይመዝግቡ
                     </p>
                   </div>
@@ -3313,7 +3298,7 @@ export default function BusinessManagement({
                 <button
                   type="button"
                   onClick={() => setActiveQuickAddModal(null)}
-                  className="w-8 h-8 rounded-xl bg-white/10 hover:bg-white/20 text-slate-200 flex items-center justify-center transition-colors"
+                  className="w-8 h-8 rounded-md bg-white/10 hover:bg-white/20 text-zinc-200 flex items-center justify-center transition-colors"
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -3324,7 +3309,7 @@ export default function BusinessManagement({
 
                   {/* Description + 1-Tap Quick Pills */}
                   <div className="space-y-2">
-                    <label className="font-black text-slate-700 block text-xs">
+                    <label className="font-black text-zinc-700 block text-xs">
                       የወጪው ዝርዝር (Description) *
                     </label>
                     <input
@@ -3333,7 +3318,7 @@ export default function BusinessManagement({
                       placeholder="ለምሳሌ፡ የበረዶ ግዢ፣ አቮካዶ፣ ወተት፣ ሰራተኛ ምሳ..."
                       value={formInputs.title || ''}
                       onChange={(e) => setFormInputs(prev => ({ ...prev, title: e.target.value }))}
-                      className="w-full bg-slate-50 border border-slate-200 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/15 focus:bg-white rounded-xl px-3.5 py-2.5 text-xs font-bold text-slate-900 outline-none transition-all"
+                      className="w-full bg-zinc-50 border border-zinc-200 focus:border-zinc-200 focus:ring-2 focus:ring-zinc-500/15 focus:bg-white rounded-md px-3.5 py-2.5 text-xs font-bold text-zinc-900 outline-none transition-all"
                     />
                     <div className="grid grid-cols-4 gap-1.5">
                       {quickSuggestions.map((sug, idx) => {
@@ -3343,10 +3328,10 @@ export default function BusinessManagement({
                             key={idx}
                             type="button"
                             onClick={() => setFormInputs(prev => ({ ...prev, title: sug.title, category: sug.cat }))}
-                            className={`px-2 py-1.5 rounded-xl text-[11px] font-bold border transition-all active:scale-95 flex items-center justify-center gap-1 ${
+                            className={`px-2 py-1.5 rounded-md text-[11px] font-bold border transition-all active:scale-95 flex items-center justify-center gap-1 ${
                               isMatch
-                                ? 'bg-emerald-600 border-emerald-700 text-white shadow-xs'
-                                : 'bg-slate-50 hover:bg-emerald-50 text-slate-700 border-slate-200 hover:border-emerald-300'
+                                ? 'bg-zinc-950 border-zinc-200 text-white '
+                                : 'bg-zinc-50 hover:bg-zinc-100 text-zinc-700 border-zinc-200 hover:border-zinc-200'
                             }`}
                           >
                             <span>{sug.emoji}</span>
@@ -3358,18 +3343,18 @@ export default function BusinessManagement({
                   </div>
 
                   {/* Amount & Date Split Card */}
-                  <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 bg-slate-50/80 border border-slate-200/80 rounded-2xl p-3.5">
+                  <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 bg-zinc-50/80 border border-zinc-200/80 rounded-md p-3.5">
                     {/* Amount (7 cols) */}
                     <div className="sm:col-span-7 space-y-2">
                       <div className="flex items-center justify-between">
-                        <label className="font-black text-slate-700 text-xs">
+                        <label className="font-black text-zinc-700 text-xs">
                           የወጣው መጠን (Amount) *
                         </label>
                         {currentAmount > 0 && (
                           <button
                             type="button"
                             onClick={() => setFormInputs(prev => ({ ...prev, amount: '' }))}
-                            className="text-[10px] font-black text-slate-400 hover:text-rose-600"
+                            className="text-[10px] font-black text-zinc-400 hover:text-rose-600"
                           >
                             Clear
                           </button>
@@ -3378,15 +3363,15 @@ export default function BusinessManagement({
                       <div className="relative">
                         <input
                           type="number"
-                          required
-                          min="1"
+                          required={!hasQtyCalc}
+                          min={hasQtyCalc ? "0" : "1"}
                           step="any"
-                          placeholder="0"
-                          value={formInputs.amount || ''}
-                          onChange={(e) => setFormInputs(prev => ({ ...prev, amount: e.target.value }))}
-                          className="w-full bg-white border-2 border-emerald-200 focus:border-emerald-500 rounded-xl pl-3.5 pr-12 py-2 text-lg font-black text-slate-900 outline-none tabular-nums [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none transition-all"
+                          placeholder={hasQtyCalc ? currentAmount.toString() : "0"}
+                          value={hasQtyCalc ? currentAmount : (formInputs.amount || '')}
+                          onChange={(e) => setFormInputs(prev => ({ ...prev, amount: e.target.value, qty: '', unitPrice: '' }))}
+                          className="w-full bg-white border-2 border-zinc-200 focus:border-zinc-200 rounded-md pl-3.5 pr-12 py-2 text-lg font-black text-zinc-900 outline-none tabular-nums [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none transition-all"
                         />
-                        <span className="absolute right-3.5 top-1/2 -translate-y-1/2 text-[11px] font-black text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded-md">
+                        <span className="absolute right-3.5 top-1/2 -translate-y-1/2 text-[11px] font-black text-zinc-950 bg-zinc-100 px-1.5 py-0.5 rounded-md">
                           ETB
                         </span>
                       </div>
@@ -3398,7 +3383,7 @@ export default function BusinessManagement({
                             onClick={() => {
                               setFormInputs(prev => ({ ...prev, amount: ((Number(prev.amount) || 0) + amt).toString() }));
                             }}
-                            className="px-2 py-1 rounded-lg bg-white hover:bg-emerald-50 text-emerald-800 text-[10px] font-black border border-emerald-200 transition-all active:scale-95 shadow-2xs"
+                            className="px-2 py-1 rounded-lg bg-white hover:bg-zinc-100 text-zinc-950 text-[10px] font-black border border-zinc-200 transition-all active:scale-95 "
                           >
                             +{amt}
                           </button>
@@ -3407,26 +3392,108 @@ export default function BusinessManagement({
                     </div>
 
                     {/* Date (5 cols) */}
-                    <div className="sm:col-span-5 flex flex-col justify-between gap-2 sm:border-l sm:border-slate-200 sm:pl-3">
+                    <div className="sm:col-span-5 flex flex-col justify-between gap-2 sm:border-l sm:border-zinc-200 sm:pl-3">
                       <div>
-                        <label className="font-black text-slate-700 block text-xs mb-1.5">ቀን (Date)</label>
+                        <label className="font-black text-zinc-700 block text-xs mb-1.5">ቀን (Date)</label>
                         <input
                           type="date"
                           value={currentDateIso}
                           onChange={(e) => setFormInputs(prev => ({ ...prev, date: e.target.value }))}
-                          className="w-full bg-white border border-slate-200 focus:border-emerald-500 rounded-xl px-2.5 py-2 text-xs font-bold text-slate-800 outline-none"
+                          className="w-full bg-white border border-zinc-200 focus:border-zinc-200 rounded-md px-2.5 py-2 text-xs font-bold text-zinc-800 outline-none"
                         />
                       </div>
-                      <div className="px-2.5 py-1.5 bg-emerald-100/70 text-emerald-900 rounded-xl border border-emerald-200 text-[10px] font-black flex items-center gap-1.5">
-                        <Calendar className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
+                      <div className="px-2.5 py-1.5 bg-zinc-100/70 text-zinc-950 rounded-md border border-zinc-200 text-[10px] font-black flex items-center gap-1.5">
+                        <Calendar className="w-3.5 h-3.5 text-zinc-950 shrink-0" />
                         <span className="truncate">{toEthiopianDateString(currentDateIso)}</span>
                       </div>
                     </div>
                   </div>
 
+                  {/* Quantity × Unit Price + Additional (Labor) */}
+                  <div className="bg-zinc-50/80 border border-zinc-200/80 rounded-md p-3 space-y-2.5">
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                      {/* Quantity + Unit */}
+                      <div className="space-y-1">
+                        <label className="font-black text-zinc-700 block text-[11px]">
+                          ብዛት (Quantity)
+                        </label>
+                        <div className="flex items-center gap-1">
+                          <input
+                            type="number"
+                            min="0"
+                            step="any"
+                            placeholder="100"
+                            value={formInputs.qty || ''}
+                            onChange={(e) => setFormInputs(prev => ({ ...prev, qty: e.target.value }))}
+                            className="w-full bg-white border border-zinc-200 focus:border-zinc-200 rounded-md px-2.5 py-2 text-xs font-black text-zinc-900 outline-none tabular-nums [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                          />
+                          <select
+                            value={formInputs.unit || 'kg'}
+                            onChange={(e) => setFormInputs(prev => ({ ...prev, unit: e.target.value }))}
+                            className="bg-white border border-zinc-200 rounded-md px-2 py-2 text-[11px] font-black text-zinc-700 outline-none shrink-0"
+                          >
+                            <option value="kg">kg</option>
+                            <option value="pcs">pcs</option>
+                            <option value="L">L</option>
+                            <option value="box">box</option>
+                            <option value="pack">pack</option>
+                          </select>
+                        </div>
+                      </div>
+
+                      {/* Unit Price */}
+                      <div className="space-y-1">
+                        <label className="font-black text-zinc-700 block text-[11px]">
+                          የአንዱ ዋጋ (Unit Price)
+                        </label>
+                        <div className="relative">
+                          <input
+                            type="number"
+                            min="0"
+                            step="any"
+                            placeholder="0"
+                            value={formInputs.unitPrice || ''}
+                            onChange={(e) => setFormInputs(prev => ({ ...prev, unitPrice: e.target.value }))}
+                            className="w-full bg-white border border-zinc-200 focus:border-zinc-200 rounded-md pl-2.5 pr-10 py-2 text-xs font-black text-zinc-900 outline-none tabular-nums [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                          />
+                          <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[10px] font-black text-zinc-950">ETB</span>
+                        </div>
+                      </div>
+
+                      {/* Additional / Labor */}
+                      <div className="space-y-1">
+                        <label className="font-black text-zinc-700 block text-[11px]">
+                           ተጨማሪ / የጉልበት (Labor)
+                        </label>
+                        <div className="relative">
+                          <input
+                            type="number"
+                            min="0"
+                            step="any"
+                            placeholder="0"
+                            value={formInputs.laborAmount || ''}
+                            onChange={(e) => setFormInputs(prev => ({ ...prev, laborAmount: e.target.value }))}
+                            className="w-full bg-white border border-amber-200 focus:border-amber-500 rounded-md pl-2.5 pr-10 py-2 text-xs font-black text-zinc-900 outline-none tabular-nums [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                          />
+                          <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[10px] font-black text-amber-700">ETB</span>
+                        </div>
+                      </div>
+                    </div>
+
+                    {(hasQtyCalc || laborVal > 0) && (
+                      <div className="flex items-center justify-between text-[11px] font-black bg-zinc-100 border border-zinc-200 rounded-md px-3 py-1.5 text-zinc-950">
+                        <span>
+                          {hasQtyCalc ? `${qtyVal} ${formInputs.unit || 'kg'} × ${unitPriceVal.toLocaleString()} = ${currentAmount.toLocaleString()} ETB` : `Base: ${currentAmount.toLocaleString()} ETB`}
+                          {laborVal > 0 ? ` + Labor: ${laborVal.toLocaleString()} ETB` : ''}
+                        </span>
+                        <span className="text-zinc-950">Total: {grandTotal.toLocaleString()} ETB</span>
+                      </div>
+                    )}
+                  </div>
+
                   {/* Category Grid (No Truncation) */}
                   <div className="space-y-1.5">
-                    <label className="font-black text-slate-700 block text-xs">
+                    <label className="font-black text-zinc-700 block text-xs">
                       የወጪ ዘርፍ (Category)
                     </label>
                     <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
@@ -3437,10 +3504,10 @@ export default function BusinessManagement({
                             key={cat.id}
                             type="button"
                             onClick={() => setFormInputs(prev => ({ ...prev, category: cat.id }))}
-                            className={`px-2.5 py-2 rounded-xl border transition-all flex items-center gap-1.5 text-left ${
+                            className={`px-2.5 py-2 rounded-md border transition-all flex items-center gap-1.5 text-left ${
                               isSel
-                                ? 'bg-slate-900 border-slate-900 text-white shadow-sm font-black'
-                                : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-emerald-50/70 hover:border-emerald-200 font-bold'
+                                ? 'bg-zinc-900 border-zinc-900 text-white  font-black'
+                                : 'bg-zinc-50 border-zinc-200 text-zinc-700 hover:bg-zinc-100/70 hover:border-zinc-200 font-bold'
                             }`}
                           >
                             <span className="text-sm shrink-0">{cat.emoji}</span>
@@ -3453,7 +3520,7 @@ export default function BusinessManagement({
 
                   {/* Payment Method Cards */}
                   <div className="space-y-1.5">
-                    <label className="font-black text-slate-700 block text-xs">
+                    <label className="font-black text-zinc-700 block text-xs">
                       የክፍያ ዘዴ (Payment Method)
                     </label>
                     <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
@@ -3464,16 +3531,16 @@ export default function BusinessManagement({
                             key={pm.id}
                             type="button"
                             onClick={() => setFormInputs(prev => ({ ...prev, paymentMethod: pm.id }))}
-                            className={`px-2.5 py-2 rounded-xl border transition-all flex items-center justify-center gap-1.5 ${
+                            className={`px-2.5 py-2 rounded-md border transition-all flex items-center justify-center gap-1.5 ${
                               isSel
-                                ? 'bg-emerald-600 border-emerald-700 text-white shadow-sm font-black'
-                                : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-emerald-50/70 font-bold'
+                                ? 'bg-zinc-950 border-zinc-200 text-white  font-black'
+                                : 'bg-zinc-50 border-zinc-200 text-zinc-700 hover:bg-zinc-100/70 font-bold'
                             }`}
                           >
                             <span className="text-sm shrink-0">{pm.emoji}</span>
                             <div className="text-left leading-tight">
                               <span className="text-[11px] block">{pm.label}</span>
-                              <span className={`text-[9px] block ${isSel ? 'text-emerald-100' : 'text-slate-400'}`}>
+                              <span className={`text-[9px] block ${isSel ? 'text-zinc-400' : 'text-zinc-400'}`}>
                                 {pm.sub}
                               </span>
                             </div>
@@ -3486,22 +3553,22 @@ export default function BusinessManagement({
                 </div>
 
                 {/* Clean Action Footer */}
-                <div className="p-3.5 sm:px-5 bg-slate-50 border-t border-slate-200 flex items-center justify-between gap-3 shrink-0">
+                <div className="p-3.5 sm:px-5 bg-zinc-50 border-t border-zinc-200 flex items-center justify-between gap-3 shrink-0">
                   <button
                     type="button"
                     onClick={() => setActiveQuickAddModal(null)}
-                    className="px-5 py-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-100 font-black text-slate-600 text-xs transition-all active:scale-95"
+                    className="px-5 py-2.5 rounded-md border border-zinc-200 bg-white hover:bg-zinc-100 font-black text-zinc-600 text-xs transition-all active:scale-95"
                   >
                     ሰርዝ (Cancel)
                   </button>
                   <button
                     type="submit"
-                    className="flex-1 py-2.5 px-4 bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs sm:text-sm rounded-xl shadow-lg shadow-emerald-600/20 transition-all active:scale-98 flex items-center justify-center gap-1.5"
+                    className="flex-1 py-2.5 px-4 bg-zinc-950 hover:bg-zinc-800 text-white font-black text-xs sm:text-sm rounded-md   transition-all active:scale-98 flex items-center justify-center gap-1.5"
                   >
                     <Check className="w-4 h-4 stroke-[3]" />
                     <span>
-                      {currentAmount > 0
-                        ? `ወጪ መዝግብ • Save ${currentAmount.toLocaleString()} ETB`
+                      {grandTotal > 0
+                        ? `ወጪ መዝግብ • Save ${grandTotal.toLocaleString()} ETB`
                         : 'ወጪ መዝግብ (Save Expense)'}
                     </span>
                   </button>
@@ -3517,20 +3584,20 @@ export default function BusinessManagement({
       {/* 2. OTHER QUICK ADD MODALS (PURCHASE, SALARY, TASK, GOAL...)    */}
       {/* ============================================================== */}
       {activeQuickAddModal && activeQuickAddModal !== 'expense' && (
-        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in">
-          <div className="bg-white rounded-3xl p-6 max-w-md w-full shadow-2xl border border-slate-200 space-y-4">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-              <h3 className="font-black text-sm text-slate-900 capitalize">
-                {activeQuickAddModal === 'purchase' && '🍏 አዲስ የፍራፍሬ ግዢ ዕቅድ (Add Purchase Plan)'}
-                {activeQuickAddModal === 'salary' && '👥 አዲስ የደመወዝ ግዴታ (Add Salary Plan)'}
-                {activeQuickAddModal === 'task' && '✅ አዲስ ተግባር መዝግብ (Add New Task)'}
-                {activeQuickAddModal === 'goal' && '🎯 አዲስ የንግድ ግብ (Add Business Goal)'}
-                {activeQuickAddModal === 'note' && '📝 አዲስ ማስታወሻ ጻፍ (Add Business Note)'}
+        <div className="fixed inset-0 z-50 bg-zinc-900/60  flex items-center justify-center p-4 animate-in fade-in">
+          <div className="bg-white rounded-lg p-6 max-w-md w-full  border border-zinc-200 space-y-4">
+            <div className="flex items-center justify-between border-b border-zinc-100 pb-3">
+              <h3 className="font-black text-sm text-zinc-900 capitalize">
+                {activeQuickAddModal === 'purchase' && ' አዲስ የፍራፍሬ ግዢ ዕቅድ (Add Purchase Plan)'}
+                {activeQuickAddModal === 'salary' && ' አዲስ የደመወዝ ግዴታ (Add Salary Plan)'}
+                {activeQuickAddModal === 'task' && ' አዲስ ተግባር መዝግብ (Add New Task)'}
+                {activeQuickAddModal === 'goal' && ' አዲስ የንግድ ግብ (Add Business Goal)'}
+                {activeQuickAddModal === 'note' && ' አዲስ ማስታወሻ ጻፍ (Add Business Note)'}
               </h3>
               <button 
                 type="button" 
                 onClick={() => setActiveQuickAddModal(null)}
-                className="text-slate-400 hover:text-slate-600"
+                className="text-zinc-400 hover:text-zinc-600"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -3540,48 +3607,48 @@ export default function BusinessManagement({
               {activeQuickAddModal === 'purchase' && (
                 <>
                   <div>
-                    <label className="font-black text-slate-700 block mb-1">የዕቃው ስም (Fruit/Item Name):</label>
+                    <label className="font-black text-zinc-700 block mb-1">የዕቃው ስም (Fruit/Item Name):</label>
                     <input
                       type="text"
                       required
                       placeholder="ለምሳሌ፡ ብርቱካን (Orange)"
                       value={formInputs.itemName || ''}
                       onChange={(e) => setFormInputs({ ...formInputs, itemName: e.target.value })}
-                      className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold outline-none focus:ring-2 focus:ring-emerald-500"
+                      className="w-full bg-zinc-50 border border-zinc-200 rounded-md px-3 py-2 text-xs font-bold outline-none focus:ring-2 focus:ring-zinc-500"
                     />
                   </div>
                   <div className="grid grid-cols-2 gap-2">
                     <div>
-                      <label className="font-black text-slate-700 block mb-1">ብዛት (Quantity):</label>
+                      <label className="font-black text-zinc-700 block mb-1">ብዛት (Quantity):</label>
                       <input
                         type="number"
                         required
                         placeholder="50"
                         value={formInputs.quantity || ''}
                         onChange={(e) => setFormInputs({ ...formInputs, quantity: e.target.value })}
-                        className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold outline-none focus:ring-2 focus:ring-emerald-500"
+                        className="w-full bg-zinc-50 border border-zinc-200 rounded-md px-3 py-2 text-xs font-bold outline-none focus:ring-2 focus:ring-zinc-500"
                       />
                     </div>
                     <div>
-                      <label className="font-black text-slate-700 block mb-1">ዋጋ በኪሎ (Unit Price ETB):</label>
+                      <label className="font-black text-zinc-700 block mb-1">ዋጋ በኪሎ (Unit Price ETB):</label>
                       <input
                         type="number"
                         required
                         placeholder="120"
                         value={formInputs.unitPrice || ''}
                         onChange={(e) => setFormInputs({ ...formInputs, unitPrice: e.target.value })}
-                        className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold outline-none focus:ring-2 focus:ring-emerald-500"
+                        className="w-full bg-zinc-50 border border-zinc-200 rounded-md px-3 py-2 text-xs font-bold outline-none focus:ring-2 focus:ring-zinc-500"
                       />
                     </div>
                   </div>
                   <div>
-                    <label className="font-black text-slate-700 block mb-1">አቅራቢ (Supplier):</label>
+                    <label className="font-black text-zinc-700 block mb-1">አቅራቢ (Supplier):</label>
                     <input
                       type="text"
                       placeholder="አትክልት ተራ መርካቶ..."
                       value={formInputs.supplier || ''}
                       onChange={(e) => setFormInputs({ ...formInputs, supplier: e.target.value })}
-                      className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold outline-none focus:ring-2 focus:ring-emerald-500"
+                      className="w-full bg-zinc-50 border border-zinc-200 rounded-md px-3 py-2 text-xs font-bold outline-none focus:ring-2 focus:ring-zinc-500"
                     />
                   </div>
                 </>
@@ -3590,32 +3657,32 @@ export default function BusinessManagement({
               {activeQuickAddModal === 'task' && (
                 <>
                   <div>
-                    <label className="font-black text-slate-700 block mb-1">የተግባሩ ርዕስ (Task Title):</label>
+                    <label className="font-black text-zinc-700 block mb-1">የተግባሩ ርዕስ (Task Title):</label>
                     <input
                       type="text"
                       required
                       placeholder="ለምሳሌ፡ የፍራፍሬ ዋጋ አወዳድር..."
                       value={formInputs.title || ''}
                       onChange={(e) => setFormInputs({ ...formInputs, title: e.target.value })}
-                      className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold outline-none focus:ring-2 focus:ring-emerald-500"
+                      className="w-full bg-zinc-50 border border-zinc-200 rounded-md px-3 py-2 text-xs font-bold outline-none focus:ring-2 focus:ring-zinc-500"
                     />
                   </div>
                   <div className="grid grid-cols-2 gap-2">
                     <div>
-                      <label className="font-black text-slate-700 block mb-1">ቀነ-ገደብ (Due Date):</label>
+                      <label className="font-black text-zinc-700 block mb-1">ቀነ-ገደብ (Due Date):</label>
                       <input
                         type="date"
                         value={formInputs.dueDate || new Date().toISOString().split('T')[0]}
                         onChange={(e) => setFormInputs({ ...formInputs, dueDate: e.target.value })}
-                        className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold outline-none focus:ring-2 focus:ring-emerald-500"
+                        className="w-full bg-zinc-50 border border-zinc-200 rounded-md px-3 py-2 text-xs font-bold outline-none focus:ring-2 focus:ring-zinc-500"
                       />
                     </div>
                     <div>
-                      <label className="font-black text-slate-700 block mb-1">ቅድሚያ (Priority):</label>
+                      <label className="font-black text-zinc-700 block mb-1">ቅድሚያ (Priority):</label>
                       <select
                         value={formInputs.priority || 'Medium'}
                         onChange={(e) => setFormInputs({ ...formInputs, priority: e.target.value })}
-                        className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold outline-none focus:ring-2 focus:ring-emerald-500"
+                        className="w-full bg-zinc-50 border border-zinc-200 rounded-md px-3 py-2 text-xs font-bold outline-none focus:ring-2 focus:ring-zinc-500"
                       >
                         <option value="High">High (ከፍተኛ)</option>
                         <option value="Medium">Medium (መካከለኛ)</option>
@@ -3630,13 +3697,13 @@ export default function BusinessManagement({
                 <button
                   type="button"
                   onClick={() => setActiveQuickAddModal(null)}
-                  className="w-1/2 py-2.5 rounded-xl border border-slate-200 hover:bg-slate-50 font-black text-slate-600 text-xs transition-all"
+                  className="w-1/2 py-2.5 rounded-md border border-zinc-200 hover:bg-zinc-50 font-black text-zinc-600 text-xs transition-all"
                 >
                   ሰርዝ (Cancel)
                 </button>
                 <button
                   type="submit"
-                  className="w-1/2 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs rounded-xl shadow-md transition-all active:scale-95"
+                  className="w-1/2 py-2.5 bg-zinc-950 hover:bg-zinc-800 text-white font-black text-xs rounded-md  transition-all active:scale-95"
                 >
                   አስቀምጥ (Save)
                 </button>

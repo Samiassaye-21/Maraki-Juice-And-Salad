@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../services/supabase_service.dart';
 import '../utils/i18n.dart';
 
 class PinLockScreen extends StatefulWidget {
@@ -27,18 +28,23 @@ class _PinLockScreenState extends State<PinLockScreen> {
   String _pin = '';
   String? _error;
 
-  void _onDigit(String d) {
+  Future<void> _onDigit(String d) async {
     if (_pin.length >= 4) return;
     setState(() {
       _error = null;
       _pin += d;
     });
     if (_pin.length == 4) {
-      if (_pin == widget.expectedPin) {
+      final res = await KitchenSupabaseService.pinLogin(_pin);
+      if (!mounted) return;
+      if (res['ok'] == true ||
+          (res['error'] != 'LOCKED' && _pin == widget.expectedPin)) {
         widget.onUnlocked();
       } else {
         setState(() {
-          _error = KitchenStrings(widget.isAmharic).wrongPin;
+          _error = res['error'] == 'LOCKED'
+              ? 'Locked (${res['retry_after_sec'] ?? 60}s)'
+              : KitchenStrings(widget.isAmharic).wrongPin;
           _pin = '';
         });
       }
@@ -56,12 +62,12 @@ class _PinLockScreenState extends State<PinLockScreen> {
   @override
   Widget build(BuildContext context) {
     final t = KitchenStrings(widget.isAmharic);
-    final isDark = widget.isDark;
-    final bg = isDark ? const Color(0xFF020617) : const Color(0xFFF8FAFC);
-    final cardBg = isDark ? const Color(0xFF0F172A) : Colors.white;
-    final border = isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0);
-    final textMain = isDark ? Colors.white : const Color(0xFF0F172A);
-    final textSub = isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
+    const isDark = false;
+    const bg = Color(0xFFFAFAFA);
+    const cardBg = Colors.white;
+    const border = Color(0xFFE4E4E7);
+    const textMain = Color(0xFF09090B);
+    const textSub = Color(0xFF52525B);
 
     return Scaffold(
       backgroundColor: bg,
@@ -70,19 +76,12 @@ class _PinLockScreenState extends State<PinLockScreen> {
           child: SingleChildScrollView(
             padding: const EdgeInsets.all(20),
             child: Container(
-              constraints: const BoxConstraints(maxWidth: 380),
-              padding: const EdgeInsets.all(24),
+              constraints: const BoxConstraints(maxWidth: 360),
+              padding: const EdgeInsets.all(20),
               decoration: BoxDecoration(
                 color: cardBg,
-                borderRadius: BorderRadius.circular(28),
+                borderRadius: BorderRadius.circular(8),
                 border: Border.all(color: border),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.08),
-                    blurRadius: 24,
-                    offset: const Offset(0, 10),
-                  ),
-                ],
               ),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -94,9 +93,9 @@ class _PinLockScreenState extends State<PinLockScreen> {
                         'MARAKI KITCHEN POS',
                         style: TextStyle(
                           fontSize: 11,
-                          fontWeight: FontWeight.w900,
-                          letterSpacing: 1.0,
-                          color: Color(0xFF059669),
+                          fontWeight: FontWeight.w600,
+                          letterSpacing: 0.8,
+                          color: Color(0xFF52525B),
                         ),
                       ),
                       Row(

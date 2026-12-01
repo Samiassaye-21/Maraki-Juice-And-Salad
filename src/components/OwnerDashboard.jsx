@@ -1,36 +1,22 @@
-import React, { useState, useEffect, useMemo } from 'react';
-import {
-  BellRing,
-  Package,
-  Coffee,
-  ClipboardCheck,
-  BarChart3,
-  Wallet,
-  AlertTriangle,
-  CheckCircle2,
-  ArrowRight,
-  Clock,
-  Receipt,
-  Truck,
-  Sparkles,
-  CheckSquare
-} from 'lucide-react';
-import { toEthiopianDateString } from './BusinessManagement';
-import { DEFAULT_RECONCILIATION_DISHES } from './ShiftReconciliation';
+import React, { useState, useEffect, useMemo } from "react";
+import { ArrowRight } from "lucide-react";
+import { toEthiopianDateString } from "../utils/ethiopianDate";
+import { DEFAULT_RECONCILIATION_DISHES } from "../data/reconciliationDefaults";
 import {
   toLocalIsoDate,
   aggregateChefOrders,
   compareChefVsIncomeSheet,
   computePackagingAudit,
   getOrderIsoDate
-} from '../utils/reconciliationHelpers';
-import { getOrderBeuMetrics, formatEtb, roundPricePrecision } from '../utils/beuHelpers';
+} from "../utils/reconciliationHelpers";
+import { getOrderBeuMetrics, formatEtb, roundPricePrecision } from "../utils/beuHelpers";
 import {
   computeIngredientInventorySummary,
   loadIngredients,
   loadRecipes,
   loadIngredientTxns
-} from '../utils/ingredientInventoryEngine';
+} from "../utils/ingredientInventoryEngine";
+import Drawer from "./ui/Drawer";
 
 export default function OwnerDashboard({
   orders = [],
@@ -183,324 +169,256 @@ export default function OwnerDashboard({
   const totalUnpaidDebts = pendingDebts.filter(d => d.status === 'pending').reduce((s, d) => s + Number(d.remainingAmount || 0), 0);
   const openTasks = tasks.filter(t => t.status !== 'Done');
 
+
+  const [selectedOrder, setSelectedOrder] = useState(null);
+
+  const totalTodayExpenses = roundPricePrecision(todayShiftExp + todayOwnerExp);
+  const netSalesDisplay = todayGrossSales > 0 ? todayGrossSales : todayChefSales;
+
+  // 7-day monochrome revenue series
+  const last7Days = useMemo(() => {
+    const out = [];
+    for (let i = 6; i >= 0; i--) {
+      const d = new Date();
+      d.setDate(d.getDate() - i);
+      const iso = toLocalIsoDate(d);
+      const daySales = orders
+        .filter(o => getOrderIsoDate(o) === iso)
+        .reduce((s, o) => s + Number(o.totalAmount || 0), 0);
+      out.push({ iso, label: iso.slice(5), sales: daySales });
+    }
+    return out;
+  }, [orders]);
+
+  const maxBar = Math.max(1, ...last7Days.map(d => d.sales));
+
   return (
-    <div className="space-y-6 text-slate-800">
-      {/* HERO WELCOME BAR */}
-      <div className="bg-white dark:bg-slate-900 text-slate-900 dark:text-white rounded-3xl p-6 shadow-sm border border-slate-200 dark:border-slate-800 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+    <div className="space-y-5 text-zinc-950">
+      {/* Page Header */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <span className="text-[11px] font-black uppercase tracking-widest text-emerald-600 dark:text-emerald-400">
-            Maraki Juice & Salad • Executive Command
-          </span>
-          <h1 className="text-xl sm:text-2xl font-black tracking-tight mt-1">
-            Owner Overview — {toEthiopianDateString(`${todayIso}T12:00:00`)}
-          </h1>
-          <p className="text-xs text-slate-500 dark:text-slate-400 font-bold mt-1">
-            Today ({todayIso}) • {todayOrders.length} Chef Orders • {todaySettlements.length} Shift Sheets Closed
+          <h1 className="text-[19px] font-semibold tracking-tight text-zinc-950">Overview</h1>
+          <p className="text-xs text-zinc-500 tabular-nums">
+            {toEthiopianDateString(todayIso + "T12:00:00")} ({todayIso})
           </p>
         </div>
-
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex items-center gap-2">
           <button
             type="button"
-            onClick={() => onNavigateSection('analysis')}
-            className="px-4 py-2.5 rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs flex items-center gap-1.5 shadow-sm active:scale-95 transition-all"
+            onClick={() => onNavigateSection("analysis")}
+            className="h-8 px-3 rounded-md bg-white border border-zinc-200 hover:border-zinc-300 text-xs font-medium text-zinc-700"
           >
-            <BarChart3 className="w-4 h-4" />
-            <span>Income & Reports</span>
+            Reports
           </button>
           <button
             type="button"
-            onClick={() => onNavigateSection('stock')}
-            className="px-4 py-2.5 rounded-2xl bg-slate-100 dark:bg-white/10 hover:bg-slate-200 dark:hover:bg-white/20 text-slate-800 dark:text-white font-black text-xs flex items-center gap-1.5 border border-slate-200 dark:border-white/15 active:scale-95 transition-all"
+            onClick={() => onNavigateSection("menu")}
+            className="h-8 px-3 rounded-md bg-zinc-950 hover:bg-zinc-800 text-white text-xs font-medium"
           >
-            <Package className="w-4 h-4 text-emerald-500" />
-            <span>Stock Control</span>
+            Edit Menu
           </button>
         </div>
       </div>
 
-      {/* LIVE ALARM CENTER (CHEF MISMATCHES + 3-STOCK OUT-OF-STOCK + INGREDIENT PURCHASE ALERTS) */}
-      {(activeMismatchAlarms.some(a => !a.unsavedOnly) || stockAlerts.length > 0 || activeIngredientAlerts.length > 0) && (
-        <div className="space-y-3">
-          {activeIngredientAlerts.map(ing => (
-            <div
-              key={ing.id}
-              onClick={() => onNavigateSection('ingredients')}
-              className={`cursor-pointer border-2 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3 shadow-sm transition-all ${
-                ing.status === 'purchase_required' || ing.status === 'out_of_stock' || ing.expiryStatus === 'expired'
-                  ? 'bg-rose-50 border-rose-500 text-rose-950'
-                  : 'bg-amber-50 border-amber-400 text-amber-950'
-              }`}
-            >
-              <div className="flex items-center gap-3">
-                <span className="text-2xl">{ing.emoji || '🥗'}</span>
-                <div>
-                  <h3 className="text-xs sm:text-sm font-black">{ing.alertMessage}</h3>
-                  <p className="text-[11px] font-bold opacity-80">
-                    Suggested Purchase: +{ing.suggestedPurchaseQty} {ing.purchaseUnit}
-                  </p>
-                </div>
-              </div>
-              <span className="px-3 py-1.5 rounded-xl bg-slate-900 text-white text-xs font-black">
-                Manage Ingredients →
-              </span>
-            </div>
-          ))}
-          {activeMismatchAlarms.filter(a => !a.unsavedOnly).map(alarm => (
-            <div
-              key={alarm.id}
-              onClick={() => onNavigateSection('analysis')}
-              className="cursor-pointer bg-rose-50 hover:bg-rose-100/70 border-2 border-rose-500 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3 shadow-sm transition-all"
-            >
-              <div className="flex items-center gap-3">
-                <span className="w-10 h-10 rounded-xl bg-rose-600 text-white flex items-center justify-center animate-pulse">
-                  <BellRing className="w-5 h-5" />
-                </span>
-                <div>
-                  <h3 className="text-xs sm:text-sm font-black text-rose-950">
-                    🚨 RED ALARM: Waiter Income Sheet ≠ Chef Sent Orders ({alarm.date} • {alarm.shift} Shift)
-                  </h3>
-                  <p className="text-[11px] font-bold text-rose-800">
-                    Chef Sent: {alarm.chefTotal} food items • Income Sheet: {alarm.sheetTotal} items ({alarm.diffCount} dish mismatch)
-                  </p>
-                </div>
-              </div>
-              <span className="px-3 py-1.5 rounded-xl bg-rose-600 text-white text-xs font-black">
-                Inspect Mismatch →
-              </span>
-            </div>
-          ))}
+      {/* 4-Column Hairline KPI Strip */}
+      <div className="bg-white border border-zinc-200 rounded-md grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 lg:divide-x divide-zinc-200">
+        <div className="p-4">
+          <div className="text-[11px] font-medium uppercase tracking-wider text-zinc-500">Net Sales</div>
+          <div className="mt-1 text-2xl font-semibold tracking-tight tabular-nums text-zinc-950">
+            {formatEtb(netSalesDisplay)} <span className="text-[11px] font-normal text-zinc-400">ETB</span>
+          </div>
+          <div className="mt-1 text-[11px] text-zinc-500 tabular-nums">
+            Drawer cash {formatEtb(todayDrawerCash)} ETB
+          </div>
+        </div>
 
-          {stockAlerts.map(item => (
-            <div
-              key={item.key}
-              onClick={() => onNavigateSection('stock')}
-              className={`cursor-pointer border-2 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3 shadow-sm transition-all ${
-                item.data.status === 'finished'
-                  ? 'bg-rose-50 border-rose-500 text-rose-950'
-                  : 'bg-amber-50 border-amber-400 text-amber-950'
-              }`}
-            >
-              <div className="flex items-center gap-3">
-                <span className="text-2xl">{item.data.status === 'finished' ? '🚨' : '⚠️'}</span>
-                <div>
-                  <h3 className="text-xs sm:text-sm font-black">
-                    {item.data.status === 'finished'
-                      ? `${item.emoji} ${item.label.toUpperCase()} — OUT OF STOCK!`
-                      : `${item.emoji} LOW ${item.label.toUpperCase()}: Only ${item.data.totalRemaining} left`}
-                  </h3>
-                  <p className="text-[11px] font-bold opacity-80">
-                    Bought: {item.data.bought} • Auto-Deducted (Orders Out): {item.data.sold} • Storage Left: {item.data.storageRemaining}
-                  </p>
-                </div>
-              </div>
-              <span className="px-3 py-1.5 rounded-xl bg-slate-900 text-white text-xs font-black">
-                Restock Now →
+        <div className="p-4">
+          <div className="text-[11px] font-medium uppercase tracking-wider text-zinc-500">Orders</div>
+          <div className="mt-1 text-2xl font-semibold tracking-tight tabular-nums text-zinc-950">
+            {todayOrders.length}
+          </div>
+          <div className="mt-1 text-[11px] text-zinc-500 tabular-nums">
+            {todayBoxesChef} boxes • {todayCupsSold + todayBeuCups} cups
+          </div>
+        </div>
+
+        <div className="p-4">
+          <div className="text-[11px] font-medium uppercase tracking-wider text-zinc-500">Expenses</div>
+          <div className="mt-1 text-2xl font-semibold tracking-tight tabular-nums text-zinc-950">
+            {formatEtb(totalTodayExpenses)} <span className="text-[11px] font-normal text-zinc-400">ETB</span>
+          </div>
+          <div className="mt-1 text-[11px] text-zinc-500 tabular-nums">
+            {todaySettlements.length} shifts closed
+          </div>
+        </div>
+
+        <div className="p-4">
+          <div className="text-[11px] font-medium uppercase tracking-wider text-zinc-500">Unpaid Adari</div>
+          <div className={`mt-1 text-2xl font-semibold tracking-tight tabular-nums ${totalUnpaidDebts > 0 ? "text-[#DC2626]" : "text-zinc-950"}`}>
+            {formatEtb(totalUnpaidDebts)} <span className="text-[11px] font-normal text-zinc-400">ETB</span>
+          </div>
+          <div className="mt-1 text-[11px] text-zinc-500">
+            <button type="button" onClick={() => onNavigateSection("credit")} className="hover:underline">
+              View credit ledger
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* Attention Required (1% Semantic Signal Only) */}
+      {(activeMismatchAlarms.length > 0 || stockAlerts.length > 0 || activeIngredientAlerts.length > 0) && (
+        <div className="bg-white border border-zinc-200 rounded-md divide-y divide-zinc-200">
+          {activeMismatchAlarms.map((a) => (
+            <div key={a.id} className="px-4 py-2.5 flex items-center justify-between gap-3 bg-[#FEF2F2]">
+              <span className="text-xs font-medium text-[#DC2626] tabular-nums">
+                {a.unsavedOnly
+                  ? `Unclosed ${a.shift} shift (${a.date}): ${a.chefTotal} chef food items pending reconciliation`
+                  : `Shift mismatch (${a.date} ${a.shift}): Chef ${a.chefTotal} vs Sheet ${a.sheetTotal}`}
               </span>
+              <button
+                type="button"
+                onClick={() => onNavigateSection("analysis")}
+                className="text-xs font-medium text-[#DC2626] hover:underline flex items-center gap-1"
+              >
+                <span>Inspect</span>
+                <ArrowRight className="w-3 h-3" strokeWidth={1.5} />
+              </button>
+            </div>
+          ))}
+          {stockAlerts.map((s) => (
+            <div key={s.key} className="px-4 py-2.5 flex items-center justify-between gap-3 bg-[#FFFBEB]">
+              <span className="text-xs font-medium text-[#B45309] tabular-nums">
+                {s.label}: {s.data.totalRemaining} remaining ({s.data.status})
+              </span>
+              <button
+                type="button"
+                onClick={() => onNavigateSection("stock")}
+                className="text-xs font-medium text-[#B45309] hover:underline"
+              >
+                Audit Packaging
+              </button>
+            </div>
+          ))}
+          {activeIngredientAlerts.map((ing) => (
+            <div key={ing.id} className="px-4 py-2.5 flex items-center justify-between gap-3 bg-[#FFFBEB]">
+              <span className="text-xs font-medium text-[#B45309] tabular-nums">
+                {ing.name}: {ing.currentStock} {ing.recipeUnit} remaining
+              </span>
+              <button
+                type="button"
+                onClick={() => onNavigateSection("ingredients")}
+                className="text-xs font-medium text-[#B45309] hover:underline"
+              >
+                Restock
+              </button>
             </div>
           ))}
         </div>
       )}
 
-      {/* TODAY'S KPI SNAPSHOT GRID */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="bg-white p-5 rounded-3xl border border-slate-200 shadow-xs space-y-1.5">
-          <div className="flex items-center justify-between text-xs font-bold text-slate-500">
-            <span>Drawer Cash (Today)</span>
-            <Wallet className="w-4 h-4 text-emerald-600" />
-          </div>
-          <p className="text-2xl font-black text-emerald-800 tabular-nums">{todayDrawerCash.toLocaleString()} ETB</p>
-          <p className="text-[11px] text-slate-400 font-bold">
-            Reconciled Sales: {todayGrossSales.toLocaleString()} ETB
-          </p>
+      {/* Monochrome 7-Day Sales Chart */}
+      <div className="bg-white border border-zinc-200 rounded-md p-4">
+        <div className="flex items-center justify-between mb-3">
+          <h2 className="text-xs font-semibold uppercase tracking-wider text-zinc-500">7-Day Sales (ETB)</h2>
+          <span className="text-xs text-zinc-400 tabular-nums">BEU net {formatEtb(todayBeuFoodNet)} ETB today</span>
         </div>
-
-        <div className="bg-white p-5 rounded-3xl border border-slate-200 shadow-xs space-y-1.5">
-          <div className="flex items-center justify-between text-xs font-bold text-slate-500">
-            <span>Chef Food Orders (Today)</span>
-            <Receipt className="w-4 h-4 text-emerald-600" />
-          </div>
-          <p className="text-2xl font-black text-slate-900 tabular-nums">{todayOrders.length} <span className="text-xs font-bold text-slate-400">orders</span></p>
-          <p className="text-[11px] text-slate-400 font-bold">
-            {todayBoxesChef} Boxes • {formatEtb(todayChefSales)} ETB
-            {todayBeuFoodOrders.length > 0 && ` • 🛵 ${todayBeuFoodOrders.length} BEU (-${formatEtb(todayBeuFoodDeduction)} ETB)`}
-          </p>
+        <div className="h-32 flex items-end gap-2 border-b border-zinc-200 pb-1">
+          {last7Days.map((d) => {
+            const pct = Math.max(2, Math.round((d.sales / maxBar) * 100));
+            return (
+              <div key={d.iso} className="flex-1 flex flex-col items-center gap-1 h-full justify-end">
+                <div
+                  title={`${d.iso}: ${formatEtb(d.sales)} ETB`}
+                  className="w-full max-w-[36px] bg-zinc-950 rounded-t-sm transition-all duration-150"
+                  style={{ height: `${pct}%` }}
+                />
+              </div>
+            );
+          })}
         </div>
-
-        <div className="bg-white p-5 rounded-3xl border border-slate-200 shadow-xs space-y-1.5">
-          <div className="flex items-center justify-between text-xs font-bold text-slate-500">
-            <span>Juice Cups & beU (Today)</span>
-            <Coffee className="w-4 h-4 text-emerald-600" />
-          </div>
-          <p className="text-2xl font-black text-slate-900 tabular-nums">{todayCupsSold} <span className="text-xs font-bold text-slate-400">cups</span></p>
-          <p className="text-[11px] text-slate-400 font-bold">
-            beU Delivery: {todayBeuCups} cups • In-house: {Math.max(0, todayCupsSold - todayBeuCups)}
-          </p>
-        </div>
-
-        <div className="bg-white p-5 rounded-3xl border border-slate-200 shadow-xs space-y-1.5">
-          <div className="flex items-center justify-between text-xs font-bold text-slate-500">
-            <span>Unpaid Waiter Debts</span>
-            <Clock className="w-4 h-4 text-amber-600" />
-          </div>
-          <p className={`text-2xl font-black tabular-nums ${totalUnpaidDebts > 0 ? 'text-amber-700' : 'text-emerald-700'}`}>
-            {totalUnpaidDebts.toLocaleString()} ETB
-          </p>
-          <p className="text-[11px] text-slate-400 font-bold">
-            Today Expenses: {(todayShiftExp + todayOwnerExp).toLocaleString()} ETB
-          </p>
+        <div className="flex gap-2 pt-1.5">
+          {last7Days.map((d) => (
+            <div key={d.iso} className="flex-1 text-center text-[11px] text-zinc-400 tabular-nums">
+              {d.label}
+            </div>
+          ))}
         </div>
       </div>
 
-      {/* BOX & CUP STOCK HEALTH + QUICK ACTIONS */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
-        {/* Packaging Stock Summary */}
-        <div className="bg-white p-5 rounded-3xl border border-slate-200 shadow-xs space-y-4">
-          <div className="flex items-center justify-between">
-            <h3 className="text-sm font-black text-slate-900 flex items-center gap-2">
-              <Package className="w-4 h-4 text-emerald-600" />
-              <span>Packaging Stock Status</span>
-            </h3>
-            <button
-              type="button"
-              onClick={() => onNavigateSection('stock')}
-              className="text-xs font-black text-emerald-700 hover:underline"
-            >
-              Manage →
-            </button>
-          </div>
-
-          <div className="space-y-2.5">
-            {[
-              { id: 'standardBoxes', label: '📦 Standard Takeaway Boxes', data: stockAudit.standardBoxes },
-              { id: 'chofanBoxes', label: '🥡 Chao Fan Takeaway Boxes', data: stockAudit.chofanBoxes },
-              { id: 'cups', label: '🥤 Juice Cups', data: stockAudit.cups }
-            ].map(row => (
-              <div key={row.id} className="p-3 rounded-2xl bg-slate-50 border border-slate-200 flex items-center justify-between">
-                <div>
-                  <span className="text-xs font-black text-slate-800 block">{row.label}</span>
-                  <span className="text-[10px] font-bold text-slate-400">
-                    Bought {row.data.bought} • Deducted {row.data.sold}
-                  </span>
-                </div>
-                <span className={`text-xs font-black px-2.5 py-1 rounded-xl ${
-                  row.data.status === 'finished'
-                    ? 'bg-rose-100 text-rose-700'
-                    : row.data.status === 'low'
-                      ? 'bg-amber-100 text-amber-800'
-                      : row.data.status === 'unset'
-                        ? 'bg-slate-200 text-slate-600'
-                        : 'bg-emerald-100 text-emerald-800'
-                }`}>
-                  {row.data.status === 'finished' ? 'OUT OF STOCK' : `${row.data.totalRemaining} left`}
-                </span>
-              </div>
-            ))}
-          </div>
+      {/* Recent Orders Ledger */}
+      <div className="bg-white border border-zinc-200 rounded-md overflow-hidden">
+        <div className="px-4 py-3 border-b border-zinc-200 flex items-center justify-between">
+          <h2 className="text-xs font-semibold uppercase tracking-wider text-zinc-500">Today&apos;s Orders</h2>
+          <button
+            type="button"
+            onClick={() => onNavigateSection("analysis")}
+            className="text-xs font-medium text-zinc-600 hover:text-zinc-950"
+          >
+            View all
+          </button>
         </div>
-
-        {/* Next Goal / Task & Payables */}
-        <div className="bg-white p-5 rounded-3xl border border-slate-200 shadow-xs space-y-4">
-          <div className="flex items-center justify-between">
-            <h3 className="text-sm font-black text-slate-900 flex items-center gap-2">
-              <CheckSquare className="w-4 h-4 text-emerald-600" />
-              <span>Pending Tasks & Payables</span>
-            </h3>
-            <button
-              type="button"
-              onClick={() => onNavigateSection('plans')}
-              className="text-xs font-black text-emerald-700 hover:underline"
-            >
-              Plans →
-            </button>
-          </div>
-
-          <div className="space-y-2.5 text-xs">
-            {openTasks.length === 0 ? (
-              <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 text-slate-500 font-bold">
-                No pending tasks — add goals or tasks in Plans & Goals.
-              </div>
+        <table className="erp-table">
+          <thead>
+            <tr>
+              <th className="text-left">Order</th>
+              <th className="text-left">Shift</th>
+              <th className="text-left">Waiter</th>
+              <th className="text-left">Payment</th>
+              <th className="text-right">Total</th>
+            </tr>
+          </thead>
+          <tbody>
+            {todayOrders.length === 0 ? (
+              <tr>
+                <td colSpan={5} className="text-center py-8 text-zinc-500">
+                  No orders recorded today.
+                </td>
+              </tr>
             ) : (
-              openTasks.slice(0, 2).map(t => (
-                <div key={t.id} className="p-3 rounded-2xl bg-emerald-50/60 border border-emerald-100 flex items-center justify-between">
-                  <span className="font-black text-slate-800 truncate">{t.title}</span>
-                  <span className="text-[10px] font-black text-emerald-800 px-2 py-0.5 bg-white rounded-lg border border-emerald-200">
-                    {t.priority || 'Task'}
-                  </span>
-                </div>
+              todayOrders.slice(0, 12).map((o) => (
+                <tr key={o.id} onClick={() => setSelectedOrder(o)} className="cursor-pointer">
+                  <td className="font-medium tabular-nums">#{String(o.id).slice(-6).toUpperCase()}</td>
+                  <td className="text-zinc-600">{o.shift}</td>
+                  <td>{o.waiterName || "Counter"}</td>
+                  <td className="text-zinc-600">{o.paymentMethod}</td>
+                  <td className="text-right font-medium tabular-nums">
+                    {formatEtb(o.totalAmount)} <span className="text-[11px] font-normal text-zinc-400">ETB</span>
+                  </td>
+                </tr>
               ))
             )}
+          </tbody>
+        </table>
+      </div>
 
-            <div className="p-3 rounded-2xl bg-slate-50 border border-slate-200 flex items-center justify-between">
-              <span className="font-bold text-slate-600">Recurring Bills Tracked:</span>
-              <button
-                type="button"
-                onClick={() => onNavigateSection('finance')}
-                className="font-black text-emerald-700 hover:underline"
-              >
-                {recurringPayables.length} items →
-              </button>
+      <Drawer
+        open={Boolean(selectedOrder)}
+        onClose={() => setSelectedOrder(null)}
+        title={selectedOrder ? `Order #${String(selectedOrder.id).slice(-6).toUpperCase()}` : ""}
+        subtitle={selectedOrder ? `${selectedOrder.ethiopianDate} • ${selectedOrder.shift}` : ""}
+      >
+        {selectedOrder && (
+          <div className="space-y-3">
+            <div className="border border-zinc-200 rounded-md divide-y divide-zinc-200">
+              {(selectedOrder.items || []).map((it, i) => (
+                <div key={i} className="px-3 py-2 flex items-center justify-between text-[13px]">
+                  <span>
+                    <span className="font-medium tabular-nums mr-2">{it.qty}x</span>
+                    {it.name}
+                  </span>
+                  <span className="tabular-nums font-medium">
+                    {formatEtb(Number(it.price || 0) * Number(it.qty || 1))} <span className="text-[11px] text-zinc-400">ETB</span>
+                  </span>
+                </div>
+              ))}
+            </div>
+            <div className="flex justify-between text-sm font-semibold pt-2 border-t border-zinc-200">
+              <span>Total ({selectedOrder.paymentMethod})</span>
+              <span className="tabular-nums">{formatEtb(selectedOrder.totalAmount)} ETB</span>
             </div>
           </div>
-        </div>
-
-        {/* 4 Quick Actions */}
-        <div className="bg-white p-5 rounded-3xl border border-slate-200 shadow-xs space-y-3">
-          <h3 className="text-sm font-black text-slate-900 flex items-center gap-2">
-            <Sparkles className="w-4 h-4 text-emerald-600" />
-            <span>Quick Owner Actions</span>
-          </h3>
-          <div className="grid grid-cols-2 gap-2.5">
-            <button
-              type="button"
-              onClick={() => onNavigateSection('orders')}
-              className="p-3 rounded-2xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-left transition-all"
-            >
-              <span className="text-lg block">🏆</span>
-              <span className="text-xs font-black text-emerald-950 block mt-1">Top Ordered Foods</span>
-              <span className="text-[10px] font-bold text-emerald-700">Orders & Popularity</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => onNavigateSection('analysis')}
-              className="p-3 rounded-2xl bg-slate-50 hover:bg-slate-100 border border-slate-200 text-left transition-all"
-            >
-              <span className="text-lg block">📈</span>
-              <span className="text-xs font-black text-slate-900 block mt-1">Income Reports</span>
-              <span className="text-[10px] font-bold text-slate-500">Calendar Audit</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => onNavigateSection('ingredients')}
-              className="p-3 rounded-2xl bg-slate-50 hover:bg-slate-100 border border-slate-200 text-left transition-all"
-            >
-              <span className="text-lg block">🌾</span>
-              <span className="text-xs font-black text-slate-900 block mt-1">Ingredients & BOM</span>
-              <span className="text-[10px] font-bold text-slate-500">Recipes & Raw Stock</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => onNavigateSection('finance')}
-              className="p-3 rounded-2xl bg-slate-50 hover:bg-slate-100 border border-slate-200 text-left transition-all"
-            >
-              <span className="text-lg block">💸</span>
-              <span className="text-xs font-black text-slate-900 block mt-1">Log Expense</span>
-              <span className="text-[10px] font-bold text-slate-500">Bills & Budget</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => onNavigateSection('menu')}
-              className="col-span-2 p-3 rounded-2xl bg-slate-900 hover:bg-slate-800 text-white text-left transition-all flex items-center justify-between"
-            >
-              <div>
-                <span className="text-xs font-black block">🏷️ Edit Menu & Juice Prices</span>
-                <span className="text-[10px] font-bold text-emerald-300">Owner-only pricing & Chef POS visibility</span>
-              </div>
-              <ArrowRight className="w-4 h-4 text-emerald-400" />
-            </button>
-          </div>
-        </div>
-      </div>
+        )}
+      </Drawer>
     </div>
   );
 }

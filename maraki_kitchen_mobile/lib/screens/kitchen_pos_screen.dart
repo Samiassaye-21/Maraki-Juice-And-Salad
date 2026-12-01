@@ -281,7 +281,7 @@ class _KitchenPosScreenState extends State<KitchenPosScreen> {
       KitchenSupabaseService.saveAppStateImmediate(
           KitchenSupabaseService.boxManualIssuesKey, nextIssues),
     ]);
-    _showSnack('📦 Added $qty boxes to your hand (deducted from overall stock)');
+    _showSnack('Added $qty boxes to hand');
   }
 
   void _addToCart(MenuItemModel dish) {
