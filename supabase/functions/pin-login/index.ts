@@ -47,7 +47,12 @@ Deno.serve(async (req) => {
     const jwtSecret = Deno.env.get('JWT_SECRET') ?? Deno.env.get('SUPABASE_JWT_SECRET') ?? '';
 
     if (!supabaseUrl || !secretKey || !jwtSecret) {
-      return new Response(JSON.stringify({ ok: false, error: 'SERVER_MISCONFIGURED' }), {
+      const missing = [
+        !supabaseUrl && 'SUPABASE_URL',
+        !secretKey && 'SUPABASE_SERVICE_ROLE_KEY',
+        !jwtSecret && 'JWT_SECRET',
+      ].filter(Boolean);
+      return new Response(JSON.stringify({ ok: false, error: 'SERVER_MISCONFIGURED', missing }), {
         status: 500,
         headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       });
