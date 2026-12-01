@@ -10,6 +10,7 @@ Future<int?> showChefOpeningBoxDialog({
   required bool canDismiss,
   required int boxesBought,
   required int overallBoxesRemaining,
+  required bool isAmharic,
 }) async {
   final controller = TextEditingController();
   String? errorText;
@@ -34,12 +35,12 @@ Future<int?> showChefOpeningBoxDialog({
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
-                    'Start of Day: Boxes in Hand',
-                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900),
+                  Text(
+                    isAmharic ? 'የቀኑ መነሻ: በእጅ ያሉ ቦክሶች' : 'Start of Day: Boxes in Hand',
+                    style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w900),
                   ),
                   Text(
-                    '${ethDate.formatted} • Enter boxes in your hand',
+                    '${ethDate.formatted} • ${isAmharic ? 'ዛሬ በእጅዎ ያሉትን ቦክሶች ያስገቡ' : 'Enter boxes in your hand'}',
                     style: const TextStyle(fontSize: 11, color: Colors.grey),
                   ),
                 ],
@@ -62,7 +63,9 @@ Future<int?> showChefOpeningBoxDialog({
                   borderRadius: BorderRadius.circular(10),
                 ),
                 child: Text(
-                  'Supabase Box Stock: $overallBoxesRemaining box(es) remaining',
+                  isAmharic
+                      ? 'በSupabase ያለ የቦክስ ክምችት: $overallBoxesRemaining ቦክስ(ሶች)'
+                      : 'Supabase Box Stock: $overallBoxesRemaining box(es) remaining',
                   style: TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.w800,
@@ -81,8 +84,8 @@ Future<int?> showChefOpeningBoxDialog({
               },
               style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900),
               decoration: InputDecoration(
-                labelText: "Boxes Currently in Chef's Hand",
-                hintText: 'e.g. 25',
+                labelText: isAmharic ? 'በሼፍ እጅ ያሉ ቦክሶች ብዛት' : "Boxes Currently in Chef's Hand",
+                hintText: isAmharic ? 'ምሳሌ፡ 25' : 'e.g. 25',
                 errorText: errorText,
                 errorMaxLines: 3,
                 border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
@@ -94,7 +97,7 @@ Future<int?> showChefOpeningBoxDialog({
           if (canDismiss)
             TextButton(
               onPressed: () => Navigator.of(ctx).pop(),
-              child: const Text('Cancel'),
+              child: Text(isAmharic ? 'ይቅር' : 'Cancel'),
             ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(
@@ -105,17 +108,21 @@ Future<int?> showChefOpeningBoxDialog({
             onPressed: () {
               final parsed = int.tryParse(controller.text.trim());
               if (parsed == null || parsed < 0) {
-                setState(() => errorText = 'Please enter a valid number (0 or more).');
+                setState(() => errorText = isAmharic ? 'እባክዎ ትክክለኛ ቁጥር ያስገቡ።' : 'Please enter a valid number (0 or more).');
                 return;
               }
               if (boxesBought > 0 && parsed > overallBoxesRemaining) {
-                setState(() => errorText =
-                    'Cannot exceed Supabase stock ($overallBoxesRemaining box(es) left).');
+                setState(() => errorText = isAmharic
+                    ? 'በSupabase ካለው ክምችት ($overallBoxesRemaining) መብለጥ አይችልም።'
+                    : 'Cannot exceed Supabase stock ($overallBoxesRemaining box(es) left).');
                 return;
               }
               Navigator.of(ctx).pop(parsed);
             },
-            child: const Text('Confirm & Start', style: TextStyle(fontWeight: FontWeight.w800)),
+            child: Text(
+              isAmharic ? 'አረጋግጥና ጀምር' : 'Confirm & Start',
+              style: const TextStyle(fontWeight: FontWeight.w800),
+            ),
           ),
         ],
       ),
@@ -128,6 +135,7 @@ Future<Map<String, dynamic>?> showChefReceiveBoxesDialog({
   required int boxesInHand,
   required int storageRemaining,
   required int boxesBought,
+  required bool isAmharic,
   int? neededBoxes,
 }) async {
   final qtyController = TextEditingController(
@@ -142,9 +150,9 @@ Future<Map<String, dynamic>?> showChefReceiveBoxesDialog({
     builder: (ctx) => StatefulBuilder(
       builder: (ctx, setState) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-        title: const Text(
-          'Receive / Add Boxes to Kitchen',
-          style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900),
+        title: Text(
+          isAmharic ? 'ወደ ኩሽና ቦክስ ጨምር / ተቀበል' : 'Receive / Add Boxes to Kitchen',
+          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900),
         ),
         content: SingleChildScrollView(
           child: Column(
@@ -161,7 +169,9 @@ Future<Map<String, dynamic>?> showChefReceiveBoxesDialog({
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: Text(
-                    '⛔ Order blocked: Needs $neededBoxes box(es), only $boxesInHand in hand. Add boxes to continue.',
+                    isAmharic
+                        ? '⛔ ትዕዛዝ ተከልክሏል: $neededBoxes ቦክስ ያስፈልጋል፣ በእጅዎ ያለው $boxesInHand ብቻ ነው።'
+                        : '⛔ Order blocked: Needs $neededBoxes box(es), only $boxesInHand in hand. Add boxes to continue.',
                     style: const TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w800,
@@ -172,12 +182,15 @@ Future<Map<String, dynamic>?> showChefReceiveBoxesDialog({
               Row(
                 children: [
                   Expanded(
-                    child: _StatMiniBox(label: 'In Hand Now', value: '$boxesInHand'),
+                    child: _StatMiniBox(
+                      label: isAmharic ? 'አሁን በእጅዎ' : 'In Hand Now',
+                      value: '$boxesInHand',
+                    ),
                   ),
                   const SizedBox(width: 8),
                   Expanded(
                     child: _StatMiniBox(
-                      label: 'Overall Storage',
+                      label: isAmharic ? 'አጠቃላይ መጋዘን' : 'Overall Storage',
                       value: '$storageRemaining',
                       isAlert: storageRemaining <= 0,
                     ),
@@ -189,17 +202,23 @@ Future<Map<String, dynamic>?> showChefReceiveBoxesDialog({
                 value: boxType,
                 isExpanded: true,
                 decoration: InputDecoration(
-                  labelText: 'Box Type',
+                  labelText: isAmharic ? 'የቦክስ ዓይነት' : 'Box Type',
                   border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
                 ),
-                items: const [
+                items: [
                   DropdownMenuItem(
                     value: 'standard_box',
-                    child: Text('📦 Standard Takeaway Box', overflow: TextOverflow.ellipsis),
+                    child: Text(
+                      isAmharic ? '📦 መደበኛ ቴክአዌይ ቦክስ' : '📦 Standard Takeaway Box',
+                      overflow: TextOverflow.ellipsis,
+                    ),
                   ),
                   DropdownMenuItem(
                     value: 'chofan_box',
-                    child: Text('🥡 Chao Fan Box', overflow: TextOverflow.ellipsis),
+                    child: Text(
+                      isAmharic ? '🥡 ቻኦ ፋን ቦክስ' : '🥡 Chao Fan Box',
+                      overflow: TextOverflow.ellipsis,
+                    ),
                   ),
                 ],
                 onChanged: (v) => setState(() => boxType = v ?? 'standard_box'),
@@ -213,8 +232,8 @@ Future<Map<String, dynamic>?> showChefReceiveBoxesDialog({
                   if (errorText != null) setState(() => errorText = null);
                 },
                 decoration: InputDecoration(
-                  labelText: 'Quantity Added *',
-                  hintText: 'e.g. 20',
+                  labelText: isAmharic ? 'የተጨመረው ብዛት *' : 'Quantity Added *',
+                  hintText: isAmharic ? 'ምሳሌ፡ 20' : 'e.g. 20',
                   errorText: errorText,
                   errorMaxLines: 3,
                   border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
@@ -224,8 +243,8 @@ Future<Map<String, dynamic>?> showChefReceiveBoxesDialog({
               TextField(
                 controller: noteController,
                 decoration: InputDecoration(
-                  labelText: 'Note (optional)',
-                  hintText: 'e.g. Took 1 pack from store',
+                  labelText: isAmharic ? 'ማስታወሻ (አማራጭ)' : 'Note (optional)',
+                  hintText: isAmharic ? 'ምሳሌ፡ 1 ፓኬት ከመጋዘን ተወሰደ' : 'e.g. Took 1 pack from store',
                   border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
                 ),
               ),
@@ -235,7 +254,7 @@ Future<Map<String, dynamic>?> showChefReceiveBoxesDialog({
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(),
-            child: const Text('Cancel'),
+            child: Text(isAmharic ? 'ይቅር' : 'Cancel'),
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(
@@ -246,13 +265,13 @@ Future<Map<String, dynamic>?> showChefReceiveBoxesDialog({
             onPressed: () {
               final qty = int.tryParse(qtyController.text.trim()) ?? 0;
               if (qty <= 0) {
-                setState(() => errorText = 'Enter a quantity greater than 0.');
+                setState(() => errorText = isAmharic ? 'ከ 0 በላይ ቁጥር ያስገቡ።' : 'Enter a quantity greater than 0.');
                 return;
               }
               if (boxesBought > 0 && qty > storageRemaining) {
                 setState(() => errorText = storageRemaining <= 0
-                    ? 'Overall storage stock is 0 in Supabase. Admin must record a box purchase first.'
-                    : 'Only $storageRemaining box(es) available in Supabase storage.');
+                    ? (isAmharic ? 'በመጋዘን ውስጥ ቦክስ የለም (0)። አድሚን መጀመሪያ ግዥ ይመዝግብ።' : 'Overall storage stock is 0 in Supabase. Admin must record a box purchase first.')
+                    : (isAmharic ? 'በመጋዘን ውስጥ የቀረው $storageRemaining ቦክስ ብቻ ነው።' : 'Only $storageRemaining box(es) available in Supabase storage.'));
                 return;
               }
               Navigator.of(ctx).pop({
@@ -261,7 +280,10 @@ Future<Map<String, dynamic>?> showChefReceiveBoxesDialog({
                 'note': noteController.text.trim(),
               });
             },
-            child: const Text('Add Boxes', style: TextStyle(fontWeight: FontWeight.w800)),
+            child: Text(
+              isAmharic ? 'ቦክስ ጨምር' : 'Add Boxes',
+              style: const TextStyle(fontWeight: FontWeight.w800),
+            ),
           ),
         ],
       ),

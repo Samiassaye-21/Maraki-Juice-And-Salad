@@ -186,6 +186,7 @@ class _KitchenPosScreenState extends State<KitchenPosScreen> {
       canDismiss: canDismiss,
       boxesBought: pkg.boxesBought,
       overallBoxesRemaining: pkg.overallBoxesRemaining,
+      isAmharic: widget.isAmharic,
     );
     if (val == null) return;
     final existing = _chefBoxDailyMap[_todayIso] is Map
@@ -216,6 +217,7 @@ class _KitchenPosScreenState extends State<KitchenPosScreen> {
       boxesInHand: status.boxesLeftInHand,
       storageRemaining: pkg.storageBoxesRemaining,
       boxesBought: pkg.boxesBought,
+      isAmharic: widget.isAmharic,
       neededBoxes: neededBoxes,
     );
     if (res == null) return;
@@ -655,7 +657,9 @@ class _KitchenPosScreenState extends State<KitchenPosScreen> {
                           ),
                         ),
                         child: Text(
-                          '📦 Boxes in Hand: ${boxStatus.boxesLeftInHand}',
+                          widget.isAmharic
+                              ? '📦 በእጅ ያሉ: ${boxStatus.boxesLeftInHand}'
+                              : '📦 Boxes in Hand: ${boxStatus.boxesLeftInHand}',
                           style: TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.w900,
@@ -675,7 +679,9 @@ class _KitchenPosScreenState extends State<KitchenPosScreen> {
                             borderRadius: BorderRadius.circular(10),
                           ),
                           child: Text(
-                            '🥤 Cups: ${pkg.cupsRemaining}',
+                            widget.isAmharic
+                                ? '🥤 ኩባያ: ${pkg.cupsRemaining}'
+                                : '🥤 Cups: ${pkg.cupsRemaining}',
                             style: TextStyle(
                               fontSize: 11,
                               fontWeight: FontWeight.w800,
@@ -688,7 +694,10 @@ class _KitchenPosScreenState extends State<KitchenPosScreen> {
                 ),
                 TextButton(
                   onPressed: () => _openStartOfDayDialog(canDismiss: true),
-                  child: const Text('Edit', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800)),
+                  child: Text(
+                    widget.isAmharic ? 'አስተካክል' : 'Edit',
+                    style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800),
+                  ),
                 ),
                 ElevatedButton.icon(
                   style: ElevatedButton.styleFrom(
@@ -699,7 +708,10 @@ class _KitchenPosScreenState extends State<KitchenPosScreen> {
                   ),
                   onPressed: () => _openReceiveBoxesDialog(),
                   icon: const Icon(Icons.add, size: 15),
-                  label: const Text('Add Box', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w900)),
+                  label: Text(
+                    widget.isAmharic ? 'ቦክስ ጨምር' : 'Add Box',
+                    style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w900),
+                  ),
                 ),
               ],
             ),

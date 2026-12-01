@@ -508,7 +508,7 @@ export default function App() {
   // Theme (Light / Dark) & Language (Amharic / English)
   const [theme, setTheme] = useState(() => {
     const saved = localStorage.getItem('maraki_theme');
-    return saved === 'dark' ? 'dark' : 'light';
+    return saved === 'light' ? 'light' : 'dark';
   });
   const themeManuallySetRef = useRef(false);
   const handleToggleTheme = useCallback(() => {
@@ -2599,9 +2599,13 @@ export default function App() {
                       : 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-300'
                 }`}>
                   <Package className="w-4 h-4 shrink-0" />
-                  <span>Boxes in Hand: {chefBoxStatus.boxesLeftInHand}</span>
+                  <span>
+                    {language === 'am' ? 'በእጅ ያሉ ቦክሶች' : 'Boxes in Hand'}: {chefBoxStatus.boxesLeftInHand}
+                  </span>
                   <span className="text-[10px] font-bold opacity-80 hidden sm:inline">
-                    (Start: {chefBoxStatus.openingBoxes} + Added: {chefBoxStatus.receivedTodayTotal} − Used: {chefBoxStatus.takeawayBoxesUsed})
+                    ({language === 'am'
+                      ? `መነሻ: ${chefBoxStatus.openingBoxes} + የተጨመረ: ${chefBoxStatus.receivedTodayTotal} − ጥቅም ላይ የዋለ: ${chefBoxStatus.takeawayBoxesUsed}`
+                      : `Start: ${chefBoxStatus.openingBoxes} + Added: ${chefBoxStatus.receivedTodayTotal} − Used: ${chefBoxStatus.takeawayBoxesUsed}`})
                   </span>
                 </div>
 
@@ -2613,9 +2617,13 @@ export default function App() {
                         ? 'bg-amber-50 dark:bg-amber-950/40 border-amber-300 dark:border-amber-800 text-amber-800 dark:text-amber-300'
                         : 'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200'
                   }`}>
-                    <span>🥤 Cups Stock: {livePackagingAudit.cups.totalRemaining}</span>
+                    <span>
+                      🥤 {language === 'am' ? 'የጁስ ኩባያ ክምችት' : 'Cups Stock'}: {livePackagingAudit.cups.totalRemaining}
+                    </span>
                     {livePackagingAudit.cups.status === 'finished' && (
-                      <span className="px-1.5 py-0.5 rounded bg-rose-600 text-white text-[10px]">OUT</span>
+                      <span className="px-1.5 py-0.5 rounded bg-rose-600 text-white text-[10px]">
+                        {language === 'am' ? 'አልቋል' : 'OUT'}
+                      </span>
                     )}
                   </div>
                 )}
@@ -2627,8 +2635,8 @@ export default function App() {
                       : 'bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border-amber-300 dark:border-amber-800'
                   }`}>
                     {livePackagingAudit.boxes.totalRemaining <= 0
-                      ? '🚨 Overall Box Stock OUT!'
-                      : `⚠️ Overall Stock Low: ${livePackagingAudit.boxes.totalRemaining}`}
+                      ? (language === 'am' ? '🚨 አጠቃላይ የቦክስ ክምችት አልቋል!' : '🚨 Overall Box Stock OUT!')
+                      : (language === 'am' ? `⚠️ አጠቃላይ ክምችት ዝቅተኛ ነው: ${livePackagingAudit.boxes.totalRemaining}` : `⚠️ Overall Stock Low: ${livePackagingAudit.boxes.totalRemaining}`)}
                   </span>
                 )}
               </div>
@@ -2642,7 +2650,7 @@ export default function App() {
                   }}
                   className="px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 text-xs font-black transition-all"
                 >
-                  Edit Start Count
+                  {language === 'am' ? 'መነሻ ቦክስ አስተካክል' : 'Edit Start Count'}
                 </button>
                 <button
                   type="button"
@@ -2653,7 +2661,7 @@ export default function App() {
                   className="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black flex items-center gap-1.5 shadow-sm transition-all"
                 >
                   <Plus className="w-3.5 h-3.5" />
-                  <span>Receive / Add Boxes</span>
+                  <span>{language === 'am' ? 'ቦክስ ጨምር / ተቀበል' : 'Receive / Add Boxes'}</span>
                 </button>
               </div>
             </div>
@@ -5409,10 +5417,10 @@ export default function App() {
                 </div>
                 <div>
                   <h3 className="text-base font-black text-slate-900 dark:text-white">
-                    Start of Day: Boxes in Hand
+                    {language === 'am' ? 'የቀኑ መነሻ: በእጅ ያሉ ቦክሶች' : 'Start of Day: Boxes in Hand'}
                   </h3>
                   <p className="text-[11px] font-bold text-slate-500 dark:text-slate-400">
-                    {orderEthDate.formatted} • Confirm how many takeaway boxes you have today
+                    {orderEthDate.formatted} • {language === 'am' ? 'ዛሬ በእጅዎ ያሉትን የቴክአዌይ ቦክሶች ብዛት ያስገቡ' : 'Confirm how many takeaway boxes you have today'}
                   </p>
                 </div>
               </div>
@@ -5429,14 +5437,15 @@ export default function App() {
 
             {chefBoxStatus.prevDateIso && (
               <div className="bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 rounded-2xl p-3 text-xs font-bold text-emerald-900 dark:text-emerald-200">
-                🔄 Previous day ({chefBoxStatus.prevDateIso}) ended with{' '}
-                <strong className="font-black">{chefBoxStatus.suggestedOpeningBoxes}</strong> box(es) in hand.
+                🔄 {language === 'am' ? `ባለፈው ቀን (${chefBoxStatus.prevDateIso}) የቀረው` : `Previous day (${chefBoxStatus.prevDateIso}) ended with`}{' '}
+                <strong className="font-black">{chefBoxStatus.suggestedOpeningBoxes}</strong>{' '}
+                {language === 'am' ? 'ቦክስ(ሶች) ነበር።' : 'box(es) in hand.'}
               </div>
             )}
 
             <div>
               <label className="text-xs font-black text-slate-700 dark:text-slate-200 block mb-1.5">
-                Boxes Currently in Chef&apos;s Hand
+                {language === 'am' ? 'በሼፍ እጅ ያሉ ቦክሶች ብዛት' : "Boxes Currently in Chef's Hand"}
               </label>
               <input
                 type="number"
@@ -5449,7 +5458,7 @@ export default function App() {
                   if (chefOpeningBoxError) setChefOpeningBoxError('');
                 }}
                 className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:border-emerald-500 rounded-xl px-4 py-3 text-xl font-black text-slate-900 dark:text-white outline-none"
-                placeholder="e.g. 25"
+                placeholder={language === 'am' ? 'ምሳሌ፡ 25' : 'e.g. 25'}
               />
               {chefOpeningBoxError && (
                 <p className="text-xs font-black text-rose-600 dark:text-rose-400 mt-1.5">
@@ -5457,7 +5466,9 @@ export default function App() {
                 </p>
               )}
               <p className="text-[11px] text-slate-500 dark:text-slate-400 font-semibold mt-1">
-                If you receive more boxes during the day, use &ldquo;Receive / Add Boxes&rdquo; anytime.
+                {language === 'am'
+                  ? 'በቀኑ ውስጥ ተጨማሪ ቦክሶች ካስፈለጉ በማንኛውም ጊዜ "ቦክስ ጨምር / ተቀበል" ይጠቀሙ።'
+                  : 'If you receive more boxes during the day, use "Receive / Add Boxes" anytime.'}
               </p>
             </div>
 
@@ -5468,14 +5479,14 @@ export default function App() {
                   onClick={() => setShowChefBoxOpeningModal(false)}
                   className="flex-1 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-black"
                 >
-                  Cancel
+                  {language === 'am' ? 'ይቅር' : 'Cancel'}
                 </button>
               )}
               <button
                 type="submit"
                 className="flex-1 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black shadow-md"
               >
-                Confirm &amp; Start Working
+                {language === 'am' ? 'አረጋግጥና ስራ ጀምር' : 'Confirm & Start Working'}
               </button>
             </div>
           </form>
@@ -5500,10 +5511,10 @@ export default function App() {
                 </div>
                 <div>
                   <h3 className="text-base font-black text-slate-900 dark:text-white">
-                    Receive / Add Boxes to Kitchen
+                    {language === 'am' ? 'ወደ ኩሽና ቦክስ ጨምር / ተቀበል' : 'Receive / Add Boxes to Kitchen'}
                   </h3>
                   <p className="text-[11px] font-bold text-slate-500 dark:text-slate-400">
-                    Adds to your boxes in hand &amp; deducts from overall storage stock
+                    {language === 'am' ? 'በእጅዎ ባሉት ቦክሶች ላይ ይጨምራል እና ከአጠቃላይ ክምችት ይቀንሳል' : 'Adds to your boxes in hand & deducts from overall storage stock'}
                   </p>
                 </div>
               </div>
@@ -5518,42 +5529,53 @@ export default function App() {
 
             {chefBoxShortageAlert && (
               <div className="bg-rose-50 dark:bg-rose-950/50 border border-rose-300 dark:border-rose-800 rounded-2xl p-3 text-xs font-black text-rose-800 dark:text-rose-200">
-                ⛔ Order blocked: This takeaway order needs <strong>{chefBoxShortageAlert.needed}</strong> box(es),
-                but you only have <strong>{chefBoxShortageAlert.available}</strong> left in hand. Add boxes below to continue.
+                ⛔ {language === 'am'
+                  ? `ትዕዛዝ ተከልክሏል: ይህ ትዕዛዝ ${chefBoxShortageAlert.needed} ቦክስ ይፈልጋል፣ በእጅዎ የቀረው ${chefBoxShortageAlert.available} ብቻ ነው። ለመቀጠል ከታች ቦክስ ይጨምሩ።`
+                  : `Order blocked: This takeaway order needs ${chefBoxShortageAlert.needed} box(es), but you only have ${chefBoxShortageAlert.available} left in hand. Add boxes below to continue.`}
               </div>
             )}
 
             <div className="grid grid-cols-2 gap-2.5 text-xs">
               <div className="bg-slate-50 dark:bg-slate-800 p-3 rounded-xl border border-slate-200 dark:border-slate-700">
-                <span className="text-slate-500 dark:text-slate-400 font-bold block">In Your Hand Now</span>
-                <strong className="text-base font-black text-slate-900 dark:text-white">{chefBoxStatus.boxesLeftInHand} boxes</strong>
+                <span className="text-slate-500 dark:text-slate-400 font-bold block">
+                  {language === 'am' ? 'አሁን በእጅዎ ያለው' : 'In Your Hand Now'}
+                </span>
+                <strong className="text-base font-black text-slate-900 dark:text-white">
+                  {chefBoxStatus.boxesLeftInHand} {language === 'am' ? 'ቦክሶች' : 'boxes'}
+                </strong>
               </div>
               <div className="bg-slate-50 dark:bg-slate-800 p-3 rounded-xl border border-slate-200 dark:border-slate-700">
-                <span className="text-slate-500 dark:text-slate-400 font-bold block">Overall Storage Stock</span>
+                <span className="text-slate-500 dark:text-slate-400 font-bold block">
+                  {language === 'am' ? 'አጠቃላይ የመጋዘን ክምችት' : 'Overall Storage Stock'}
+                </span>
                 <strong className={`text-base font-black ${
                   livePackagingAudit.boxes.storageRemaining <= 0
                     ? 'text-rose-600 dark:text-rose-400'
                     : 'text-emerald-700 dark:text-emerald-400'
                 }`}>
-                  {livePackagingAudit.boxes.storageRemaining} boxes
+                  {livePackagingAudit.boxes.storageRemaining} {language === 'am' ? 'ቦክሶች' : 'boxes'}
                 </strong>
               </div>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="text-xs font-black text-slate-700 dark:text-slate-200 block mb-1">Box Type</label>
+                <label className="text-xs font-black text-slate-700 dark:text-slate-200 block mb-1">
+                  {language === 'am' ? 'የቦክስ ዓይነት' : 'Box Type'}
+                </label>
                 <select
                   value={chefReceiveBoxType}
                   onChange={(e) => setChefReceiveBoxType(e.target.value)}
                   className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2.5 text-xs font-black text-slate-900 dark:text-white"
                 >
-                  <option value="standard_box">📦 Standard Takeaway Box</option>
-                  <option value="chofan_box">🥡 Chao Fan Box</option>
+                  <option value="standard_box">{language === 'am' ? '📦 መደበኛ ቴክአዌይ ቦክስ' : '📦 Standard Takeaway Box'}</option>
+                  <option value="chofan_box">{language === 'am' ? '🥡 ቻኦ ፋን ቦክስ' : '🥡 Chao Fan Box'}</option>
                 </select>
               </div>
               <div>
-                <label className="text-xs font-black text-slate-700 dark:text-slate-200 block mb-1">Quantity Added *</label>
+                <label className="text-xs font-black text-slate-700 dark:text-slate-200 block mb-1">
+                  {language === 'am' ? 'የተጨመረው ብዛት *' : 'Quantity Added *'}
+                </label>
                 <input
                   type="number"
                   min="1"
@@ -5564,7 +5586,7 @@ export default function App() {
                     setChefReceiveBoxQty(e.target.value);
                     if (chefReceiveBoxError) setChefReceiveBoxError('');
                   }}
-                  placeholder="e.g. 20"
+                  placeholder={language === 'am' ? 'ምሳሌ፡ 20' : 'e.g. 20'}
                   className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2.5 text-sm font-black text-slate-900 dark:text-white"
                 />
                 {chefReceiveBoxError && (
@@ -5576,12 +5598,14 @@ export default function App() {
             </div>
 
             <div>
-              <label className="text-xs font-black text-slate-700 dark:text-slate-200 block mb-1">Note (optional)</label>
+              <label className="text-xs font-black text-slate-700 dark:text-slate-200 block mb-1">
+                {language === 'am' ? 'ማስታወሻ (አማራጭ)' : 'Note (optional)'}
+              </label>
               <input
                 type="text"
                 value={chefReceiveBoxNote}
                 onChange={(e) => setChefReceiveBoxNote(e.target.value)}
-                placeholder="e.g. Took 1 pack from store"
+                placeholder={language === 'am' ? 'ምሳሌ፡ 1 ፓኬት ከመጋዘን ተወሰደ' : 'e.g. Took 1 pack from store'}
                 className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-xs font-bold text-slate-900 dark:text-white"
               />
             </div>
@@ -5592,13 +5616,13 @@ export default function App() {
                 onClick={() => setShowChefReceiveBoxModal(false)}
                 className="flex-1 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-black"
               >
-                Cancel
+                {language === 'am' ? 'ይቅር' : 'Cancel'}
               </button>
               <button
                 type="submit"
                 className="flex-1 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black shadow-md"
               >
-                Add Boxes to Hand
+                {language === 'am' ? 'ቦክሶችን ጨምር' : 'Add Boxes to Hand'}
               </button>
             </div>
           </form>

@@ -20,7 +20,7 @@ class MarakiKitchenApp extends StatefulWidget {
 class _MarakiKitchenAppState extends State<MarakiKitchenApp> {
   bool _isUnlocked = false;
   bool _isAmharic = true;
-  bool _isDark = false;
+  bool _isDark = true;
   String _chefPin = '0000';
 
   @override
