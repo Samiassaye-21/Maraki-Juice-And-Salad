@@ -1,4 +1,4 @@
-export const DEFAULT_JUICE_PRICE = 170;
+export const DEFAULT_JUICE_PRICE = 220;
 
 export const DEFAULT_RECONCILIATION_DISHES = [
   { id: 'sb', name: 'ስፔሻል በርገር', englishName: 'Special Burger', category: 'Sandwiches', price: 250 },

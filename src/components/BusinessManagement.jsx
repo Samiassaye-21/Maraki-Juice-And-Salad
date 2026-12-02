@@ -517,23 +517,18 @@ export default function BusinessManagement({
     const ownerExpensesTotal = periodOwnerExp.reduce((s, e) => s + Number(e.amount || 0), 0);
     const combinedExpensesTotal = roundPricePrecision(ownerExpensesTotal + shiftExpensesTotal);
 
-    // Total Income in Period: Settlements (In-Store Food + Juice) + Live Unsaved Chef In-Store Orders + BEU Net
-    const settledKeys = new Set(periodSettlements.map(s => `${s.date}|${(s.shift || 'Day').toLowerCase()}`));
+    // Total Income in Period: Reconciled Shift Settlements (In-Store Food + Juice) + Direct BEU Net
+    // Unreconciled in-store orders are excluded from Income until Shift Reconciliation is saved.
     const settledJuiceIncome = periodSettlements.reduce((s, r) => s + Number(r.grossJuiceRevenue || 0), 0);
     const settledBeuCupsDeduction = periodSettlements.reduce((s, r) => s + Number(r.beuDeliveryDeduction || 0), 0);
     const settledFoodIncome = periodSettlements.reduce((s, r) => s + Number(r.totalFoodRevenue || 0), 0);
 
     let beuFoodIncome = 0;
-    let unsavedInStoreOrdersIncome = 0;
+    const unsavedInStoreOrdersIncome = 0;
     periodOrders.forEach(o => {
       const bm = getOrderBeuMetrics(o);
       if (bm.isBeu) {
         beuFoodIncome += bm.netTotal;
-      } else {
-        const key = `${getOrderIsoDate(o)}|${getOrderShift(o).toLowerCase()}`;
-        if (!settledKeys.has(key)) {
-          unsavedInStoreOrdersIncome += Number(o.totalAmount || 0);
-        }
       }
     });
 
@@ -541,7 +536,6 @@ export default function BusinessManagement({
       Math.max(0, settledJuiceIncome - settledBeuCupsDeduction) +
       settledBeuCupsDeduction +
       settledFoodIncome +
-      unsavedInStoreOrdersIncome +
       beuFoodIncome
     );
     const fallbackIncome = financeRange === 'all' && totalPeriodIncome === 0 ? totalRealSales : totalPeriodIncome;

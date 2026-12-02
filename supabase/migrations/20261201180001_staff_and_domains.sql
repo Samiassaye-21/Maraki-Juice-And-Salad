@@ -83,7 +83,7 @@ CREATE TABLE IF NOT EXISTS public.waiters (
 CREATE TABLE IF NOT EXISTS public.system_settings (
   id TEXT PRIMARY KEY DEFAULT 'default',
   beu_commission_pct NUMERIC(6,4) NOT NULL DEFAULT 0.1500,
-  standard_juice_price_minor BIGINT NOT NULL DEFAULT 17000,
+  standard_juice_price_minor BIGINT NOT NULL DEFAULT 22000,
   box_low_threshold INTEGER NOT NULL DEFAULT 50,
   cup_low_threshold INTEGER NOT NULL DEFAULT 100,
   allow_negative_stock BOOLEAN NOT NULL DEFAULT false,

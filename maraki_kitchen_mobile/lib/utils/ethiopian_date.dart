@@ -46,8 +46,18 @@ const List<EthiopianMonth> ethiopianMonths = [
   EthiopianMonth(id: 13, name: 'ጳጉሜ', english: 'Pagume', maxDays: 6),
 ];
 
+DateTime getBusinessDateTime([DateTime? date]) {
+  final dt = date ?? DateTime.now();
+  return dt.hour < 6 ? dt.subtract(const Duration(days: 1)) : dt;
+}
+
+String getCurrentBusinessShift([DateTime? date]) {
+  final dt = date ?? DateTime.now();
+  return (dt.hour >= 6 && dt.hour < 18) ? 'Day' : 'Night';
+}
+
 EthiopianDate getTodayEthiopianDate([DateTime? date]) {
-  final d = date ?? DateTime.now();
+  final d = getBusinessDateTime(date);
   final year = d.year;
   final month = d.month;
   final day = d.day;
@@ -95,6 +105,6 @@ String getOrderIsoDate(String? createdAt) {
   if (createdAt == null || createdAt.isEmpty) return '';
   final parsed = DateTime.tryParse(createdAt);
   if (parsed == null) return '';
-  return toLocalIsoDate(parsed.toLocal());
+  return toLocalIsoDate(getBusinessDateTime(parsed.toLocal()));
 }
 

@@ -38,6 +38,7 @@ import {
   getOrderShift,
   isDateInRange,
   toLocalIsoDate,
+  getBusinessIsoDate,
   aggregateChefOrders,
   compareChefVsIncomeSheet,
   computePackagingAudit
@@ -99,13 +100,13 @@ export default function OwnerIncomeAnalysisReport({
   }, [effectiveDishesList]);
   // Time period filter: 'daily' | 'weekly' | 'monthly' | 'custom'
   const [timeRange, setTimeRange] = useState('daily');
-  const [selectedDate, setSelectedDate] = useState(() => toLocalIsoDate(new Date()));
+  const [selectedDate, setSelectedDate] = useState(() => getBusinessIsoDate(new Date()));
   const [customStartDate, setCustomStartDate] = useState(() => {
     const d = new Date();
     d.setDate(d.getDate() - 7);
     return toLocalIsoDate(d);
   });
-  const [customEndDate, setCustomEndDate] = useState(() => toLocalIsoDate(new Date()));
+  const [customEndDate, setCustomEndDate] = useState(() => getBusinessIsoDate(new Date()));
   const [shiftFilter, setShiftFilter] = useState('all'); // 'all' | 'Day' | 'Night'
 
   // Separated deep-dive view tabs
@@ -411,35 +412,11 @@ export default function OwnerIncomeAnalysisReport({
 
     const beuOrderTypeBreakdown = Object.values(beuDishMap).sort((a, b) => b.beuNetTotal - a.beuNetTotal || b.qty - a.qty);
 
-    // Live Unsaved Chef POS In-Store Food & Juice Orders (not yet closed in settlements so income stays accurate without Daily Sheet)
-    const settledShiftKeys = new Set(
-      filteredSettlements.map(s => `${s.date || ''}|${(s.shift || 'Day').toLowerCase()}`)
-    );
-    let unsavedInStoreFoodIncome = 0;
-    let unsavedChefCupIncome = 0;
-    let unsavedChefCupsCount = 0;
-
-    filteredOrders.forEach(o => {
-      const bm = getOrderBeuMetrics(o);
-      if (bm.isBeu) return; // BEU orders counted directly below
-      const key = `${getOrderIsoDate(o)}|${getOrderShift(o).toLowerCase()}`;
-      if (settledShiftKeys.has(key)) return;
-      (o.items || []).forEach(item => {
-        const q = Number(item.qty || 0);
-        if (q <= 0) return;
-        const ref = dynamicDishLookup[item.id] || DISH_LOOKUP[item.id];
-        const isCup =
-          (item.containerType || ref?.containerType) === 'cup' ||
-          /juice|smoothie|shake|drink/i.test(item.category || ref?.category || '');
-        const lineAmt = roundPricePrecision(q * Number(item.price || 0));
-        if (isCup) {
-          unsavedChefCupIncome += lineAmt;
-          unsavedChefCupsCount += q;
-        } else {
-          unsavedInStoreFoodIncome += lineAmt;
-        }
-      });
-    });
+    // Only reconciled Shift Settlements + direct BEU orders are counted in Admin Income.
+    // Unreconciled in-store Chef orders remain excluded from Income until Shift Reconciliation is saved.
+    const unsavedInStoreFoodIncome = 0;
+    const unsavedChefCupIncome = 0;
+    const unsavedChefCupsCount = 0;
 
     // Net profit estimate & Complete Income Pillars (BEU + Food + Juice)
     const beuFee = Math.round(totalBeuDeduction * (Number(beuCommissionPct || 0) / 100));
@@ -1212,8 +1189,8 @@ export default function OwnerIncomeAnalysisReport({
                 {formatEtb(metrics.totalFoodIncomeAll)} <span className="text-xs text-zinc-400 font-bold">ETB</span>
               </p>
               <div className="pt-2 border-t border-zinc-100 text-[11px] text-zinc-500 flex justify-between">
-                <span>Settled / Live Chef:</span>
-                <strong className="text-zinc-950 font-black">{formatEtb(metrics.totalFoodRevenue)} • {formatEtb(metrics.unsavedInStoreFoodIncome)}</strong>
+                <span>Reconciled Shift Food:</span>
+                <strong className="text-zinc-950 font-black">{formatEtb(metrics.totalFoodRevenue)} ETB</strong>
               </div>
             </div>
 

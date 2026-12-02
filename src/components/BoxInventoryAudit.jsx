@@ -168,7 +168,7 @@ export default function BoxInventoryAudit({ orders = [], settlements = [], foodM
       unit: 'cups',
       emoji: '',
       station: 'Juice Bar',
-      avgValue: 170,
+      avgValue: 220,
       stats: audit.cups
     }
   };

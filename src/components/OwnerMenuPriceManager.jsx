@@ -9,7 +9,7 @@ export default function OwnerMenuPriceManager({
   foodMenu = [],
   onUpdateMenu,
   defaultMenu = [],
-  standardJuicePrice = 170,
+  standardJuicePrice = 220,
   onUpdateStandardJuicePrice,
   ownerPassword = '1234'
 }) {

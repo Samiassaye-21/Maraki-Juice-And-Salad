@@ -227,24 +227,36 @@ class ChefDailyBoxStatus {
   final String dateIso;
   final bool isConfirmed;
   final int openingBoxes;
+  final int openingStandardBoxes;
+  final int openingChofanBoxes;
   final int receivedTodayTotal;
   final int totalAvailableToday;
   final int takeawayBoxesUsed;
+  final int standardBoxesUsed;
+  final int chofanBoxesUsed;
   final int takeawayOrdersCount;
   final int homeOrdersCount;
   final int boxesLeftInHand;
+  final int standardBoxesLeftInHand;
+  final int chofanBoxesLeftInHand;
   final bool hasMismatch;
 
   const ChefDailyBoxStatus({
     required this.dateIso,
     required this.isConfirmed,
     required this.openingBoxes,
+    this.openingStandardBoxes = 0,
+    this.openingChofanBoxes = 0,
     required this.receivedTodayTotal,
     required this.totalAvailableToday,
     required this.takeawayBoxesUsed,
+    this.standardBoxesUsed = 0,
+    this.chofanBoxesUsed = 0,
     required this.takeawayOrdersCount,
     required this.homeOrdersCount,
     required this.boxesLeftInHand,
+    this.standardBoxesLeftInHand = 0,
+    this.chofanBoxesLeftInHand = 0,
     required this.hasMismatch,
   });
 }

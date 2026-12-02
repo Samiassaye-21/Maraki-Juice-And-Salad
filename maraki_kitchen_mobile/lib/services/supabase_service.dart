@@ -209,6 +209,33 @@ class KitchenSupabaseService {
     }
   }
 
+  static Future<bool> updateOrder(OrderModel order) async {
+    final client = _client;
+    if (client == null) return false;
+    try {
+      await client.from('orders').update({
+        'total_amount': order.totalAmount,
+        'cups_used': order.cupsCount,
+        'boxes_used': order.boxesCount,
+        'items': order.items,
+      }).eq('id', order.id);
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  static Future<bool> deleteOrder(String orderId) async {
+    final client = _client;
+    if (client == null) return false;
+    try {
+      await client.from('orders').delete().eq('id', orderId);
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
   static ChefDailyBoxStatus computeChefDailyBoxStatus({
     required String dateIso,
     required List<OrderModel> orders,
@@ -218,20 +245,44 @@ class KitchenSupabaseService {
         ? Map<String, dynamic>.from(dailyMap[dateIso] as Map)
         : <String, dynamic>{};
     final isConfirmed = entry['openingConfirmedAt'] != null;
-    final openingBoxes =
-        isConfirmed ? ((entry['openingBoxesInHand'] as num?)?.toInt() ?? 0) : 0;
+    final hasSplit = entry['openingStandardBoxes'] != null ||
+        entry['openingChofanBoxes'] != null;
+    final openingStd = isConfirmed
+        ? (hasSplit
+            ? ((entry['openingStandardBoxes'] as num?)?.toInt() ?? 0)
+            : ((entry['openingBoxesInHand'] as num?)?.toInt() ?? 0))
+        : 0;
+    final openingChofan = isConfirmed && hasSplit
+        ? ((entry['openingChofanBoxes'] as num?)?.toInt() ?? 0)
+        : 0;
+    final openingBoxes = openingStd + openingChofan;
+
     final recList = entry['receivedToday'] is List
         ? entry['receivedToday'] as List
         : const [];
-    final receivedTodayTotal = recList.fold<int>(
-      0,
-      (s, r) => s + ((r is Map ? (r['qty'] as num?)?.toInt() : 0) ?? 0),
-    );
+    int recStd = 0;
+    int recChofan = 0;
+    for (final r in recList) {
+      if (r is! Map) continue;
+      final qty = (r['qty'] as num?)?.toInt() ?? 0;
+      if ((r['boxType'] ?? '').toString() == 'chofan_box') {
+        recChofan += qty;
+      } else {
+        recStd += qty;
+      }
+    }
+    final receivedTodayTotal = recStd + recChofan;
     final totalAvailableToday = openingBoxes + receivedTodayTotal;
 
     int takeawayOrdersCount = 0;
     int homeOrdersCount = 0;
     int takeawayBoxesUsed = 0;
+    int standardBoxesUsed = 0;
+    int chofanBoxesUsed = 0;
+    final chofanRegex = RegExp(
+      r'chao\s*fan|chofan|chow\s*fan|fried\s*rice|\brice\b|\bpasta\b|spaghetti|macaroni|ሩዝ|ፓስታ|ቻው\s*ፋን|ቻውፋን',
+      caseSensitive: false,
+    );
 
     for (final o in orders) {
       if (o.isCancelled) continue;
@@ -241,24 +292,58 @@ class KitchenSupabaseService {
         homeOrdersCount++;
       } else {
         takeawayOrdersCount++;
-        takeawayBoxesUsed += o.boxesCount;
+        int orderStd = 0;
+        int orderChofan = 0;
+        for (final item in o.items) {
+          final q = (item['qty'] as num?)?.toInt() ?? 0;
+          if (q <= 0) continue;
+          final ct = (item['containerType'] ?? '').toString().toLowerCase();
+          final cat = (item['category'] ?? '').toString().toLowerCase();
+          final id = (item['id'] ?? '').toString();
+          if (ct == 'cup' || cat == 'juice' || id.startsWith('j')) continue;
+          final fullName =
+              '${item['name'] ?? ''} ${item['englishName'] ?? ''}';
+          if (ct == 'chofan_box' || chofanRegex.hasMatch(fullName)) {
+            orderChofan += q;
+          } else {
+            orderStd += q;
+          }
+        }
+        if (orderStd == 0 && orderChofan == 0 && o.boxesCount > 0) {
+          orderStd = o.boxesCount;
+        }
+        standardBoxesUsed += orderStd;
+        chofanBoxesUsed += orderChofan;
+        takeawayBoxesUsed += orderStd + orderChofan;
       }
     }
 
+    final rawStdRemaining = openingStd + recStd - standardBoxesUsed;
+    final rawChofanRemaining = openingChofan + recChofan - chofanBoxesUsed;
+    final standardBoxesLeftInHand = rawStdRemaining < 0 ? 0 : rawStdRemaining;
+    final chofanBoxesLeftInHand =
+        rawChofanRemaining < 0 ? 0 : rawChofanRemaining;
     final rawRemaining = totalAvailableToday - takeawayBoxesUsed;
-    final boxesLeftInHand = rawRemaining < 0 ? 0 : rawRemaining;
+    final boxesLeftInHand = standardBoxesLeftInHand + chofanBoxesLeftInHand;
 
     return ChefDailyBoxStatus(
       dateIso: dateIso,
       isConfirmed: isConfirmed,
       openingBoxes: openingBoxes,
+      openingStandardBoxes: openingStd,
+      openingChofanBoxes: openingChofan,
       receivedTodayTotal: receivedTodayTotal,
       totalAvailableToday: totalAvailableToday,
       takeawayBoxesUsed: takeawayBoxesUsed,
+      standardBoxesUsed: standardBoxesUsed,
+      chofanBoxesUsed: chofanBoxesUsed,
       takeawayOrdersCount: takeawayOrdersCount,
       homeOrdersCount: homeOrdersCount,
       boxesLeftInHand: boxesLeftInHand,
-      hasMismatch: rawRemaining < 0,
+      standardBoxesLeftInHand: standardBoxesLeftInHand,
+      chofanBoxesLeftInHand: chofanBoxesLeftInHand,
+      hasMismatch:
+          rawRemaining < 0 || rawStdRemaining < 0 || rawChofanRemaining < 0,
     );
   }
 

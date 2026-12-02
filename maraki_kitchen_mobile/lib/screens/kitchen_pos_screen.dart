@@ -36,7 +36,7 @@ class _KitchenPosScreenState extends State<KitchenPosScreen> {
   String _selectedCategory = 'All';
   String _searchQuery = '';
   String _orderType = 'Takeaway';
-  String _shiftType = 'Day';
+  String _shiftType = getCurrentBusinessShift();
 
   EthiopianDate _ethDate = getTodayEthiopianDate();
   List<MenuItemModel> _menu = List.of(defaultFoodMenu);
@@ -156,7 +156,7 @@ class _KitchenPosScreenState extends State<KitchenPosScreen> {
     }
   }
 
-  String get _todayIso => toLocalIsoDate();
+  String get _todayIso => toLocalIsoDate(getBusinessDateTime());
 
   ChefDailyBoxStatus get _currentBoxStatus =>
       KitchenSupabaseService.computeChefDailyBoxStatus(
@@ -180,7 +180,7 @@ class _KitchenPosScreenState extends State<KitchenPosScreen> {
 
   Future<void> _openStartOfDayDialog({required bool canDismiss}) async {
     final pkg = _packagingOverview;
-    final val = await showChefOpeningBoxDialog(
+    final res = await showChefOpeningBoxDialog(
       context: context,
       ethDate: _ethDate,
       canDismiss: canDismiss,
@@ -188,7 +188,10 @@ class _KitchenPosScreenState extends State<KitchenPosScreen> {
       overallBoxesRemaining: pkg.overallBoxesRemaining,
       isAmharic: widget.isAmharic,
     );
-    if (val == null) return;
+    if (res == null) return;
+    final std = res['standard'] ?? 0;
+    final chofan = res['chofan'] ?? 0;
+    final total = std + chofan;
     final existing = _chefBoxDailyMap[_todayIso] is Map
         ? Map<String, dynamic>.from(_chefBoxDailyMap[_todayIso] as Map)
         : <String, dynamic>{};
@@ -197,7 +200,9 @@ class _KitchenPosScreenState extends State<KitchenPosScreen> {
       ...existing,
       'isoDate': _todayIso,
       'ethDate': _ethDate.formatted,
-      'openingBoxesInHand': val,
+      'openingStandardBoxes': std,
+      'openingChofanBoxes': chofan,
+      'openingBoxesInHand': total,
       'openingConfirmedAt': DateTime.now().toIso8601String(),
       'openingConfirmedBy': 'Chef Almaz',
       'receivedToday': existing['receivedToday'] is List ? existing['receivedToday'] : [],
@@ -206,7 +211,7 @@ class _KitchenPosScreenState extends State<KitchenPosScreen> {
     setState(() => _chefBoxDailyMap = nextMap);
     await KitchenSupabaseService.saveAppStateImmediate(
         KitchenSupabaseService.chefBoxDailyKey, nextMap);
-    _showSnack('✅ Confirmed $val boxes in hand for today');
+    _showSnack('✅ Confirmed $std normal + $chofan Chao Fan boxes in hand');
   }
 
   Future<void> _openReceiveBoxesDialog({int? neededBoxes}) async {
@@ -661,8 +666,8 @@ class _KitchenPosScreenState extends State<KitchenPosScreen> {
                         ),
                         child: Text(
                           widget.isAmharic
-                              ? '📦 በእጅ ያሉ: ${boxStatus.boxesLeftInHand}'
-                              : '📦 Boxes in Hand: ${boxStatus.boxesLeftInHand}',
+                              ? '📦 መደበኛ: ${boxStatus.standardBoxesLeftInHand} · ቻኦ ፋን: ${boxStatus.chofanBoxesLeftInHand}'
+                              : '📦 Std: ${boxStatus.standardBoxesLeftInHand} · CF: ${boxStatus.chofanBoxesLeftInHand}',
                           style: TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.w900,
@@ -1047,45 +1052,84 @@ class _KitchenPosScreenState extends State<KitchenPosScreen> {
                           )
                         else
                           for (final o in todayOrders)
-                            Container(
-                              margin: const EdgeInsets.only(bottom: 8),
-                              padding: const EdgeInsets.all(12),
-                              decoration: BoxDecoration(
+                            Padding(
+                              padding: const EdgeInsets.only(bottom: 8),
+                              child: Material(
                                 color: cardBg,
                                 borderRadius: BorderRadius.circular(16),
-                                border: Border.all(color: border),
-                              ),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Row(
-                                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                    children: [
-                                      Text(
-                                        '${o.orderType == 'Home' ? '🏠 Home' : o.isBeuOrder ? '🛵 BEU' : '📦 Takeaway'} • ${o.shift}',
-                                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.w900, color: textMain),
-                                      ),
-                                      Text(
-                                        '${formatEtb(o.totalAmount)} ETB',
-                                        style: const TextStyle(
-                                          fontSize: 13,
-                                          fontWeight: FontWeight.w900,
-                                          color: Color(0xFF059669),
+                                child: InkWell(
+                                  borderRadius: BorderRadius.circular(16),
+                                  onTap: () async {
+                                    final res = await showEditSubmittedOrderSheet(
+                                      context: context,
+                                      order: o,
+                                      menu: _menu,
+                                      isAmharic: widget.isAmharic,
+                                    );
+                                    if (res == null || !mounted) return;
+                                    final action = res['action'] as String?;
+                                    if (action == 'delete') {
+                                      setState(() {
+                                        _orders = _orders.where((x) => x.id != o.id).toList();
+                                      });
+                                      await KitchenSupabaseService.deleteOrder(o.id);
+                                      _showSnack(widget.isAmharic ? 'ትዕዛዙ ተሰርዟል።' : 'Order deleted.');
+                                    } else if (action == 'save') {
+                                      final updated = res['order'] as OrderModel?;
+                                      if (updated == null) return;
+                                      setState(() {
+                                        _orders = _orders.map((x) => x.id == updated.id ? updated : x).toList();
+                                      });
+                                      await KitchenSupabaseService.updateOrder(updated);
+                                      _showSnack(widget.isAmharic ? 'ትዕዛዙ ተስተካክሏል።' : 'Order updated.');
+                                    }
+                                  },
+                                  child: Container(
+                                    padding: const EdgeInsets.all(12),
+                                    decoration: BoxDecoration(
+                                      borderRadius: BorderRadius.circular(16),
+                                      border: Border.all(color: border),
+                                    ),
+                                    child: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        Row(
+                                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                          children: [
+                                            Text(
+                                              '${o.orderType == 'Home' ? '🏠 Home' : o.isBeuOrder ? '🛵 BEU' : '📦 Takeaway'} • ${o.shift}',
+                                              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w900, color: textMain),
+                                            ),
+                                            Row(
+                                              children: [
+                                                Text(
+                                                  '${formatEtb(o.totalAmount)} ETB',
+                                                  style: const TextStyle(
+                                                    fontSize: 13,
+                                                    fontWeight: FontWeight.w900,
+                                                    color: Color(0xFF059669),
+                                                  ),
+                                                ),
+                                                const SizedBox(width: 6),
+                                                Icon(Icons.edit_outlined, size: 15, color: textSub),
+                                              ],
+                                            ),
+                                          ],
                                         ),
-                                      ),
-                                    ],
+                                        const SizedBox(height: 4),
+                                        Text(
+                                          o.items.map((i) => '${i['qty']}x ${i['name']}').join(', '),
+                                          style: TextStyle(fontSize: 12, color: textMain, fontWeight: FontWeight.w600),
+                                        ),
+                                        const SizedBox(height: 4),
+                                        Text(
+                                          '${o.waiterName} • ${o.boxesCount} box(es) • ${o.timestamp}',
+                                          style: TextStyle(fontSize: 10, color: textSub, fontWeight: FontWeight.w700),
+                                        ),
+                                      ],
+                                    ),
                                   ),
-                                  const SizedBox(height: 4),
-                                  Text(
-                                    o.items.map((i) => '${i['qty']}x ${i['name']}').join(', '),
-                                    style: TextStyle(fontSize: 12, color: textMain, fontWeight: FontWeight.w600),
-                                  ),
-                                  const SizedBox(height: 4),
-                                  Text(
-                                    '${o.waiterName} • ${o.boxesCount} box(es) • ${o.timestamp}',
-                                    style: TextStyle(fontSize: 10, color: textSub, fontWeight: FontWeight.w700),
-                                  ),
-                                ],
+                                ),
                               ),
                             ),
                       ],

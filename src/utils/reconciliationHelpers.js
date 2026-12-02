@@ -17,6 +17,22 @@ export function toLocalIsoDate(dateInput) {
 }
 
 /**
+ * Business-day YYYY-MM-DD using a 6:00 AM cutoff:
+ * 6:00 AM - 5:59 AM next morning belongs to the same business date.
+ */
+export function getBusinessIsoDate(dateInput = new Date()) {
+  if (typeof dateInput === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(dateInput)) {
+    return dateInput;
+  }
+  const d = dateInput instanceof Date ? new Date(dateInput.getTime()) : new Date(dateInput);
+  if (isNaN(d.getTime())) return '';
+  if (d.getHours() < 6) {
+    d.setDate(d.getDate() - 1);
+  }
+  return toLocalIsoDate(d);
+}
+
+/**
  * Extract reliable YYYY-MM-DD date from a Chef POS order record.
  */
 export function getOrderIsoDate(order) {
@@ -25,7 +41,7 @@ export function getOrderIsoDate(order) {
     return order.gregorianDate;
   }
   if (order.createdAt) {
-    const iso = toLocalIsoDate(order.createdAt);
+    const iso = getBusinessIsoDate(order.createdAt);
     if (iso) return iso;
   }
   if (order.gregorianDateFormatted) {
@@ -1097,6 +1113,8 @@ export function computeChefDailyBoxStatus({
     const takeawayOrders = [];
     const homeOrders = [];
     let takeawayBoxesUsed = 0;
+    let standardBoxesUsed = 0;
+    let chofanBoxesUsed = 0;
     (orders || []).forEach(o => {
       if (isCancelledOrder(o)) return;
       if (getOrderIsoDate(o) !== targetDate) return;
@@ -1104,14 +1122,28 @@ export function computeChefDailyBoxStatus({
       if (isHome) {
         homeOrders.push(o);
       } else {
-        const boxes = countOrderTakeawayBoxes(o, menuLookup, boxTypeOverrides);
+        let orderStd = 0;
+        let orderChofan = 0;
+        (o.items || []).forEach(item => {
+          const q = Number(item.qty || 0);
+          if (q <= 0) return;
+          const bType = getDishBoxType(item, menuLookup[item.id], boxTypeOverrides);
+          if (bType === 'chofan_box') orderChofan += q;
+          else if (bType === 'standard_box') orderStd += q;
+        });
+        if (orderStd === 0 && orderChofan === 0 && Number(o.boxesCount || 0) > 0) {
+          orderStd = Number(o.boxesCount || 0);
+        }
+        const boxes = orderStd + orderChofan;
         if (boxes > 0 || (Array.isArray(o.items) && o.items.length > 0)) {
           takeawayOrders.push(o);
+          standardBoxesUsed += orderStd;
+          chofanBoxesUsed += orderChofan;
           takeawayBoxesUsed += boxes;
         }
       }
     });
-    return { takeawayOrders, homeOrders, takeawayBoxesUsed };
+    return { takeawayOrders, homeOrders, takeawayBoxesUsed, standardBoxesUsed, chofanBoxesUsed };
   };
 
   const prevDates = Object.keys(map)
@@ -1119,32 +1151,63 @@ export function computeChefDailyBoxStatus({
     .sort((a, b) => b.localeCompare(a));
   const prevDateIso = prevDates[0] || null;
   let suggestedOpeningBoxes = 0;
+  let suggestedOpeningStandardBoxes = 0;
+  let suggestedOpeningChofanBoxes = 0;
   if (prevDateIso) {
     const prevEntry = map[prevDateIso];
-    const prevOpen = Number(prevEntry?.openingBoxesInHand || 0);
-    const prevRec = Array.isArray(prevEntry?.receivedToday)
-      ? prevEntry.receivedToday.reduce((s, r) => s + Number(r.qty || 0), 0)
-      : 0;
-    const prevUsed = getDailyOrdersMetrics(prevDateIso).takeawayBoxesUsed;
-    suggestedOpeningBoxes = Math.max(0, prevOpen + prevRec - prevUsed);
+    const hasSplitPrev = prevEntry?.openingStandardBoxes !== undefined || prevEntry?.openingChofanBoxes !== undefined;
+    const prevOpenStd = hasSplitPrev
+      ? Number(prevEntry?.openingStandardBoxes || 0)
+      : Number(prevEntry?.openingBoxesInHand || 0);
+    const prevOpenChofan = hasSplitPrev ? Number(prevEntry?.openingChofanBoxes || 0) : 0;
+    const prevRecList = Array.isArray(prevEntry?.receivedToday) ? prevEntry.receivedToday : [];
+    const prevRecStd = prevRecList
+      .filter(r => r.boxType !== 'chofan_box')
+      .reduce((s, r) => s + Number(r.qty || 0), 0);
+    const prevRecChofan = prevRecList
+      .filter(r => r.boxType === 'chofan_box')
+      .reduce((s, r) => s + Number(r.qty || 0), 0);
+    const prevMetrics = getDailyOrdersMetrics(prevDateIso);
+    suggestedOpeningStandardBoxes = Math.max(0, prevOpenStd + prevRecStd - prevMetrics.standardBoxesUsed);
+    suggestedOpeningChofanBoxes = Math.max(0, prevOpenChofan + prevRecChofan - prevMetrics.chofanBoxesUsed);
+    suggestedOpeningBoxes = suggestedOpeningStandardBoxes + suggestedOpeningChofanBoxes;
   } else {
     // Fallback to latest carry-over key if available
     const prevNightCarry = localStorage.getItem(`maraki_boxes_carry_${dateIso}_Day`);
     if (prevNightCarry !== null && !isNaN(Number(prevNightCarry))) {
-      suggestedOpeningBoxes = Math.max(0, Number(prevNightCarry));
+      suggestedOpeningStandardBoxes = Math.max(0, Number(prevNightCarry));
+      suggestedOpeningBoxes = suggestedOpeningStandardBoxes;
     }
   }
 
   const entry = map[dateIso] || null;
   const isConfirmed = Boolean(entry?.openingConfirmedAt);
-  const openingBoxes = isConfirmed ? Number(entry.openingBoxesInHand || 0) : suggestedOpeningBoxes;
+  const hasSplitEntry = entry?.openingStandardBoxes !== undefined || entry?.openingChofanBoxes !== undefined;
+  const openingStandardBoxes = isConfirmed
+    ? (hasSplitEntry ? Number(entry.openingStandardBoxes || 0) : Number(entry.openingBoxesInHand || 0))
+    : suggestedOpeningStandardBoxes;
+  const openingChofanBoxes = isConfirmed
+    ? (hasSplitEntry ? Number(entry.openingChofanBoxes || 0) : 0)
+    : suggestedOpeningChofanBoxes;
+  const openingBoxes = openingStandardBoxes + openingChofanBoxes;
+
   const receivedTodayList = Array.isArray(entry?.receivedToday) ? entry.receivedToday : [];
-  const receivedTodayTotal = receivedTodayList.reduce((s, r) => s + Number(r.qty || 0), 0);
+  const receivedStandardToday = receivedTodayList
+    .filter(r => r.boxType !== 'chofan_box')
+    .reduce((s, r) => s + Number(r.qty || 0), 0);
+  const receivedChofanToday = receivedTodayList
+    .filter(r => r.boxType === 'chofan_box')
+    .reduce((s, r) => s + Number(r.qty || 0), 0);
+  const receivedTodayTotal = receivedStandardToday + receivedChofanToday;
   const totalAvailableToday = openingBoxes + receivedTodayTotal;
 
-  const { takeawayOrders, homeOrders, takeawayBoxesUsed } = getDailyOrdersMetrics(dateIso);
+  const { takeawayOrders, homeOrders, takeawayBoxesUsed, standardBoxesUsed, chofanBoxesUsed } = getDailyOrdersMetrics(dateIso);
+  const rawStandardRemaining = openingStandardBoxes + receivedStandardToday - standardBoxesUsed;
+  const rawChofanRemaining = openingChofanBoxes + receivedChofanToday - chofanBoxesUsed;
+  const standardBoxesLeftInHand = Math.max(0, rawStandardRemaining);
+  const chofanBoxesLeftInHand = Math.max(0, rawChofanRemaining);
   const rawRemainingInHand = totalAvailableToday - takeawayBoxesUsed;
-  const boxesLeftInHand = Math.max(0, rawRemainingInHand);
+  const boxesLeftInHand = standardBoxesLeftInHand + chofanBoxesLeftInHand;
 
   return {
     dateIso,
@@ -1152,18 +1215,28 @@ export function computeChefDailyBoxStatus({
     isConfirmed,
     prevDateIso,
     suggestedOpeningBoxes,
+    suggestedOpeningStandardBoxes,
+    suggestedOpeningChofanBoxes,
     openingBoxes,
+    openingStandardBoxes,
+    openingChofanBoxes,
     receivedTodayList,
     receivedTodayTotal,
+    receivedStandardToday,
+    receivedChofanToday,
     totalAvailableToday,
     takeawayOrders,
     takeawayOrdersCount: takeawayOrders.length,
     homeOrders,
     homeOrdersCount: homeOrders.length,
     takeawayBoxesUsed,
+    standardBoxesUsed,
+    chofanBoxesUsed,
     rawRemainingInHand,
     boxesLeftInHand,
-    hasMismatch: rawRemainingInHand < 0,
+    standardBoxesLeftInHand,
+    chofanBoxesLeftInHand,
+    hasMismatch: rawRemainingInHand < 0 || rawStandardRemaining < 0 || rawChofanRemaining < 0,
     mismatchCount: rawRemainingInHand < 0 ? Math.abs(rawRemainingInHand) : 0
   };
 }
@@ -1172,8 +1245,17 @@ export function recordChefBoxOpening({
   dateIso = toLocalIsoDate(new Date()),
   ethDate = '',
   openingBoxesInHand = 0,
+  openingStandardBoxes,
+  openingChofanBoxes,
   staffName = 'Chef'
 } = {}) {
+  const std = openingStandardBoxes !== undefined
+    ? Math.max(0, Number(openingStandardBoxes) || 0)
+    : Math.max(0, Number(openingBoxesInHand) || 0);
+  const chofan = openingChofanBoxes !== undefined
+    ? Math.max(0, Number(openingChofanBoxes) || 0)
+    : 0;
+  const total = std + chofan;
   const map = loadChefBoxDailyMap();
   const existing = map[dateIso] || {};
   const nextMap = {
@@ -1182,7 +1264,9 @@ export function recordChefBoxOpening({
       ...existing,
       isoDate: dateIso,
       ethDate: ethDate || existing.ethDate || '',
-      openingBoxesInHand: Math.max(0, Number(openingBoxesInHand) || 0),
+      openingStandardBoxes: std,
+      openingChofanBoxes: chofan,
+      openingBoxesInHand: total,
       openingConfirmedAt: new Date().toISOString(),
       openingConfirmedBy: staffName,
       receivedToday: Array.isArray(existing.receivedToday) ? existing.receivedToday : [],

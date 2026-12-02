@@ -21,8 +21,14 @@ import {
   loadChefBoxDailyMap,
   saveChefBoxDailyMap,
   CHEF_BOX_DAILY_KEY,
-  toLocalIsoDate
+  toLocalIsoDate,
+  getBusinessIsoDate
 } from './utils/reconciliationHelpers';
+import {
+  getBusinessDateObj,
+  getCurrentBusinessShift,
+  getBusinessEthiopianDate
+} from './utils/ethiopianDate';
 import {
   computeIngredientInventorySummary,
   loadIngredients,
@@ -557,7 +563,7 @@ export function getDishEffectivePrice(dishOrItem, currentOrderType = 'Takeaway')
   return finalSellingPrice;
 }
 
-export function getFormattedGregorianDate(d = new Date()) {
+export function getFormattedGregorianDate(d = getBusinessDateObj()) {
   return d.toLocaleDateString('en-GB', {
     weekday: 'short',
     day: 'numeric',
@@ -694,7 +700,7 @@ export default function App() {
   };
 
   // --- AUTOMATIC ETHIOPIAN CALENDAR STATE ---
-  const [orderEthDate, setOrderEthDate] = useState(() => getTodayEthiopianDate());
+  const [orderEthDate, setOrderEthDate] = useState(() => getBusinessEthiopianDate());
   const [showEthDateModal, setShowEthDateModal] = useState(false);
   const [editingDateTarget, setEditingDateTarget] = useState('current'); // 'current' or orderId
   const [modalDay, setModalDay] = useState(orderEthDate.day);
@@ -711,7 +717,7 @@ export default function App() {
   const [cart, setCart] = useState([]);
 
   // Step 2 Selection: 'Day' | 'Night' | 'BEU'
-  const [selectedShiftType, setSelectedShiftType] = useState('Day'); // 'Day', 'Night', 'BEU'
+  const [selectedShiftType, setSelectedShiftType] = useState(() => getCurrentBusinessShift()); // 'Day', 'Night', 'BEU'
   const [beuOrderId, setBeuOrderId] = useState('');
 
   // Step 3 Selection: Waiter who takes it
@@ -776,7 +782,7 @@ export default function App() {
   }, [foodMenu]);
   const [standardJuicePrice, setStandardJuicePrice] = useState(() => {
     const saved = Number(localStorage.getItem('maraki_standard_juice_price'));
-    return saved > 0 ? saved : 170;
+    return saved > 0 ? saved : 220;
   });
   const [activeCategory, setActiveCategory] = useState('All');
   const [searchQuery, setSearchQuery] = useState('');
@@ -852,6 +858,7 @@ export default function App() {
   const [chefBoxDailyMap, setChefBoxDailyMap] = useState(() => loadChefBoxDailyMap());
   const [showChefBoxOpeningModal, setShowChefBoxOpeningModal] = useState(false);
   const [chefOpeningBoxesInput, setChefOpeningBoxesInput] = useState('');
+  const [chefOpeningChofanBoxesInput, setChefOpeningChofanBoxesInput] = useState('');
   const [showChefReceiveBoxModal, setShowChefReceiveBoxModal] = useState(false);
   const [chefReceiveBoxQty, setChefReceiveBoxQty] = useState('');
   const [chefReceiveBoxType, setChefReceiveBoxType] = useState('standard_box');
@@ -860,7 +867,7 @@ export default function App() {
   const [chefOpeningBoxError, setChefOpeningBoxError] = useState('');
   const [chefReceiveBoxError, setChefReceiveBoxError] = useState('');
 
-  const todayIsoDate = toLocalIsoDate(new Date());
+  const todayIsoDate = getBusinessIsoDate(new Date());
   const livePackagingAudit = useMemo(() => {
     return computePackagingAudit({ orders: sentOrders, settlements: settlementsHistory, menuItems: foodMenu });
   }, [sentOrders, settlementsHistory, foodMenu, stockVersion]);
@@ -878,16 +885,37 @@ export default function App() {
   useEffect(() => {
     if (systemMode === 'chef' && isChefAuth && !chefBoxStatus.isConfirmed) {
       setChefOpeningBoxesInput('');
+      setChefOpeningChofanBoxesInput('');
       setShowChefBoxOpeningModal(true);
     }
   }, [systemMode, isChefAuth, chefBoxStatus.isConfirmed]);
 
   const handleConfirmChefOpeningBoxes = (e) => {
     e.preventDefault();
-    const val = Math.max(0, Number(chefOpeningBoxesInput) || 0);
+    const stdVal = Math.max(0, Number(chefOpeningBoxesInput) || 0);
+    const chofanVal = Math.max(0, Number(chefOpeningChofanBoxesInput) || 0);
+    const totalVal = stdVal + chofanVal;
+    if (
+      livePackagingAudit.standardBoxes?.bought > 0 &&
+      stdVal > livePackagingAudit.standardBoxes.totalRemaining
+    ) {
+      setChefOpeningBoxError(
+        `Normal boxes cannot exceed Supabase stock (${livePackagingAudit.standardBoxes.totalRemaining} remaining).`
+      );
+      return;
+    }
+    if (
+      livePackagingAudit.chofanBoxes?.bought > 0 &&
+      chofanVal > livePackagingAudit.chofanBoxes.totalRemaining
+    ) {
+      setChefOpeningBoxError(
+        `Chao Fan boxes cannot exceed Supabase stock (${livePackagingAudit.chofanBoxes.totalRemaining} remaining).`
+      );
+      return;
+    }
     if (
       livePackagingAudit.boxes.bought > 0 &&
-      val > livePackagingAudit.boxes.totalRemaining
+      totalVal > livePackagingAudit.boxes.totalRemaining
     ) {
       setChefOpeningBoxError(
         `Cannot exceed Supabase stock (${livePackagingAudit.boxes.totalRemaining} box(es) remaining).`
@@ -898,14 +926,16 @@ export default function App() {
     const nextMap = recordChefBoxOpening({
       dateIso: todayIsoDate,
       ethDate: orderEthDate.formatted,
-      openingBoxesInHand: val,
+      openingStandardBoxes: stdVal,
+      openingChofanBoxes: chofanVal,
+      openingBoxesInHand: totalVal,
       staffName: 'Chef Almaz'
     });
     setChefBoxDailyMap(nextMap);
     dbService.saveAppStateImmediate(CHEF_BOX_DAILY_KEY, nextMap);
     setStockVersion(v => v + 1);
     setShowChefBoxOpeningModal(false);
-    showToast(` Confirmed ${val} boxes in hand for today`);
+    showToast(`Confirmed ${stdVal} normal + ${chofanVal} Chao Fan boxes in hand`);
   };
 
   const handleChefReceiveBoxes = (e) => {
@@ -1491,7 +1521,7 @@ export default function App() {
   };
 
   const handleResetToTodayEthDate = () => {
-    const today = getTodayEthiopianDate();
+    const today = getBusinessEthiopianDate();
     setModalDay(today.day);
     setModalMonthId(today.monthId);
     setModalYear(today.year);
@@ -2072,6 +2102,7 @@ export default function App() {
           setSearchQuery={setSearchQuery}
           setShowChefBoxOpeningModal={setShowChefBoxOpeningModal}
           setChefOpeningBoxesInput={setChefOpeningBoxesInput}
+          setChefOpeningChofanBoxesInput={setChefOpeningChofanBoxesInput}
           setShowChefReceiveBoxModal={setShowChefReceiveBoxModal}
           setChefBoxShortageAlert={setChefBoxShortageAlert}
           livePackagingAudit={livePackagingAudit}
@@ -2097,6 +2128,8 @@ export default function App() {
           onBackToPortal={() => navigateToSystem('portal')}
           onLockChef={handleLockChef}
           onVoidOrder={handleToggleCancelRefundOrder}
+          onUpdateOrder={handleUpdateChefOrder}
+          onDeleteOrder={handleDeleteChefOrderFromSheet}
         />
       )}
 
@@ -3099,35 +3132,62 @@ export default function App() {
 
             {chefBoxStatus.prevDateIso && (
               <div className="bg-emerald-50  border border-zinc-200  rounded-md p-3 text-xs font-bold text-emerald-900 ">
-                 {language === 'am' ? `ባለፈው ቀን (${chefBoxStatus.prevDateIso}) የቀረው` : `Previous day (${chefBoxStatus.prevDateIso}) ended with`}{' '}
-                <strong className="font-black">{chefBoxStatus.suggestedOpeningBoxes}</strong>{' '}
-                {language === 'am' ? 'ቦክስ(ሶች) ነበር።' : 'box(es) in hand.'}
+                {language === 'am' ? `ባለፈው ቀን (${chefBoxStatus.prevDateIso}) የቀረው` : `Previous day (${chefBoxStatus.prevDateIso}) ended with`}{' '}
+                <strong className="font-black">
+                  {chefBoxStatus.suggestedOpeningStandardBoxes ?? chefBoxStatus.suggestedOpeningBoxes}
+                </strong>{' '}
+                {language === 'am' ? 'መደበኛ እና' : 'normal & '}
+                <strong className="font-black">
+                  {chefBoxStatus.suggestedOpeningChofanBoxes ?? 0}
+                </strong>{' '}
+                {language === 'am' ? 'ቻኦ ፋን ቦክስ ነበር።' : 'Chao Fan box(es).'}
               </div>
             )}
 
-            <div>
-              <label className="text-xs font-black text-zinc-700  block mb-1.5">
-                {language === 'am' ? 'በሼፍ እጅ ያሉ ቦክሶች ብዛት' : "Boxes Currently in Chef's Hand"}
-              </label>
-              <input
-                type="number"
-                min="0"
-                required
-                autoFocus
-                value={chefOpeningBoxesInput}
-                onChange={(e) => {
-                  setChefOpeningBoxesInput(e.target.value);
-                  if (chefOpeningBoxError) setChefOpeningBoxError('');
-                }}
-                className="w-full bg-zinc-50  border border-zinc-200  focus:border-zinc-200 rounded-xl px-4 py-3 text-xl font-black text-zinc-900  outline-none"
-                placeholder={language === 'am' ? 'ምሳሌ፡ 25' : 'e.g. 25'}
-              />
+            <div className="space-y-3">
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="text-xs font-black text-zinc-700  block mb-1.5">
+                    {language === 'am' ? 'መደበኛ ቦክሶች (Normal)' : 'Normal Boxes'}
+                  </label>
+                  <input
+                    type="number"
+                    min="0"
+                    required
+                    autoFocus
+                    value={chefOpeningBoxesInput}
+                    onChange={(e) => {
+                      setChefOpeningBoxesInput(e.target.value);
+                      if (chefOpeningBoxError) setChefOpeningBoxError('');
+                    }}
+                    className="w-full bg-zinc-50  border border-zinc-200  focus:border-zinc-400 rounded-xl px-3.5 py-2.5 text-lg font-black text-zinc-900  outline-none"
+                    placeholder={language === 'am' ? 'ምሳሌ፡ 25' : 'e.g. 25'}
+                  />
+                </div>
+                <div>
+                  <label className="text-xs font-black text-zinc-700  block mb-1.5">
+                    {language === 'am' ? 'ቻኦ ፋን ቦክሶች (Chao Fan)' : 'Chao Fan Boxes'}
+                  </label>
+                  <input
+                    type="number"
+                    min="0"
+                    required
+                    value={chefOpeningChofanBoxesInput}
+                    onChange={(e) => {
+                      setChefOpeningChofanBoxesInput(e.target.value);
+                      if (chefOpeningBoxError) setChefOpeningBoxError('');
+                    }}
+                    className="w-full bg-zinc-50  border border-zinc-200  focus:border-zinc-400 rounded-xl px-3.5 py-2.5 text-lg font-black text-zinc-900  outline-none"
+                    placeholder={language === 'am' ? 'ምሳሌ፡ 10' : 'e.g. 10'}
+                  />
+                </div>
+              </div>
               {chefOpeningBoxError && (
-                <p className="text-xs font-black text-rose-600  mt-1.5">
+                <p className="text-xs font-black text-rose-600">
                   {chefOpeningBoxError}
                 </p>
               )}
-              <p className="text-[11px] text-zinc-500  font-semibold mt-1">
+              <p className="text-[11px] text-zinc-500 font-semibold">
                 {language === 'am'
                   ? 'በቀኑ ውስጥ ተጨማሪ ቦክሶች ካስፈለጉ በማንኛውም ጊዜ "ቦክስ ጨምር / ተቀበል" ይጠቀሙ።'
                   : 'If you receive more boxes during the day, use "Receive / Add Boxes" anytime.'}

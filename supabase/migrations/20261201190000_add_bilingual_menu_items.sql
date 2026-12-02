@@ -101,3 +101,4 @@ ON CONFLICT (id) DO UPDATE SET
   image_url = EXCLUDED.image_url,
   description = EXCLUDED.description,
   updated_at = NOW();
+

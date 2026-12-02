@@ -42,6 +42,7 @@ import {
   compareChefVsIncomeSheet,
   getDishBoxType,
   toLocalIsoDate,
+  getBusinessIsoDate,
   getShiftDefaultWaiters,
   saveShiftDefaultWaiters,
   getWaiterPendingSummary,
@@ -49,6 +50,7 @@ import {
   consolidateWaiterDebt,
   computeChefDailyBoxStatus
 } from '../utils/reconciliationHelpers';
+import { getCurrentBusinessShift } from '../utils/ethiopianDate';
 import { formatEtb, isFoodItemForBeu, computeBeuPrice, roundPricePrecision } from '../utils/beuHelpers';
 import { dbService, isSupabaseConfigured } from '../lib/supabaseClient';
 
@@ -159,18 +161,19 @@ function clearShiftDraftLocalOnly(date, shift) {
 }
 
 function loadActiveShiftSelector() {
-  const today = toLocalIsoDate(new Date());
+  const today = getBusinessIsoDate(new Date());
+  const defaultShift = getCurrentBusinessShift();
   try {
     const raw = localStorage.getItem(ACTIVE_SHIFT_SELECTOR_KEY);
     if (raw) {
       const parsed = JSON.parse(raw);
       return {
         date: parsed.date || today,
-        shift: parsed.shift === 'Night' ? 'Night' : 'Day'
+        shift: parsed.shift === 'Night' ? 'Night' : (parsed.shift === 'Day' ? 'Day' : defaultShift)
       };
     }
   } catch (e) {}
-  return { date: today, shift: 'Day' };
+  return { date: today, shift: defaultShift };
 }
 
   const initialSelector = useMemo(() => loadActiveShiftSelector(), []);
@@ -1883,7 +1886,7 @@ function loadActiveShiftSelector() {
       <main className="max-w-6xl mx-auto px-4 py-6 space-y-6">
 
         {/* ============================================================== */}
-        {/* CARD 1:  JUICE CUPS (170 ETB / cup) & beU Delivery            */}
+        {/* CARD 1:  JUICE CUPS (220 ETB / cup) & beU Delivery            */}
         {/* ============================================================== */}
         <section className="bg-white rounded-lg p-5 sm:p-6 border border-zinc-200   space-y-4 text-zinc-800">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-200/70 pb-3">

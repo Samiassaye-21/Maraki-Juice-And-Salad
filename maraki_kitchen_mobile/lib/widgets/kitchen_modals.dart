@@ -4,7 +4,7 @@ import '../utils/beu_helpers.dart';
 import '../utils/ethiopian_date.dart';
 import '../utils/i18n.dart';
 
-Future<int?> showChefOpeningBoxDialog({
+Future<Map<String, int>?> showChefOpeningBoxDialog({
   required BuildContext context,
   required EthiopianDate ethDate,
   required bool canDismiss,
@@ -12,9 +12,10 @@ Future<int?> showChefOpeningBoxDialog({
   required int overallBoxesRemaining,
   required bool isAmharic,
 }) async {
-  final controller = TextEditingController();
+  final stdController = TextEditingController();
+  final chofanController = TextEditingController();
   String? errorText;
-  return showDialog<int>(
+  return showDialog<Map<String, int>>(
     context: context,
     barrierDismissible: canDismiss,
     builder: (ctx) => StatefulBuilder(
@@ -25,10 +26,10 @@ Future<int?> showChefOpeningBoxDialog({
             Container(
               padding: const EdgeInsets.all(8),
               decoration: BoxDecoration(
-                color: const Color(0xFF059669).withValues(alpha: 0.15),
-                borderRadius: BorderRadius.circular(12),
+                color: const Color(0xFFF4F4F5),
+                borderRadius: BorderRadius.circular(10),
               ),
-              child: const Icon(Icons.inventory_2_rounded, color: Color(0xFF059669)),
+              child: const Icon(Icons.inventory_2_rounded, color: Color(0xFF09090B)),
             ),
             const SizedBox(width: 10),
             Expanded(
@@ -40,7 +41,7 @@ Future<int?> showChefOpeningBoxDialog({
                     style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w900),
                   ),
                   Text(
-                    '${ethDate.formatted} • ${isAmharic ? 'ዛሬ በእጅዎ ያሉትን ቦክሶች ያስገቡ' : 'Enter boxes in your hand'}',
+                    '${ethDate.formatted} • ${isAmharic ? 'መደበኛ እና ቻኦ ፋን ቦክሶችን ያስገቡ' : 'Enter Normal & Chao Fan boxes'}',
                     style: const TextStyle(fontSize: 11, color: Colors.grey),
                   ),
                 ],
@@ -58,9 +59,9 @@ Future<int?> showChefOpeningBoxDialog({
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                 decoration: BoxDecoration(
                   color: overallBoxesRemaining <= 0
-                      ? const Color(0xFFFFF1F2)
-                      : const Color(0xFFECFDF5),
-                  borderRadius: BorderRadius.circular(10),
+                      ? const Color(0xFFFEF2F2)
+                      : const Color(0xFFF4F4F5),
+                  borderRadius: BorderRadius.circular(8),
                 ),
                 child: Text(
                   isAmharic
@@ -70,22 +71,36 @@ Future<int?> showChefOpeningBoxDialog({
                     fontSize: 11,
                     fontWeight: FontWeight.w800,
                     color: overallBoxesRemaining <= 0
-                        ? const Color(0xFFBE123C)
-                        : const Color(0xFF065F46),
+                        ? const Color(0xFFDC2626)
+                        : const Color(0xFF09090B),
                   ),
                 ),
               ),
             TextField(
-              controller: controller,
+              controller: stdController,
               keyboardType: TextInputType.number,
               autofocus: true,
               onChanged: (_) {
                 if (errorText != null) setState(() => errorText = null);
               },
-              style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900),
+              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900),
               decoration: InputDecoration(
-                labelText: isAmharic ? 'በሼፍ እጅ ያሉ ቦክሶች ብዛት' : "Boxes Currently in Chef's Hand",
+                labelText: isAmharic ? 'መደበኛ ቦክሶች (Normal Boxes)' : 'Normal Boxes in Hand',
                 hintText: isAmharic ? 'ምሳሌ፡ 25' : 'e.g. 25',
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+              ),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: chofanController,
+              keyboardType: TextInputType.number,
+              onChanged: (_) {
+                if (errorText != null) setState(() => errorText = null);
+              },
+              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900),
+              decoration: InputDecoration(
+                labelText: isAmharic ? 'ቻኦ ፋን ቦክሶች (Chao Fan Boxes)' : 'Chao Fan Boxes in Hand',
+                hintText: isAmharic ? 'ምሳሌ፡ 10' : 'e.g. 10',
                 errorText: errorText,
                 errorMaxLines: 3,
                 border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
@@ -101,23 +116,28 @@ Future<int?> showChefOpeningBoxDialog({
             ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFF059669),
+              backgroundColor: const Color(0xFF09090B),
               foregroundColor: Colors.white,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              elevation: 0,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
             ),
             onPressed: () {
-              final parsed = int.tryParse(controller.text.trim());
-              if (parsed == null || parsed < 0) {
-                setState(() => errorText = isAmharic ? 'እባክዎ ትክክለኛ ቁጥር ያስገቡ።' : 'Please enter a valid number (0 or more).');
+              final std = int.tryParse(stdController.text.trim());
+              final chofan = int.tryParse(chofanController.text.trim());
+              if (std == null || std < 0 || chofan == null || chofan < 0) {
+                setState(() => errorText = isAmharic
+                    ? 'እባክዎ ለሁለቱም ትክክለኛ ቁጥር ያስገቡ (0 ወይም ከዚያ በላይ)።'
+                    : 'Please enter valid numbers (0 or more) for both.');
                 return;
               }
-              if (boxesBought > 0 && parsed > overallBoxesRemaining) {
+              final total = std + chofan;
+              if (boxesBought > 0 && total > overallBoxesRemaining) {
                 setState(() => errorText = isAmharic
                     ? 'በSupabase ካለው ክምችት ($overallBoxesRemaining) መብለጥ አይችልም።'
                     : 'Cannot exceed Supabase stock ($overallBoxesRemaining box(es) left).');
                 return;
               }
-              Navigator.of(ctx).pop(parsed);
+              Navigator.of(ctx).pop({'standard': std, 'chofan': chofan});
             },
             child: Text(
               isAmharic ? 'አረጋግጥና ጀምር' : 'Confirm & Start',
@@ -258,9 +278,10 @@ Future<Map<String, dynamic>?> showChefReceiveBoxesDialog({
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFF059669),
+              backgroundColor: const Color(0xFF09090B),
               foregroundColor: Colors.white,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              elevation: 0,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
             ),
             onPressed: () {
               final qty = int.tryParse(qtyController.text.trim()) ?? 0;
@@ -302,7 +323,7 @@ class _StatMiniBox extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
-        color: isAlert ? const Color(0xFFFFF1F2) : const Color(0xFFF1F5F9),
+        color: isAlert ? const Color(0xFFFEF2F2) : const Color(0xFFF4F4F5),
         borderRadius: BorderRadius.circular(12),
       ),
       child: Column(
@@ -314,7 +335,7 @@ class _StatMiniBox extends StatelessWidget {
             style: TextStyle(
               fontSize: 14,
               fontWeight: FontWeight.w900,
-              color: isAlert ? const Color(0xFFE11D48) : const Color(0xFF0F172A),
+              color: isAlert ? const Color(0xFFDC2626) : const Color(0xFF09090B),
             ),
           ),
         ],
@@ -370,9 +391,9 @@ Future<EthiopianDate?> showEthiopianDatePickerModal({
                 padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 14),
                 margin: const EdgeInsets.only(bottom: 14),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFECFDF5),
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: const Color(0xFFA7F3D0)),
+                  color: const Color(0xFFF4F4F5),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: const Color(0xFFE4E4E7)),
                 ),
                 child: Text(
                   preview,
@@ -380,7 +401,7 @@ Future<EthiopianDate?> showEthiopianDatePickerModal({
                   style: const TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.w900,
-                    color: Color(0xFF065F46),
+                    color: Color(0xFF09090B),
                   ),
                 ),
               ),
@@ -426,7 +447,7 @@ Future<EthiopianDate?> showEthiopianDatePickerModal({
                     borderRadius: BorderRadius.circular(8),
                     child: Container(
                       decoration: BoxDecoration(
-                        color: sel ? const Color(0xFF059669) : Colors.grey.withValues(alpha: 0.12),
+                        color: sel ? const Color(0xFF09090B) : const Color(0xFFF4F4F5),
                         borderRadius: BorderRadius.circular(8),
                       ),
                       child: Center(
@@ -452,7 +473,7 @@ Future<EthiopianDate?> showEthiopianDatePickerModal({
             ),
             ElevatedButton(
               style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF059669),
+                backgroundColor: const Color(0xFF09090B),
                 foregroundColor: Colors.white,
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
               ),
@@ -533,7 +554,7 @@ Future<Map<String, dynamic>?> showCheckoutWizardModal({
                     style: const TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.w900,
-                      color: Color(0xFF059669),
+                      color: Color(0xFF09090B),
                     ),
                   ),
                 ],
@@ -624,7 +645,7 @@ Future<Map<String, dynamic>?> showCheckoutWizardModal({
                     return ChoiceChip(
                       label: Text('${w.emoji} ${w.fullName}'),
                       selected: sel,
-                      selectedColor: const Color(0xFF059669).withValues(alpha: 0.2),
+                      selectedColor: const Color(0xFFF4F4F5),
                       onSelected: (_) => setState(() => waiter = w.fullName),
                     );
                   }).toList(),
@@ -642,7 +663,7 @@ Future<Map<String, dynamic>?> showCheckoutWizardModal({
                   Expanded(
                     child: ElevatedButton(
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF059669),
+                        backgroundColor: const Color(0xFF09090B),
                         foregroundColor: Colors.white,
                         padding: const EdgeInsets.symmetric(vertical: 14),
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
@@ -698,16 +719,16 @@ class _ChoiceCard extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(10),
           border: Border.all(
-            color: selected ? const Color(0xFF059669) : Colors.grey.withValues(alpha: 0.3),
-            width: selected ? 2 : 1,
+            color: selected ? const Color(0xFF09090B) : const Color(0xFFE4E4E7),
+            width: selected ? 1.5 : 1,
           ),
-          color: selected ? const Color(0xFF059669).withValues(alpha: 0.1) : null,
+          color: selected ? const Color(0xFFF4F4F5) : null,
         ),
         child: Column(
           children: [
-            Icon(icon, color: selected ? const Color(0xFF059669) : Colors.grey),
+            Icon(icon, color: selected ? const Color(0xFF09090B) : const Color(0xFF71717A)),
             const SizedBox(height: 6),
             Text(
               title,
@@ -768,10 +789,10 @@ Future<bool?> showCurrentOrderSheet({
                         Container(
                           padding: const EdgeInsets.all(8),
                           decoration: BoxDecoration(
-                            color: const Color(0xFF059669).withValues(alpha: 0.12),
-                            borderRadius: BorderRadius.circular(12),
+                            color: const Color(0xFFF4F4F5),
+                            borderRadius: BorderRadius.circular(10),
                           ),
-                          child: const Icon(Icons.shopping_bag_rounded, color: Color(0xFF059669), size: 18),
+                          child: const Icon(Icons.shopping_bag_rounded, color: Color(0xFF09090B), size: 18),
                         ),
                         const SizedBox(width: 10),
                         Column(
@@ -843,7 +864,7 @@ Future<bool?> showCurrentOrderSheet({
                                     ),
                                     Text(
                                       '${formatEtb(unitPrice)} ETB × ${item.qty} = ${formatEtb(unitPrice * item.qty)} ETB',
-                                      style: const TextStyle(fontSize: 11, color: Color(0xFF059669), fontWeight: FontWeight.w800),
+                                      style: const TextStyle(fontSize: 11, color: Color(0xFF71717A), fontWeight: FontWeight.w800),
                                     ),
                                   ],
                                 ),
@@ -870,7 +891,7 @@ Future<bool?> showCurrentOrderSheet({
                                       setModalState(() {});
                                     },
                                     visualDensity: VisualDensity.compact,
-                                    icon: const Icon(Icons.add_circle_outline, size: 20, color: Color(0xFF059669)),
+                                    icon: const Icon(Icons.add_circle_outline, size: 20, color: Color(0xFF09090B)),
                                   ),
                                   IconButton(
                                     onPressed: () {
@@ -892,7 +913,7 @@ Future<bool?> showCurrentOrderSheet({
                 const SizedBox(height: 14),
                 ElevatedButton.icon(
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF059669),
+                    backgroundColor: const Color(0xFF09090B),
                     foregroundColor: Colors.white,
                     padding: const EdgeInsets.symmetric(vertical: 14),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
@@ -936,7 +957,7 @@ Future<void> showOrderSuccessDialog({
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Container(
-            color: const Color(0xFF107049),
+            color: const Color(0xFF09090B),
             padding: const EdgeInsets.all(20),
             child: Column(
               children: [
@@ -997,7 +1018,7 @@ Future<void> showOrderSuccessDialog({
                   width: double.infinity,
                   child: ElevatedButton.icon(
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF107049),
+                      backgroundColor: const Color(0xFF09090B),
                       foregroundColor: Colors.white,
                       padding: const EdgeInsets.symmetric(vertical: 13),
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
@@ -1053,5 +1074,363 @@ class _SuccessRow extends StatelessWidget {
       ],
     );
   }
+}
+
+Future<Map<String, dynamic>?> showEditSubmittedOrderSheet({
+  required BuildContext context,
+  required OrderModel order,
+  required List<MenuItemModel> menu,
+  required bool isAmharic,
+}) async {
+  final editItems = order.items.map((e) => Map<String, dynamic>.from(e)).toList();
+  MenuItemModel? selectedDish = menu.isNotEmpty ? menu.first : null;
+  bool confirmDelete = false;
+
+  bool isJuiceItem(Map<String, dynamic> item) {
+    final id = (item['id'] ?? '').toString();
+    final cat = (item['category'] ?? '').toString().toLowerCase();
+    final ct = (item['containerType'] ?? '').toString().toLowerCase();
+    return ct == 'cup' || cat == 'juice' || id.startsWith('j');
+  }
+
+  return showModalBottomSheet<Map<String, dynamic>>(
+    context: context,
+    isScrollControlled: true,
+    backgroundColor: Colors.transparent,
+    builder: (ctx) => StatefulBuilder(
+      builder: (ctx, setState) {
+        final theme = Theme.of(ctx);
+        final isDark = theme.brightness == Brightness.dark;
+        final bg = isDark ? const Color(0xFF141815) : Colors.white;
+        final border = isDark ? const Color(0xFF2B312C) : const Color(0xFFE4E4E7);
+        final subColor = isDark ? const Color(0xFF9AA39B) : const Color(0xFF71717A);
+
+        final totalEtb = roundPricePrecision(
+          editItems.fold<double>(
+            0,
+            (s, i) => s + (((i['price'] as num?)?.toDouble() ?? 0) * ((i['qty'] as num?)?.toInt() ?? 1)),
+          ),
+        );
+        final boxesUsed = order.orderType == 'Takeaway'
+            ? editItems.fold<int>(0, (s, i) => s + (isJuiceItem(i) ? 0 : ((i['qty'] as num?)?.toInt() ?? 1)))
+            : 0;
+        final cupsUsed = editItems.fold<int>(
+          0,
+          (s, i) => s + (isJuiceItem(i) ? ((i['qty'] as num?)?.toInt() ?? 1) : 0),
+        );
+
+        void changeQty(int index, int delta) {
+          setState(() {
+            confirmDelete = false;
+            final current = (editItems[index]['qty'] as num?)?.toInt() ?? 1;
+            final next = current + delta;
+            if (next <= 0) {
+              editItems.removeAt(index);
+            } else {
+              editItems[index]['qty'] = next;
+            }
+          });
+        }
+
+        void addSelectedDish() {
+          final dish = selectedDish;
+          if (dish == null) return;
+          setState(() {
+            confirmDelete = false;
+            final existingIdx = editItems.indexWhere((i) => (i['id'] ?? '').toString() == dish.id);
+            if (existingIdx >= 0) {
+              final cur = (editItems[existingIdx]['qty'] as num?)?.toInt() ?? 1;
+              editItems[existingIdx]['qty'] = cur + 1;
+            } else {
+              final normalFinal = getDishEffectivePrice(dish, order.orderType);
+              final applyBeu = order.isBeuOrder && isFoodItemForBeu(dish);
+              final effective = applyBeu ? computeBeuPrice(dish.price) : normalFinal;
+              editItems.add({
+                'id': dish.id,
+                'name': dish.name,
+                'englishName': dish.englishName,
+                'category': dish.category,
+                'containerType': dish.containerType,
+                'qty': 1,
+                'price': effective,
+                'normalPrice': normalFinal,
+                'isBeuItem': applyBeu,
+              });
+            }
+          });
+        }
+
+        return Container(
+          decoration: BoxDecoration(
+            color: bg,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+          ),
+          padding: EdgeInsets.fromLTRB(
+            18,
+            14,
+            18,
+            MediaQuery.of(ctx).viewInsets.bottom + 18,
+          ),
+          child: SafeArea(
+            top: false,
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Center(
+                    child: Container(
+                      width: 40,
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: border,
+                        borderRadius: BorderRadius.circular(4),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            isAmharic ? 'ትዕዛዝ አስተካክል / ሰርዝ' : 'Edit or Delete Order',
+                            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            '${order.waiterName} • ${order.shift} • ${order.timestamp}',
+                            style: TextStyle(fontSize: 11, color: subColor, fontWeight: FontWeight.w700),
+                          ),
+                        ],
+                      ),
+                      IconButton(
+                        onPressed: () => Navigator.of(ctx).pop(),
+                        icon: const Icon(Icons.close_rounded),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  if (editItems.isEmpty)
+                    Container(
+                      padding: const EdgeInsets.all(16),
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(color: border),
+                      ),
+                      child: Text(
+                        isAmharic
+                            ? 'ሁሉም ምግቦች ተነስተዋል። ምግብ ይጨምሩ ወይም ትዕዛዙን ይሰርዙ።'
+                            : 'All items removed. Add a dish below or delete this order.',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(fontSize: 12, color: subColor, fontWeight: FontWeight.w700),
+                      ),
+                    )
+                  else
+                    for (int i = 0; i < editItems.length; i++)
+                      Container(
+                        margin: const EdgeInsets.only(bottom: 8),
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(color: border),
+                        ),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    isAmharic
+                                        ? (editItems[i]['name'] ?? '').toString()
+                                        : (editItems[i]['englishName'] ?? editItems[i]['name'] ?? '').toString(),
+                                    style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800),
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    '${formatEtb(((editItems[i]['price'] as num?)?.toDouble() ?? 0))} ETB',
+                                    style: TextStyle(fontSize: 11, color: subColor, fontWeight: FontWeight.w700),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            IconButton(
+                              visualDensity: VisualDensity.compact,
+                              onPressed: () => changeQty(i, -1),
+                              icon: const Icon(Icons.remove_circle_outline_rounded, size: 20),
+                            ),
+                            SizedBox(
+                              width: 24,
+                              child: Text(
+                                '${(editItems[i]['qty'] as num?)?.toInt() ?? 1}',
+                                textAlign: TextAlign.center,
+                                style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w900),
+                              ),
+                            ),
+                            IconButton(
+                              visualDensity: VisualDensity.compact,
+                              onPressed: () => changeQty(i, 1),
+                              icon: const Icon(Icons.add_circle_outline_rounded, size: 20),
+                            ),
+                            IconButton(
+                              visualDensity: VisualDensity.compact,
+                              onPressed: () => setState(() {
+                                confirmDelete = false;
+                                editItems.removeAt(i);
+                              }),
+                              icon: const Icon(Icons.delete_outline_rounded, size: 20, color: Color(0xFFDC2626)),
+                            ),
+                          ],
+                        ),
+                      ),
+                  if (menu.isNotEmpty) ...[
+                    const SizedBox(height: 6),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: DropdownButtonFormField<MenuItemModel>(
+                            initialValue: selectedDish,
+                            isExpanded: true,
+                            decoration: InputDecoration(
+                              contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                              border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+                              labelText: isAmharic ? 'ምግብ ጨምር' : 'Add Dish',
+                            ),
+                            items: menu
+                                .map(
+                                  (d) => DropdownMenuItem(
+                                    value: d,
+                                    child: Text(
+                                      '${isAmharic ? d.name : d.englishName} (${formatEtb(d.price)})',
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+                                    ),
+                                  ),
+                                )
+                                .toList(),
+                            onChanged: (val) => setState(() => selectedDish = val),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        ElevatedButton.icon(
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: const Color(0xFF18181B),
+                            foregroundColor: Colors.white,
+                            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                          ),
+                          onPressed: addSelectedDish,
+                          icon: const Icon(Icons.add_rounded, size: 18),
+                          label: Text(isAmharic ? 'ጨምር' : 'Add', style: const TextStyle(fontWeight: FontWeight.w900)),
+                        ),
+                      ],
+                    ),
+                  ],
+                  const SizedBox(height: 14),
+                  Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: isDark ? const Color(0xFF1E2420) : const Color(0xFFF4F4F5),
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(
+                          '$boxesUsed box(es) • $cupsUsed cup(s)',
+                          style: TextStyle(fontSize: 12, color: subColor, fontWeight: FontWeight.w700),
+                        ),
+                        Text(
+                          '${formatEtb(totalEtb)} ETB',
+                          style: const TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w900,
+                            color: Color(0xFF09090B),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: const Color(0xFFDC2626),
+                            side: const BorderSide(color: Color(0xFFDC2626)),
+                            padding: const EdgeInsets.symmetric(vertical: 14),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                          ),
+                          onPressed: () {
+                            if (!confirmDelete) {
+                              setState(() => confirmDelete = true);
+                            } else {
+                              Navigator.of(ctx).pop({'action': 'delete'});
+                            }
+                          },
+                          icon: const Icon(Icons.delete_forever_rounded, size: 18),
+                          label: Text(
+                            confirmDelete
+                                ? (isAmharic ? 'እርግጠኛ ነዎት? ይጫኑ' : 'Confirm Delete?')
+                                : (isAmharic ? 'ትዕዛዙን ሰርዝ' : 'Delete Order'),
+                            style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 12),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: ElevatedButton.icon(
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: const Color(0xFF09090B),
+                            foregroundColor: Colors.white,
+                            elevation: 0,
+                            padding: const EdgeInsets.symmetric(vertical: 14),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                          ),
+                          onPressed: editItems.isEmpty
+                              ? null
+                              : () {
+                                  final updated = OrderModel(
+                                    id: order.id,
+                                    chefName: order.chefName,
+                                    shift: order.shift,
+                                    channel: order.channel,
+                                    orderType: order.orderType,
+                                    waiterName: order.waiterName,
+                                    status: order.status,
+                                    ethiopianDate: order.ethiopianDate,
+                                    beuOrderId: order.beuOrderId,
+                                    paymentMethod: order.paymentMethod,
+                                    totalAmount: totalEtb,
+                                    boxesCount: boxesUsed,
+                                    cupsCount: cupsUsed,
+                                    isBeuOrder: order.isBeuOrder,
+                                    items: editItems,
+                                    timestamp: order.timestamp,
+                                    createdAt: order.createdAt,
+                                  );
+                                  Navigator.of(ctx).pop({'action': 'save', 'order': updated});
+                                },
+                          icon: const Icon(Icons.check_rounded, size: 18),
+                          label: Text(
+                            isAmharic ? 'ለውጡን አስቀምጥ' : 'Save Changes',
+                            style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 12),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    ),
+  );
 }
 

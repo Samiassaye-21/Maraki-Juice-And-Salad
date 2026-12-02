@@ -4,6 +4,7 @@ import { toEthiopianDateString } from "../utils/ethiopianDate";
 import { DEFAULT_RECONCILIATION_DISHES } from "../data/reconciliationDefaults";
 import {
   toLocalIsoDate,
+  getBusinessIsoDate,
   aggregateChefOrders,
   compareChefVsIncomeSheet,
   computePackagingAudit,
@@ -24,7 +25,7 @@ export default function OwnerDashboard({
   foodMenu = [],
   onNavigateSection
 }) {
-  const todayIso = toLocalIsoDate(new Date());
+  const todayIso = getBusinessIsoDate(new Date());
   const [syncTick, setSyncTick] = useState(0);
 
   useEffect(() => {
@@ -173,22 +174,26 @@ export default function OwnerDashboard({
   const [selectedOrder, setSelectedOrder] = useState(null);
 
   const totalTodayExpenses = roundPricePrecision(todayShiftExp + todayOwnerExp);
-  const netSalesDisplay = todayGrossSales > 0 ? todayGrossSales : todayChefSales;
+  const netSalesDisplay = roundPricePrecision(todayGrossSales + todayBeuFoodNet);
 
-  // 7-day monochrome revenue series
+  // 7-day monochrome revenue series (Reconciled Shifts + Direct BEU)
   const last7Days = useMemo(() => {
     const out = [];
+    const baseDate = new Date(`${todayIso}T12:00:00`);
     for (let i = 6; i >= 0; i--) {
-      const d = new Date();
+      const d = new Date(baseDate.getTime());
       d.setDate(d.getDate() - i);
       const iso = toLocalIsoDate(d);
-      const daySales = orders
-        .filter(o => getOrderIsoDate(o) === iso)
-        .reduce((s, o) => s + Number(o.totalAmount || 0), 0);
-      out.push({ iso, label: iso.slice(5), sales: daySales });
+      const settledSales = settlements
+        .filter(s => s.date === iso)
+        .reduce((s, x) => s + Number(x.totalGrossSales || 0), 0);
+      const beuSales = orders
+        .filter(o => getOrderIsoDate(o) === iso && (o.channel === 'BEU Delivery' || o.isBeuOrder))
+        .reduce((s, o) => s + getOrderBeuMetrics(o).netTotal, 0);
+      out.push({ iso, label: iso.slice(5), sales: roundPricePrecision(settledSales + beuSales) });
     }
     return out;
-  }, [orders]);
+  }, [orders, settlements, todayIso]);
 
   const maxBar = Math.max(1, ...last7Days.map(d => d.sales));
 

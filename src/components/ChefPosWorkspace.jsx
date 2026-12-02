@@ -40,6 +40,7 @@ export default function ChefPosWorkspace({
   setSearchQuery,
   setShowChefBoxOpeningModal,
   setChefOpeningBoxesInput,
+  setChefOpeningChofanBoxesInput,
   setShowChefReceiveBoxModal,
   chefBoxStatus,
   toggleOrAddFood,
@@ -61,10 +62,14 @@ export default function ChefPosWorkspace({
   onOpenEthDateModal,
   onBackToPortal,
   onLockChef,
-  onVoidOrder
+  onVoidOrder,
+  onUpdateOrder,
+  onDeleteOrder
 }) {
   const [typeScope, setTypeScope] = useState('All'); // 'All' | 'Juice' | 'Food'
   const [inspectOrder, setInspectOrder] = useState(null);
+  const [editItems, setEditItems] = useState([]);
+  const [addDishId, setAddDishId] = useState('');
   const [showAddWaiter, setShowAddWaiter] = useState(false);
   const searchInputRef = useRef(null);
 
@@ -198,14 +203,17 @@ export default function ChefPosWorkspace({
           <button
             type="button"
             onClick={() => {
-              setChefOpeningBoxesInput(String(chefBoxStatus.openingBoxes || 0));
+              setChefOpeningBoxesInput(String(chefBoxStatus.openingStandardBoxes ?? chefBoxStatus.openingBoxes ?? 0));
+              setChefOpeningChofanBoxesInput?.(String(chefBoxStatus.openingChofanBoxes ?? 0));
               setShowChefBoxOpeningModal(true);
             }}
             className={`h-8 px-2.5 rounded-md border text-xs font-medium tabular-nums inline-flex items-center gap-1.5 ${boxAlertClass}`}
-            title="Boxes in hand"
+            title={`Normal Boxes: ${chefBoxStatus.standardBoxesLeftInHand ?? chefBoxStatus.boxesLeftInHand} | Chao Fan Boxes: ${chefBoxStatus.chofanBoxesLeftInHand ?? 0}`}
           >
             <Package className="w-3.5 h-3.5" strokeWidth={1.5} />
-            <span>{chefBoxStatus.boxesLeftInHand}</span>
+            <span>
+              Std {chefBoxStatus.standardBoxesLeftInHand ?? chefBoxStatus.boxesLeftInHand} · CF {chefBoxStatus.chofanBoxesLeftInHand ?? 0}
+            </span>
           </button>
 
           <div className="hidden sm:flex items-center pl-1">
@@ -523,7 +531,11 @@ export default function ChefPosWorkspace({
                     return (
                       <tr
                         key={order.id}
-                        onClick={() => setInspectOrder(order)}
+                        onClick={() => {
+                          setInspectOrder(order);
+                          setEditItems((order.items || []).map(it => ({ ...it, qty: Number(it.qty || 1) })));
+                          setAddDishId(foodMenu[0]?.id || '');
+                        }}
                         className={`cursor-pointer ${isVoided ? 'opacity-50' : ''}`}
                       >
                         <td className="font-medium tabular-nums">#{String(order.id).slice(-6).toUpperCase()}</td>
@@ -552,44 +564,185 @@ export default function ChefPosWorkspace({
         </div>
       )}
 
-      {/* Slide-over Order Detail Drawer */}
+      {/* Slide-over Order Detail & Edit Drawer */}
       <Drawer
         open={Boolean(inspectOrder)}
         onClose={() => setInspectOrder(null)}
         title={inspectOrder ? `Order #${String(inspectOrder.id).slice(-6).toUpperCase()}` : ''}
         subtitle={inspectOrder ? `${inspectOrder.ethiopianDate} • ${inspectOrder.shift}` : ''}
         footer={
-          inspectOrder && onVoidOrder ? (
-            <ConfirmButton
-              label="Void Order"
-              confirmLabel="Click again to void"
-              onConfirm={() => {
-                onVoidOrder(inspectOrder.id);
-                setInspectOrder(null);
-              }}
-            />
+          inspectOrder ? (
+            <div className="flex flex-wrap items-center justify-between gap-2 w-full">
+              <div className="flex items-center gap-2">
+                {onDeleteOrder && (
+                  <ConfirmButton
+                    label="Delete Order"
+                    confirmLabel="Confirm Delete"
+                    onConfirm={() => {
+                      onDeleteOrder(inspectOrder.id);
+                      setInspectOrder(null);
+                    }}
+                  />
+                )}
+                {onVoidOrder && (
+                  <ConfirmButton
+                    label="Void"
+                    confirmLabel="Confirm Void"
+                    onConfirm={() => {
+                      onVoidOrder(inspectOrder.id);
+                      setInspectOrder(null);
+                    }}
+                  />
+                )}
+              </div>
+              {onUpdateOrder && editItems.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const isHome = inspectOrder.orderType === 'Home' || inspectOrder.channel === 'In-Store Home';
+                    const isBeuOrd = inspectOrder.channel === 'BEU Delivery' || inspectOrder.isBeuOrder;
+                    const newTotal = editItems.reduce((s, it) => s + Number(it.price || 0) * Number(it.qty || 0), 0);
+                    const newBoxes = isHome
+                      ? 0
+                      : editItems.reduce((s, it) => {
+                          const juice = isChefJuiceItem ? isChefJuiceItem(it) : it.containerType === 'cup';
+                          return s + (juice ? 0 : Number(it.qty || 0));
+                        }, 0);
+                    const newCups = editItems.reduce((s, it) => {
+                      const juice = isChefJuiceItem ? isChefJuiceItem(it) : it.containerType === 'cup';
+                      return s + (juice ? Number(it.qty || 0) : 0);
+                    }, 0);
+                    onUpdateOrder({
+                      ...inspectOrder,
+                      items: editItems,
+                      totalAmount: Math.round(newTotal * 10000) / 10000,
+                      boxesCount: newBoxes,
+                      boxesUsed: newBoxes,
+                      cupsCount: newCups,
+                      cupsUsed: newCups,
+                      isBeuOrder: isBeuOrd
+                    });
+                    setInspectOrder(null);
+                  }}
+                  className="h-9 px-4 rounded-md bg-zinc-950 hover:bg-zinc-800 text-white text-xs font-semibold"
+                >
+                  Save Changes
+                </button>
+              )}
+            </div>
           ) : null
         }
       >
         {inspectOrder && (
           <div className="space-y-4">
             <div className="border border-zinc-200 rounded-md divide-y divide-zinc-200">
-              {(inspectOrder.items || []).map((it, idx) => (
-                <div key={idx} className="px-3 py-2.5 flex items-center justify-between text-[13px]">
-                  <div>
-                    <span className="font-medium text-zinc-950 tabular-nums mr-2">{it.qty}x</span>
-                    <span className="text-zinc-800">{it.name}</span>
-                  </div>
-                  <span className="tabular-nums font-medium text-zinc-950">
-                    {formatEtb(Number(it.price || 0) * Number(it.qty || 1))} <span className="text-[11px] text-zinc-400">ETB</span>
-                  </span>
+              {editItems.length === 0 ? (
+                <div className="px-3 py-4 text-xs text-zinc-500 text-center">
+                  No items left. Add a dish below or delete this order.
                 </div>
-              ))}
+              ) : (
+                editItems.map((it, idx) => (
+                  <div key={`${it.id || it.name}-${idx}`} className="px-3 py-2.5 flex items-center justify-between gap-2 text-[13px]">
+                    <div className="min-w-0 flex-1">
+                      <span className="text-zinc-900 font-medium block truncate">{it.name}</span>
+                      <span className="text-[11px] text-zinc-500 tabular-nums">
+                        {formatEtb(Number(it.price || 0))} × {it.qty} = {formatEtb(Number(it.price || 0) * Number(it.qty || 1))} ETB
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-1 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEditItems(prev =>
+                            prev
+                              .map((row, i) => (i === idx ? { ...row, qty: Number(row.qty || 1) - 1 } : row))
+                              .filter(row => row.qty > 0)
+                          );
+                        }}
+                        className="w-7 h-7 rounded border border-zinc-200 bg-white hover:bg-zinc-100 text-zinc-800 flex items-center justify-center text-xs font-semibold"
+                      >
+                        −
+                      </button>
+                      <span className="w-6 text-center tabular-nums font-semibold text-xs">{it.qty}</span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEditItems(prev =>
+                            prev.map((row, i) => (i === idx ? { ...row, qty: Number(row.qty || 1) + 1 } : row))
+                          );
+                        }}
+                        className="w-7 h-7 rounded border border-zinc-200 bg-white hover:bg-zinc-100 text-zinc-800 flex items-center justify-center text-xs font-semibold"
+                      >
+                        +
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setEditItems(prev => prev.filter((_, i) => i !== idx))}
+                        className="w-7 h-7 rounded border border-zinc-200 bg-white hover:bg-red-50 hover:text-red-600 text-zinc-400 flex items-center justify-center"
+                        title="Remove item"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                ))
+              )}
             </div>
+
+            {/* Add Another Dish to Existing Order */}
+            <div className="flex items-center gap-2">
+              <select
+                value={addDishId}
+                onChange={(e) => setAddDishId(e.target.value)}
+                className="flex-1 h-9 px-2.5 rounded-md bg-white border border-zinc-200 text-xs text-zinc-900"
+              >
+                {foodMenu.map((d) => (
+                  <option key={d.id} value={d.id}>
+                    {d.name} ({formatEtb(getDishEffectivePrice(d, inspectOrder.orderType || 'Takeaway'))} ETB)
+                  </option>
+                ))}
+              </select>
+              <button
+                type="button"
+                onClick={() => {
+                  const dish = foodMenu.find(d => d.id === addDishId);
+                  if (!dish) return;
+                  const ordType = inspectOrder.orderType || 'Takeaway';
+                  const isBeuOrd = inspectOrder.channel === 'BEU Delivery' || inspectOrder.isBeuOrder;
+                  const normalFinal = getDishEffectivePrice(dish, ordType);
+                  const effPrice = isBeuOrd ? Math.round(Number(dish.price || 0) * 0.85 * 10000) / 10000 : normalFinal;
+                  setEditItems(prev => {
+                    const exists = prev.findIndex(r => r.id === dish.id);
+                    if (exists >= 0) {
+                      return prev.map((r, i) => (i === exists ? { ...r, qty: Number(r.qty || 1) + 1 } : r));
+                    }
+                    return [
+                      ...prev,
+                      {
+                        id: dish.id,
+                        name: dish.name,
+                        englishName: dish.englishName,
+                        category: dish.category,
+                        containerType: dish.containerType,
+                        qty: 1,
+                        price: effPrice,
+                        normalPrice: normalFinal,
+                        isBeuItem: isBeuOrd
+                      }
+                    ];
+                  });
+                }}
+                className="h-9 px-3 rounded-md bg-zinc-950 text-white text-xs font-medium shrink-0"
+              >
+                + Add
+              </button>
+            </div>
+
             <div className="flex items-center justify-between pt-2 border-t border-zinc-200 text-sm font-semibold">
               <span>Total</span>
               <span className="tabular-nums">
-                {formatEtb(inspectOrder.totalAmount)} <span className="text-[11px] font-normal text-zinc-400">ETB</span>
+                {formatEtb(editItems.reduce((s, it) => s + Number(it.price || 0) * Number(it.qty || 0), 0))}{' '}
+                <span className="text-[11px] font-normal text-zinc-400">ETB</span>
               </span>
             </div>
             {inspectOrder.channel === 'BEU Delivery' && getOrderBeuMetrics(inspectOrder).deductionAmount > 0 && (

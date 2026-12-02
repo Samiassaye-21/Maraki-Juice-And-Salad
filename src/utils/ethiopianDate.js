@@ -73,3 +73,27 @@ export function toEthiopianIsoDate(dateStr) {
   if (isNaN(d.getTime())) return '';
   return getTodayEthiopianDate(d).iso;
 }
+
+/**
+ * Returns a Date shifted back 1 calendar day if local time is between 00:00 and 05:59,
+ * so the business day runs from 6:00 AM to 5:59 AM the next morning.
+ */
+export function getBusinessDateObj(d = new Date()) {
+  const dt = new Date(d.getTime());
+  if (dt.getHours() < 6) {
+    dt.setDate(dt.getDate() - 1);
+  }
+  return dt;
+}
+
+/**
+ * Returns 'Day' for 6:00 AM - 5:59 PM (06:00 - 17:59) and 'Night' for 6:00 PM - 5:59 AM.
+ */
+export function getCurrentBusinessShift(d = new Date()) {
+  const h = d.getHours();
+  return h >= 6 && h < 18 ? 'Day' : 'Night';
+}
+
+export function getBusinessEthiopianDate(d = new Date()) {
+  return getTodayEthiopianDate(getBusinessDateObj(d));
+}
