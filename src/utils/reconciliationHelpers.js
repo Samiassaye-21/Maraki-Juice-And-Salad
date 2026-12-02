@@ -1181,8 +1181,8 @@ export function computeChefDailyBoxStatus({
   }
 
   const entry = map[dateIso] || null;
-  const isConfirmed = Boolean(entry?.openingConfirmedAt);
   const hasSplitEntry = entry?.openingStandardBoxes !== undefined || entry?.openingChofanBoxes !== undefined;
+  const isConfirmed = Boolean(entry?.openingConfirmedAt) && hasSplitEntry;
   const openingStandardBoxes = isConfirmed
     ? (hasSplitEntry ? Number(entry.openingStandardBoxes || 0) : Number(entry.openingBoxesInHand || 0))
     : suggestedOpeningStandardBoxes;

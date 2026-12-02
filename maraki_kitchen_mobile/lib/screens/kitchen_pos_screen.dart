@@ -85,74 +85,80 @@ class _KitchenPosScreenState extends State<KitchenPosScreen> {
   }
 
   Future<void> _syncFromSupabase() async {
-    final results = await Future.wait([
-      KitchenSupabaseService.fetchAllAppState(),
-      KitchenSupabaseService.fetchMenuItems(),
-      KitchenSupabaseService.fetchOrders(),
-    ]);
+    try {
+      final results = await Future.wait([
+        KitchenSupabaseService.fetchAllAppState(),
+        KitchenSupabaseService.fetchMenuItems(),
+        KitchenSupabaseService.fetchOrders(),
+      ]);
 
-    final remoteState = results[0] as Map<String, dynamic>?;
-    final remoteMenu = results[1] as List<MenuItemModel>?;
-    final remoteOrders = results[2] as List<OrderModel>?;
+      final remoteState = results[0] as Map<String, dynamic>?;
+      final remoteMenu = results[1] as List<MenuItemModel>?;
+      final remoteOrders = results[2] as List<OrderModel>?;
 
-    if (!mounted) return;
-    setState(() {
-      if (remoteState != null) {
-        if (remoteState[KitchenSupabaseService.chefBoxDailyKey] is Map) {
-          _chefBoxDailyMap = Map<String, dynamic>.from(
-              remoteState[KitchenSupabaseService.chefBoxDailyKey] as Map);
-        }
-        if (remoteState[KitchenSupabaseService.boxPurchasesKey] is List) {
-          _boxPurchases = List<dynamic>.from(
-              remoteState[KitchenSupabaseService.boxPurchasesKey] as List);
-        }
-        if (remoteState[KitchenSupabaseService.boxManualIssuesKey] is List) {
-          _boxManualIssues = List<dynamic>.from(
-              remoteState[KitchenSupabaseService.boxManualIssuesKey] as List);
-        }
-        if (remoteState[KitchenSupabaseService.settlementsKey] is List) {
-          _settlements = List<dynamic>.from(
-              remoteState[KitchenSupabaseService.settlementsKey] as List);
-        }
-        if (remoteState[KitchenSupabaseService.stockThresholdsKey] is Map) {
-          _thresholds = Map<String, dynamic>.from(
-              remoteState[KitchenSupabaseService.stockThresholdsKey] as Map);
-        }
-        _wasteBoxes =
-            (remoteState[KitchenSupabaseService.wasteBoxesKey] as num?)?.toInt() ?? 0;
-        _wasteChofanBoxes =
-            (remoteState[KitchenSupabaseService.wasteChofanBoxesKey] as num?)?.toInt() ?? 0;
-        _wasteCups =
-            (remoteState[KitchenSupabaseService.wasteCupsKey] as num?)?.toInt() ?? 0;
-        _legacyStartingBoxes =
-            (remoteState[KitchenSupabaseService.boxStartingStockKey] as num?)?.toInt() ?? 0;
+      if (!mounted) return;
+      setState(() {
+        if (remoteState != null) {
+          if (remoteState[KitchenSupabaseService.chefBoxDailyKey] is Map) {
+            _chefBoxDailyMap = Map<String, dynamic>.from(
+                remoteState[KitchenSupabaseService.chefBoxDailyKey] as Map);
+          }
+          if (remoteState[KitchenSupabaseService.boxPurchasesKey] is List) {
+            _boxPurchases = List<dynamic>.from(
+                remoteState[KitchenSupabaseService.boxPurchasesKey] as List);
+          }
+          if (remoteState[KitchenSupabaseService.boxManualIssuesKey] is List) {
+            _boxManualIssues = List<dynamic>.from(
+                remoteState[KitchenSupabaseService.boxManualIssuesKey] as List);
+          }
+          if (remoteState[KitchenSupabaseService.settlementsKey] is List) {
+            _settlements = List<dynamic>.from(
+                remoteState[KitchenSupabaseService.settlementsKey] as List);
+          }
+          if (remoteState[KitchenSupabaseService.stockThresholdsKey] is Map) {
+            _thresholds = Map<String, dynamic>.from(
+                remoteState[KitchenSupabaseService.stockThresholdsKey] as Map);
+          }
+          _wasteBoxes =
+              (remoteState[KitchenSupabaseService.wasteBoxesKey] as num?)?.toInt() ?? 0;
+          _wasteChofanBoxes =
+              (remoteState[KitchenSupabaseService.wasteChofanBoxesKey] as num?)?.toInt() ?? 0;
+          _wasteCups =
+              (remoteState[KitchenSupabaseService.wasteCupsKey] as num?)?.toInt() ?? 0;
+          _legacyStartingBoxes =
+              (remoteState[KitchenSupabaseService.boxStartingStockKey] as num?)?.toInt() ?? 0;
 
-        if (remoteState[KitchenSupabaseService.waitersKey] is List) {
-          final wl = (remoteState[KitchenSupabaseService.waitersKey] as List)
-              .whereType<Map>()
-              .map((m) => WaiterModel.fromMap(Map<String, dynamic>.from(m)))
-              .toList();
-          if (wl.isNotEmpty) _waiters = wl;
+          if (remoteState[KitchenSupabaseService.waitersKey] is List) {
+            final wl = (remoteState[KitchenSupabaseService.waitersKey] as List)
+                .whereType<Map>()
+                .map((m) => WaiterModel.fromMap(Map<String, dynamic>.from(m)))
+                .toList();
+            if (wl.isNotEmpty) _waiters = wl;
+          }
+          final pin = remoteState[KitchenSupabaseService.chefPinKey]?.toString();
+          if (pin != null && pin.isNotEmpty) {
+            widget.onChefPinSynced?.call(pin);
+          }
         }
-        final pin = remoteState[KitchenSupabaseService.chefPinKey]?.toString();
-        if (pin != null && pin.isNotEmpty) {
-          widget.onChefPinSynced?.call(pin);
+        if (remoteMenu != null && remoteMenu.isNotEmpty) {
+          _menu = remoteMenu;
         }
-      }
-      if (remoteMenu != null && remoteMenu.isNotEmpty) {
-        _menu = remoteMenu;
-      }
-      if (remoteOrders != null) {
-        _orders = remoteOrders;
-      }
-    });
-
-    final boxStatus = _currentBoxStatus;
-    if (!boxStatus.isConfirmed && !_promptedOpeningToday && mounted) {
-      _promptedOpeningToday = true;
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        _openStartOfDayDialog(canDismiss: false);
+        if (remoteOrders != null) {
+          _orders = remoteOrders;
+        }
       });
+    } catch (_) {
+      // Fall through to local cache and box opening check
+    } finally {
+      if (mounted) {
+        final boxStatus = _currentBoxStatus;
+        if (!boxStatus.isConfirmed && !_promptedOpeningToday) {
+          _promptedOpeningToday = true;
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            _openStartOfDayDialog(canDismiss: false);
+          });
+        }
+      }
     }
   }
 
@@ -674,6 +680,24 @@ class _KitchenPosScreenState extends State<KitchenPosScreen> {
                             color: boxStatus.boxesLeftInHand <= 0
                                 ? const Color(0xFFBE123C)
                                 : const Color(0xFF065F46),
+                          ),
+                        ),
+                      ),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+                        decoration: BoxDecoration(
+                          color: subtleBg,
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(color: border),
+                        ),
+                        child: Text(
+                          _shiftType == 'Night'
+                              ? '🌙 Night (6PM–6AM)'
+                              : (_shiftType == 'BEU' ? '🛵 BEU' : '☀️ Day (6AM–6PM)'),
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w800,
+                            color: textMain,
                           ),
                         ),
                       ),

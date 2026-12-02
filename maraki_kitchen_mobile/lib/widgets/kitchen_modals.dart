@@ -593,7 +593,7 @@ Future<Map<String, dynamic>?> showCheckoutWizardModal({
                     Expanded(
                       child: _ChoiceCard(
                         title: t.dayShift,
-                        subtitle: 'In-Store',
+                        subtitle: '6:00 AM – 6:00 PM',
                         icon: Icons.wb_sunny_rounded,
                         selected: shiftType == 'Day',
                         onTap: () => setState(() => shiftType = 'Day'),
@@ -603,7 +603,7 @@ Future<Map<String, dynamic>?> showCheckoutWizardModal({
                     Expanded(
                       child: _ChoiceCard(
                         title: t.nightShift,
-                        subtitle: 'In-Store',
+                        subtitle: '6:00 PM – 6:00 AM',
                         icon: Icons.nightlight_round,
                         selected: shiftType == 'Night',
                         onTap: () => setState(() => shiftType = 'Night'),

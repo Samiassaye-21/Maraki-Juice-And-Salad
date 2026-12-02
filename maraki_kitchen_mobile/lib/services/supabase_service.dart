@@ -244,9 +244,9 @@ class KitchenSupabaseService {
     final entry = dailyMap[dateIso] is Map
         ? Map<String, dynamic>.from(dailyMap[dateIso] as Map)
         : <String, dynamic>{};
-    final isConfirmed = entry['openingConfirmedAt'] != null;
     final hasSplit = entry['openingStandardBoxes'] != null ||
         entry['openingChofanBoxes'] != null;
+    final isConfirmed = entry['openingConfirmedAt'] != null && hasSplit;
     final openingStd = isConfirmed
         ? (hasSplit
             ? ((entry['openingStandardBoxes'] as num?)?.toInt() ?? 0)

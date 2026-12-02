@@ -177,16 +177,20 @@ export default function ChefPosWorkspace({
 
           {/* Shift Segmented Control */}
           <div className="inline-flex bg-zinc-100 p-0.5 rounded-md border border-zinc-200">
-            {['Day', 'Night', 'BEU'].map((s) => (
+            {[
+              { id: 'Day', label: 'Day (6AM–6PM)' },
+              { id: 'Night', label: 'Night (6PM–6AM)' },
+              { id: 'BEU', label: 'BEU' }
+            ].map((s) => (
               <button
-                key={s}
+                key={s.id}
                 type="button"
-                onClick={() => setSelectedShiftType(s)}
-                className={`h-7 px-2.5 rounded text-xs font-medium transition-colors duration-100 ${
-                  selectedShiftType === s ? 'bg-zinc-950 text-white' : 'text-zinc-600 hover:text-zinc-950'
+                onClick={() => setSelectedShiftType(s.id)}
+                className={`h-7 px-2.5 rounded text-xs font-medium transition-colors duration-100 whitespace-nowrap ${
+                  selectedShiftType === s.id ? 'bg-zinc-950 text-white' : 'text-zinc-600 hover:text-zinc-950'
                 }`}
               >
-                {s}
+                {s.label}
               </button>
             ))}
           </div>
