@@ -37,6 +37,7 @@ class _KitchenPosScreenState extends State<KitchenPosScreen> {
   String _searchQuery = '';
   String _orderType = 'Takeaway';
   String _shiftType = getCurrentBusinessShift();
+  bool _manualShiftOverride = false;
 
   EthiopianDate _ethDate = getTodayEthiopianDate();
   List<MenuItemModel> _menu = List.of(defaultFoodMenu);
@@ -57,6 +58,7 @@ class _KitchenPosScreenState extends State<KitchenPosScreen> {
   bool _promptedOpeningToday = false;
   Timer? _syncTimer;
   final TextEditingController _searchController = TextEditingController();
+  final Set<String> _pendingOrderIds = {};
 
   @override
   void initState() {
@@ -146,7 +148,17 @@ class _KitchenPosScreenState extends State<KitchenPosScreen> {
           _menu = remoteMenu;
         }
         if (remoteOrders != null) {
-          _orders = remoteOrders;
+          final remoteIds = remoteOrders.map((r) => r.id).toSet();
+          final stillPending = _orders
+              .where((o) =>
+                  _pendingOrderIds.contains(o.id) &&
+                  !remoteIds.contains(o.id) &&
+                  !remoteIds.contains('ord-${o.id}'))
+              .toList();
+          _orders = [...stillPending, ...remoteOrders];
+        }
+        if (!_manualShiftOverride) {
+          _shiftType = getCurrentBusinessShift();
         }
       });
     } catch (_) {
@@ -438,6 +450,7 @@ class _KitchenPosScreenState extends State<KitchenPosScreen> {
     );
 
     setState(() {
+      _pendingOrderIds.add(order.id);
       _orders = [order, ..._orders];
       _cart.clear();
       _searchQuery = '';
@@ -448,8 +461,11 @@ class _KitchenPosScreenState extends State<KitchenPosScreen> {
     });
 
     final saved = await KitchenSupabaseService.saveOrder(order);
+    if (saved) {
+      _pendingOrderIds.remove(order.id);
+    }
     if (!saved && KitchenSupabaseService.isConfigured && mounted) {
-      _showSnack('⚠️ Failed to save order to Supabase');
+      _showSnack('⚠️ Failed to save order to Supabase (queued offline)');
     }
     if (mounted) {
       await showOrderSuccessDialog(context: context, order: order);
@@ -702,21 +718,32 @@ class _KitchenPosScreenState extends State<KitchenPosScreen> {
                           ),
                         ),
                       ),
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
-                        decoration: BoxDecoration(
-                          color: subtleBg,
-                          borderRadius: BorderRadius.circular(8),
-                          border: Border.all(color: border),
-                        ),
-                        child: Text(
-                          _shiftType == 'Night'
-                              ? '🌙 Night (6PM–6AM)'
-                              : (_shiftType == 'BEU' ? '🛵 BEU' : '☀️ Day (6AM–6PM)'),
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w800,
-                            color: textMain,
+                      InkWell(
+                        onTap: () {
+                          setState(() {
+                            _manualShiftOverride = true;
+                            _shiftType = _shiftType == 'Day'
+                                ? 'Night'
+                                : (_shiftType == 'Night' ? 'BEU' : 'Day');
+                          });
+                        },
+                        borderRadius: BorderRadius.circular(8),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+                          decoration: BoxDecoration(
+                            color: subtleBg,
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(color: border),
+                          ),
+                          child: Text(
+                            _shiftType == 'Night'
+                                ? '🌙 Night (6PM–6AM)'
+                                : (_shiftType == 'BEU' ? '🛵 BEU' : '☀️ Day (6AM–6PM)'),
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w800,
+                              color: textMain,
+                            ),
                           ),
                         ),
                       ),

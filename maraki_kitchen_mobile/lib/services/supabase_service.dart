@@ -193,6 +193,25 @@ class KitchenSupabaseService {
           .toList(),
     };
 
+    final client = _client;
+    if (client != null) {
+      try {
+        await _rpcExecutor('rpc_place_order', rpcPayload);
+        return true;
+      } catch (_) {
+        // Fallback to direct orders table upsert if RPC fails (e.g. missing menu item, auth, or RPC not deployed)
+        try {
+          await client.from('orders').upsert(
+            [order.toDbRow()],
+            onConflict: 'id',
+          );
+          return true;
+        } catch (_) {
+          // Network offline or table error -> queue in outbox
+        }
+      }
+    }
+
     try {
       await OfflineOutbox.enqueue(
         'rpc_place_order',
@@ -203,7 +222,7 @@ class KitchenSupabaseService {
         },
         executor: _rpcExecutor,
       );
-      return true;
+      return false;
     } catch (_) {
       return false;
     }
@@ -213,13 +232,14 @@ class KitchenSupabaseService {
     final client = _client;
     if (client == null) return false;
     try {
+      final altId = order.id.startsWith('ord-') ? order.id.substring(4) : 'ord-${order.id}';
       await client.from('orders').update({
         'waiter_name': order.waiterName.isEmpty ? null : order.waiterName,
         'total_amount': order.totalAmount,
         'cups_used': order.cupsCount,
         'boxes_used': order.boxesCount,
         'items': order.items,
-      }).eq('id', order.id);
+      }).or('id.eq.${order.id},id.eq.$altId');
       return true;
     } catch (_) {
       return false;
@@ -230,7 +250,8 @@ class KitchenSupabaseService {
     final client = _client;
     if (client == null) return false;
     try {
-      await client.from('orders').delete().eq('id', orderId);
+      final altId = orderId.startsWith('ord-') ? orderId.substring(4) : 'ord-$orderId';
+      await client.from('orders').delete().or('id.eq.$orderId,id.eq.$altId');
       return true;
     } catch (_) {
       return false;

@@ -487,8 +487,8 @@ export const dbService = {
       });
       if (rpcRes?.ok) return rpcRes;
     } catch (err) {
-      // Fallback to direct legacy upsert ONLY if rpc_place_order is not yet deployed (404 / PGRST202)
-      if (!/PGRST202|Could not find the function/i.test(String(err?.message || ''))) {
+      // Fallback to direct legacy upsert if rpc_place_order is not deployed or rejects missing menu item
+      if (!/PGRST202|Could not find the function|MENU_ITEM_NOT_FOUND|401|JWT/i.test(String(err?.message || ''))) {
         console.warn('Order outbox/RPC queued:', err);
         return null;
       }

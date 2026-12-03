@@ -167,10 +167,12 @@ function loadActiveShiftSelector() {
     const raw = localStorage.getItem(ACTIVE_SHIFT_SELECTOR_KEY);
     if (raw) {
       const parsed = JSON.parse(raw);
-      return {
-        date: parsed.date || today,
-        shift: parsed.shift === 'Night' ? 'Night' : (parsed.shift === 'Day' ? 'Day' : defaultShift)
-      };
+      if (parsed.date === today) {
+        return {
+          date: today,
+          shift: parsed.shift === 'Night' ? 'Night' : (parsed.shift === 'Day' ? 'Day' : defaultShift)
+        };
+      }
     }
   } catch (e) {}
   return { date: today, shift: defaultShift };
