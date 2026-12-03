@@ -226,6 +226,9 @@ class OrderModel {
 class ChefDailyBoxStatus {
   final String dateIso;
   final bool isConfirmed;
+  final String? prevDateIso;
+  final int suggestedOpeningStandardBoxes;
+  final int suggestedOpeningChofanBoxes;
   final int openingBoxes;
   final int openingStandardBoxes;
   final int openingChofanBoxes;
@@ -244,6 +247,9 @@ class ChefDailyBoxStatus {
   const ChefDailyBoxStatus({
     required this.dateIso,
     required this.isConfirmed,
+    this.prevDateIso,
+    this.suggestedOpeningStandardBoxes = 0,
+    this.suggestedOpeningChofanBoxes = 0,
     required this.openingBoxes,
     this.openingStandardBoxes = 0,
     this.openingChofanBoxes = 0,

@@ -69,6 +69,7 @@ export default function ChefPosWorkspace({
   const [typeScope, setTypeScope] = useState('All'); // 'All' | 'Juice' | 'Food'
   const [inspectOrder, setInspectOrder] = useState(null);
   const [editItems, setEditItems] = useState([]);
+  const [editWaiter, setEditWaiter] = useState('');
   const [addDishId, setAddDishId] = useState('');
   const [showAddWaiter, setShowAddWaiter] = useState(false);
   const searchInputRef = useRef(null);
@@ -170,8 +171,18 @@ export default function ChefPosWorkspace({
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Search ( / )"
-                className="w-full h-8 pl-8 pr-2.5 rounded-md bg-zinc-100 border border-zinc-200 focus:bg-white focus:border-zinc-950 text-xs text-zinc-950 placeholder:text-zinc-400 outline-none"
+                className="w-full h-8 pl-8 pr-7 rounded-md bg-zinc-100 border border-zinc-200 focus:bg-white focus:border-zinc-950 text-xs text-zinc-950 placeholder:text-zinc-400 outline-none"
               />
+              {searchQuery && (
+                <button
+                  type="button"
+                  onClick={() => setSearchQuery('')}
+                  className="absolute right-2 top-2 text-zinc-400 hover:text-zinc-700"
+                  aria-label="Clear search"
+                >
+                  <X className="w-3.5 h-3.5" strokeWidth={1.75} />
+                </button>
+              )}
             </div>
           )}
 
@@ -263,7 +274,10 @@ export default function ChefPosWorkspace({
                   <button
                     key={cat}
                     type="button"
-                    onClick={() => setActiveCategory(cat)}
+                    onClick={() => {
+                      setActiveCategory(cat);
+                      if (searchQuery) setSearchQuery('');
+                    }}
                     className={`h-8 px-2.5 rounded-md text-xs font-medium whitespace-nowrap border transition-colors duration-100 ${
                       activeCategory === cat
                         ? 'bg-zinc-950 text-white border-zinc-950'
@@ -538,6 +552,7 @@ export default function ChefPosWorkspace({
                         onClick={() => {
                           setInspectOrder(order);
                           setEditItems((order.items || []).map(it => ({ ...it, qty: Number(it.qty || 1) })));
+                          setEditWaiter(order.waiterName || '');
                           setAddDishId(foodMenu[0]?.id || '');
                         }}
                         className={`cursor-pointer ${isVoided ? 'opacity-50' : ''}`}
@@ -618,6 +633,8 @@ export default function ChefPosWorkspace({
                     }, 0);
                     onUpdateOrder({
                       ...inspectOrder,
+                      waiterName: editWaiter,
+                      takenByWaiter: editWaiter,
                       items: editItems,
                       totalAmount: Math.round(newTotal * 10000) / 10000,
                       boxesCount: newBoxes,
@@ -639,6 +656,25 @@ export default function ChefPosWorkspace({
       >
         {inspectOrder && (
           <div className="space-y-4">
+            <div>
+              <label className="block text-[11px] font-medium text-zinc-500 mb-1">
+                Waiter / Transfer Order
+              </label>
+              <select
+                value={editWaiter}
+                onChange={(e) => setEditWaiter(e.target.value)}
+                className="w-full h-9 px-2.5 rounded-md border border-zinc-200 bg-white text-xs font-medium text-zinc-950 outline-none focus:border-zinc-950"
+              >
+                {editWaiter && !waitersList.some(w => w.fullName === editWaiter) && (
+                  <option value={editWaiter}>{editWaiter}</option>
+                )}
+                {waitersList.map((w) => (
+                  <option key={w.fullName} value={w.fullName}>
+                    {w.fullName}
+                  </option>
+                ))}
+              </select>
+            </div>
             <div className="border border-zinc-200 rounded-md divide-y divide-zinc-200">
               {editItems.length === 0 ? (
                 <div className="px-3 py-4 text-xs text-zinc-500 text-center">

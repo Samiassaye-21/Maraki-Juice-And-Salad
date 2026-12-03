@@ -884,8 +884,13 @@ export default function App() {
   // Prompt Chef to confirm boxes in hand at start of day when logging in
   useEffect(() => {
     if (systemMode === 'chef' && isChefAuth && !chefBoxStatus.isConfirmed) {
-      setChefOpeningBoxesInput('');
-      setChefOpeningChofanBoxesInput('');
+      if (chefBoxStatus.prevDateIso) {
+        setChefOpeningBoxesInput(String(chefBoxStatus.suggestedOpeningStandardBoxes ?? chefBoxStatus.suggestedOpeningBoxes ?? 0));
+        setChefOpeningChofanBoxesInput(String(chefBoxStatus.suggestedOpeningChofanBoxes ?? 0));
+      } else {
+        setChefOpeningBoxesInput('');
+        setChefOpeningChofanBoxesInput('');
+      }
       setShowChefBoxOpeningModal(true);
     }
   }, [systemMode, isChefAuth, chefBoxStatus.isConfirmed]);
@@ -895,6 +900,22 @@ export default function App() {
     const stdVal = Math.max(0, Number(chefOpeningBoxesInput) || 0);
     const chofanVal = Math.max(0, Number(chefOpeningChofanBoxesInput) || 0);
     const totalVal = stdVal + chofanVal;
+    if (chefBoxStatus.prevDateIso) {
+      const minStd = chefBoxStatus.suggestedOpeningStandardBoxes ?? 0;
+      const minChofan = chefBoxStatus.suggestedOpeningChofanBoxes ?? 0;
+      if (stdVal < minStd) {
+        setChefOpeningBoxError(
+          `Normal boxes cannot be less than yesterday's remaining (${minStd}). If more were added, enter the new total.`
+        );
+        return;
+      }
+      if (chofanVal < minChofan) {
+        setChefOpeningBoxError(
+          `Chao Fan boxes cannot be less than yesterday's remaining (${minChofan}). If more were added, enter the new total.`
+        );
+        return;
+      }
+    }
     if (
       livePackagingAudit.standardBoxes?.bought > 0 &&
       stdVal > livePackagingAudit.standardBoxes.totalRemaining
@@ -1226,8 +1247,9 @@ export default function App() {
     setOrderStep(1);
     setCheckoutModalStep(0);
     setOrderType('Takeaway');
-    setSelectedShiftType('Day');
+    setSelectedShiftType(getCurrentBusinessShift());
     setActiveCategory('All');
+    setSearchQuery('');
     setBeuOrderId('');
     setCustomWaiterName('');
     setShowAddWaiterInput(false);

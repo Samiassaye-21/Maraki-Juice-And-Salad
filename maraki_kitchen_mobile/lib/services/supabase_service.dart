@@ -214,6 +214,7 @@ class KitchenSupabaseService {
     if (client == null) return false;
     try {
       await client.from('orders').update({
+        'waiter_name': order.waiterName.isEmpty ? null : order.waiterName,
         'total_amount': order.totalAmount,
         'cups_used': order.cupsCount,
         'boxes_used': order.boxesCount,
@@ -241,6 +242,97 @@ class KitchenSupabaseService {
     required List<OrderModel> orders,
     required Map<String, dynamic> dailyMap,
   }) {
+    final chofanRegex = RegExp(
+      r'chao\s*fan|chofan|chow\s*fan|fried\s*rice|\brice\b|\bpasta\b|spaghetti|macaroni|ሩዝ|ፓስታ|ቻው\s*ፋን|ቻውፋን',
+      caseSensitive: false,
+    );
+
+    ({int stdUsed, int chofanUsed, int takeawayCount, int homeCount})
+        countUsedForDate(String targetDate) {
+      int tCount = 0;
+      int hCount = 0;
+      int sUsed = 0;
+      int cUsed = 0;
+      for (final o in orders) {
+        if (o.isCancelled) continue;
+        if (getOrderIsoDate(o.createdAt) != targetDate) continue;
+        final isHome = o.orderType == 'Home' || o.channel == 'In-Store Home';
+        if (isHome) {
+          hCount++;
+        } else {
+          tCount++;
+          int orderStd = 0;
+          int orderChofan = 0;
+          for (final item in o.items) {
+            final q = (item['qty'] as num?)?.toInt() ?? 0;
+            if (q <= 0) continue;
+            final ct = (item['containerType'] ?? '').toString().toLowerCase();
+            final cat = (item['category'] ?? '').toString().toLowerCase();
+            final id = (item['id'] ?? '').toString();
+            if (ct == 'cup' || cat == 'juice' || id.startsWith('j')) continue;
+            final fullName =
+                '${item['name'] ?? ''} ${item['englishName'] ?? ''}';
+            if (ct == 'chofan_box' || chofanRegex.hasMatch(fullName)) {
+              orderChofan += q;
+            } else {
+              orderStd += q;
+            }
+          }
+          if (orderStd == 0 && orderChofan == 0 && o.boxesCount > 0) {
+            orderStd = o.boxesCount;
+          }
+          sUsed += orderStd;
+          cUsed += orderChofan;
+        }
+      }
+      return (
+        stdUsed: sUsed,
+        chofanUsed: cUsed,
+        takeawayCount: tCount,
+        homeCount: hCount,
+      );
+    }
+
+    final prevDates = dailyMap.keys
+        .where((d) => d.compareTo(dateIso) < 0)
+        .toList()
+      ..sort((a, b) => b.compareTo(a));
+    final prevDateIso = prevDates.isNotEmpty ? prevDates.first : null;
+    int suggestedStd = 0;
+    int suggestedChofan = 0;
+    if (prevDateIso != null && dailyMap[prevDateIso] is Map) {
+      final prevEntry =
+          Map<String, dynamic>.from(dailyMap[prevDateIso] as Map);
+      final prevHasSplit = prevEntry['openingStandardBoxes'] != null ||
+          prevEntry['openingChofanBoxes'] != null;
+      final prevOpenStd = prevHasSplit
+          ? ((prevEntry['openingStandardBoxes'] as num?)?.toInt() ?? 0)
+          : ((prevEntry['openingBoxesInHand'] as num?)?.toInt() ?? 0);
+      final prevOpenChofan = prevHasSplit
+          ? ((prevEntry['openingChofanBoxes'] as num?)?.toInt() ?? 0)
+          : 0;
+      final prevRecList = prevEntry['receivedToday'] is List
+          ? prevEntry['receivedToday'] as List
+          : const [];
+      int prevRecStd = 0;
+      int prevRecChofan = 0;
+      for (final r in prevRecList) {
+        if (r is! Map) continue;
+        final qty = (r['qty'] as num?)?.toInt() ?? 0;
+        if ((r['boxType'] ?? '').toString() == 'chofan_box') {
+          prevRecChofan += qty;
+        } else {
+          prevRecStd += qty;
+        }
+      }
+      final prevUsed = countUsedForDate(prevDateIso);
+      final rawPrevStd = prevOpenStd + prevRecStd - prevUsed.stdUsed;
+      final rawPrevChofan =
+          prevOpenChofan + prevRecChofan - prevUsed.chofanUsed;
+      suggestedStd = rawPrevStd < 0 ? 0 : rawPrevStd;
+      suggestedChofan = rawPrevChofan < 0 ? 0 : rawPrevChofan;
+    }
+
     final entry = dailyMap[dateIso] is Map
         ? Map<String, dynamic>.from(dailyMap[dateIso] as Map)
         : <String, dynamic>{};
@@ -248,13 +340,11 @@ class KitchenSupabaseService {
         entry['openingChofanBoxes'] != null;
     final isConfirmed = entry['openingConfirmedAt'] != null && hasSplit;
     final openingStd = isConfirmed
-        ? (hasSplit
-            ? ((entry['openingStandardBoxes'] as num?)?.toInt() ?? 0)
-            : ((entry['openingBoxesInHand'] as num?)?.toInt() ?? 0))
-        : 0;
-    final openingChofan = isConfirmed && hasSplit
+        ? ((entry['openingStandardBoxes'] as num?)?.toInt() ?? 0)
+        : suggestedStd;
+    final openingChofan = isConfirmed
         ? ((entry['openingChofanBoxes'] as num?)?.toInt() ?? 0)
-        : 0;
+        : suggestedChofan;
     final openingBoxes = openingStd + openingChofan;
 
     final recList = entry['receivedToday'] is List
@@ -274,49 +364,12 @@ class KitchenSupabaseService {
     final receivedTodayTotal = recStd + recChofan;
     final totalAvailableToday = openingBoxes + receivedTodayTotal;
 
-    int takeawayOrdersCount = 0;
-    int homeOrdersCount = 0;
-    int takeawayBoxesUsed = 0;
-    int standardBoxesUsed = 0;
-    int chofanBoxesUsed = 0;
-    final chofanRegex = RegExp(
-      r'chao\s*fan|chofan|chow\s*fan|fried\s*rice|\brice\b|\bpasta\b|spaghetti|macaroni|ሩዝ|ፓስታ|ቻው\s*ፋን|ቻውፋን',
-      caseSensitive: false,
-    );
-
-    for (final o in orders) {
-      if (o.isCancelled) continue;
-      if (getOrderIsoDate(o.createdAt) != dateIso) continue;
-      final isHome = o.orderType == 'Home' || o.channel == 'In-Store Home';
-      if (isHome) {
-        homeOrdersCount++;
-      } else {
-        takeawayOrdersCount++;
-        int orderStd = 0;
-        int orderChofan = 0;
-        for (final item in o.items) {
-          final q = (item['qty'] as num?)?.toInt() ?? 0;
-          if (q <= 0) continue;
-          final ct = (item['containerType'] ?? '').toString().toLowerCase();
-          final cat = (item['category'] ?? '').toString().toLowerCase();
-          final id = (item['id'] ?? '').toString();
-          if (ct == 'cup' || cat == 'juice' || id.startsWith('j')) continue;
-          final fullName =
-              '${item['name'] ?? ''} ${item['englishName'] ?? ''}';
-          if (ct == 'chofan_box' || chofanRegex.hasMatch(fullName)) {
-            orderChofan += q;
-          } else {
-            orderStd += q;
-          }
-        }
-        if (orderStd == 0 && orderChofan == 0 && o.boxesCount > 0) {
-          orderStd = o.boxesCount;
-        }
-        standardBoxesUsed += orderStd;
-        chofanBoxesUsed += orderChofan;
-        takeawayBoxesUsed += orderStd + orderChofan;
-      }
-    }
+    final todayUsed = countUsedForDate(dateIso);
+    final takeawayOrdersCount = todayUsed.takeawayCount;
+    final homeOrdersCount = todayUsed.homeCount;
+    final standardBoxesUsed = todayUsed.stdUsed;
+    final chofanBoxesUsed = todayUsed.chofanUsed;
+    final takeawayBoxesUsed = standardBoxesUsed + chofanBoxesUsed;
 
     final rawStdRemaining = openingStd + recStd - standardBoxesUsed;
     final rawChofanRemaining = openingChofan + recChofan - chofanBoxesUsed;
@@ -329,6 +382,9 @@ class KitchenSupabaseService {
     return ChefDailyBoxStatus(
       dateIso: dateIso,
       isConfirmed: isConfirmed,
+      prevDateIso: prevDateIso,
+      suggestedOpeningStandardBoxes: suggestedStd,
+      suggestedOpeningChofanBoxes: suggestedChofan,
       openingBoxes: openingBoxes,
       openingStandardBoxes: openingStd,
       openingChofanBoxes: openingChofan,

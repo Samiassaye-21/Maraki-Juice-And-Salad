@@ -56,6 +56,7 @@ class _KitchenPosScreenState extends State<KitchenPosScreen> {
 
   bool _promptedOpeningToday = false;
   Timer? _syncTimer;
+  final TextEditingController _searchController = TextEditingController();
 
   @override
   void initState() {
@@ -69,6 +70,7 @@ class _KitchenPosScreenState extends State<KitchenPosScreen> {
   @override
   void dispose() {
     _syncTimer?.cancel();
+    _searchController.dispose();
     super.dispose();
   }
 
@@ -186,6 +188,7 @@ class _KitchenPosScreenState extends State<KitchenPosScreen> {
 
   Future<void> _openStartOfDayDialog({required bool canDismiss}) async {
     final pkg = _packagingOverview;
+    final boxStatus = _currentBoxStatus;
     final res = await showChefOpeningBoxDialog(
       context: context,
       ethDate: _ethDate,
@@ -193,6 +196,9 @@ class _KitchenPosScreenState extends State<KitchenPosScreen> {
       boxesBought: pkg.boxesBought,
       overallBoxesRemaining: pkg.overallBoxesRemaining,
       isAmharic: widget.isAmharic,
+      prevDateIso: boxStatus.prevDateIso,
+      suggestedStandard: boxStatus.suggestedOpeningStandardBoxes,
+      suggestedChofan: boxStatus.suggestedOpeningChofanBoxes,
     );
     if (res == null) return;
     final std = res['standard'] ?? 0;
@@ -434,6 +440,9 @@ class _KitchenPosScreenState extends State<KitchenPosScreen> {
     setState(() {
       _orders = [order, ..._orders];
       _cart.clear();
+      _searchQuery = '';
+      _searchController.clear();
+      _selectedCategory = 'All';
       _orderType = finalOrderType;
       _shiftType = finalShiftType;
     });
@@ -462,11 +471,14 @@ class _KitchenPosScreenState extends State<KitchenPosScreen> {
   Widget build(BuildContext context) {
     final t = KitchenStrings(widget.isAmharic);
     final isDark = widget.isDark;
-    final bg = isDark ? const Color(0xFF020617) : const Color(0xFFF8FAFC);
-    final cardBg = isDark ? const Color(0xFF0F172A) : Colors.white;
-    final border = isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0);
-    final textMain = isDark ? Colors.white : const Color(0xFF0F172A);
-    final textSub = isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
+    final bg = isDark ? const Color(0xFF09090B) : const Color(0xFFFAFAFA);
+    final cardBg = isDark ? const Color(0xFF18181B) : Colors.white;
+    final subtleBg = isDark ? const Color(0xFF27272A) : const Color(0xFFF4F4F5);
+    final border = isDark ? const Color(0xFF27272A) : const Color(0xFFE4E4E7);
+    final textMain = isDark ? Colors.white : const Color(0xFF09090B);
+    final textSub = isDark ? const Color(0xFFA1A1AA) : const Color(0xFF71717A);
+    final accent = isDark ? Colors.white : const Color(0xFF09090B);
+    final accentFg = isDark ? const Color(0xFF09090B) : Colors.white;
 
     final boxStatus = _currentBoxStatus;
     final pkg = _packagingOverview;
@@ -504,10 +516,10 @@ class _KitchenPosScreenState extends State<KitchenPosScreen> {
               width: 32,
               height: 32,
               decoration: BoxDecoration(
-                color: const Color(0xFF059669),
-                borderRadius: BorderRadius.circular(10),
+                color: accent,
+                borderRadius: BorderRadius.circular(8),
               ),
-              child: const Icon(Icons.restaurant_rounded, color: Colors.white, size: 17),
+              child: Icon(Icons.restaurant_rounded, color: accentFg, size: 17),
             ),
             const SizedBox(width: 7),
             Text(
@@ -528,18 +540,18 @@ class _KitchenPosScreenState extends State<KitchenPosScreen> {
                   );
                   if (next != null) setState(() => _ethDate = next);
                 },
-                borderRadius: BorderRadius.circular(10),
+                borderRadius: BorderRadius.circular(8),
                 child: Container(
                   padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 5),
                   decoration: BoxDecoration(
-                    color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9),
-                    borderRadius: BorderRadius.circular(10),
+                    color: subtleBg,
+                    borderRadius: BorderRadius.circular(8),
                     border: Border.all(color: border),
                   ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      const Icon(Icons.calendar_today_rounded, size: 12, color: Color(0xFF059669)),
+                      Icon(Icons.calendar_today_rounded, size: 12, color: textMain),
                       const SizedBox(width: 4),
                       Flexible(
                         child: Text(
@@ -553,15 +565,16 @@ class _KitchenPosScreenState extends State<KitchenPosScreen> {
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
                         decoration: BoxDecoration(
-                          color: const Color(0xFF059669).withValues(alpha: 0.14),
-                          borderRadius: BorderRadius.circular(6),
+                          color: cardBg,
+                          borderRadius: BorderRadius.circular(5),
+                          border: Border.all(color: border),
                         ),
                         child: Text(
                           t.changeDate,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 9,
-                            fontWeight: FontWeight.w900,
-                            color: Color(0xFF059669),
+                            fontWeight: FontWeight.w800,
+                            color: textMain,
                           ),
                         ),
                       ),
@@ -581,10 +594,10 @@ class _KitchenPosScreenState extends State<KitchenPosScreen> {
             visualDensity: VisualDensity.compact,
             icon: Text(
               widget.isAmharic ? 'አማ' : 'EN',
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 11,
                 fontWeight: FontWeight.w900,
-                color: Color(0xFF059669),
+                color: textMain,
               ),
             ),
           ),
@@ -605,7 +618,7 @@ class _KitchenPosScreenState extends State<KitchenPosScreen> {
             padding: const EdgeInsets.only(right: 6),
             constraints: const BoxConstraints(minWidth: 34, minHeight: 34),
             visualDensity: VisualDensity.compact,
-            icon: const Icon(Icons.lock_outline_rounded, size: 18, color: Color(0xFF059669)),
+            icon: Icon(Icons.lock_outline_rounded, size: 18, color: textMain),
           ),
         ],
       ),
@@ -646,7 +659,7 @@ class _KitchenPosScreenState extends State<KitchenPosScreen> {
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
             decoration: BoxDecoration(
               color: cardBg,
-              borderRadius: BorderRadius.circular(16),
+              borderRadius: BorderRadius.circular(10),
               border: Border.all(color: border),
             ),
             child: Row(
@@ -661,13 +674,17 @@ class _KitchenPosScreenState extends State<KitchenPosScreen> {
                         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                         decoration: BoxDecoration(
                           color: boxStatus.boxesLeftInHand <= 0
-                              ? const Color(0xFFFFF1F2)
-                              : const Color(0xFFECFDF5),
-                          borderRadius: BorderRadius.circular(10),
+                              ? const Color(0xFFFEF2F2)
+                              : boxStatus.boxesLeftInHand <= 10
+                                  ? const Color(0xFFFFFBEB)
+                                  : subtleBg,
+                          borderRadius: BorderRadius.circular(8),
                           border: Border.all(
                             color: boxStatus.boxesLeftInHand <= 0
-                                ? const Color(0xFFFDA4AF)
-                                : const Color(0xFFA7F3D0),
+                                ? const Color(0xFFFECACA)
+                                : boxStatus.boxesLeftInHand <= 10
+                                    ? const Color(0xFFFDE68A)
+                                    : border,
                           ),
                         ),
                         child: Text(
@@ -676,10 +693,12 @@ class _KitchenPosScreenState extends State<KitchenPosScreen> {
                               : '📦 Std: ${boxStatus.standardBoxesLeftInHand} · CF: ${boxStatus.chofanBoxesLeftInHand}',
                           style: TextStyle(
                             fontSize: 12,
-                            fontWeight: FontWeight.w900,
+                            fontWeight: FontWeight.w800,
                             color: boxStatus.boxesLeftInHand <= 0
-                                ? const Color(0xFFBE123C)
-                                : const Color(0xFF065F46),
+                                ? const Color(0xFFDC2626)
+                                : boxStatus.boxesLeftInHand <= 10
+                                    ? const Color(0xFFB45309)
+                                    : textMain,
                           ),
                         ),
                       ),
@@ -706,9 +725,14 @@ class _KitchenPosScreenState extends State<KitchenPosScreen> {
                           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
                           decoration: BoxDecoration(
                             color: pkg.cupsRemaining <= 0
-                                ? const Color(0xFFFFF1F2)
-                                : (isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9)),
-                            borderRadius: BorderRadius.circular(10),
+                                ? const Color(0xFFFEF2F2)
+                                : subtleBg,
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(
+                              color: pkg.cupsRemaining <= 0
+                                  ? const Color(0xFFFECACA)
+                                  : border,
+                            ),
                           ),
                           child: Text(
                             widget.isAmharic
@@ -717,7 +741,7 @@ class _KitchenPosScreenState extends State<KitchenPosScreen> {
                             style: TextStyle(
                               fontSize: 11,
                               fontWeight: FontWeight.w800,
-                              color: pkg.cupsRemaining <= 0 ? const Color(0xFFBE123C) : textMain,
+                              color: pkg.cupsRemaining <= 0 ? const Color(0xFFDC2626) : textMain,
                             ),
                           ),
                         ),
@@ -728,15 +752,16 @@ class _KitchenPosScreenState extends State<KitchenPosScreen> {
                   onPressed: () => _openStartOfDayDialog(canDismiss: true),
                   child: Text(
                     widget.isAmharic ? 'አስተካክል' : 'Edit',
-                    style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800),
+                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: textMain),
                   ),
                 ),
                 ElevatedButton.icon(
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF059669),
-                    foregroundColor: Colors.white,
+                    backgroundColor: accent,
+                    foregroundColor: accentFg,
+                    elevation: 0,
                     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                   ),
                   onPressed: () => _openReceiveBoxesDialog(),
                   icon: const Icon(Icons.add, size: 15),
@@ -762,12 +787,22 @@ class _KitchenPosScreenState extends State<KitchenPosScreen> {
                             child: Column(
                               children: [
                                 TextField(
+                                  controller: _searchController,
                                   onChanged: (v) => setState(() => _searchQuery = v),
                                   style: TextStyle(color: textMain, fontSize: 13),
                                   decoration: InputDecoration(
                                     hintText: t.searchMenu,
                                     hintStyle: TextStyle(color: textSub, fontSize: 13),
                                     prefixIcon: Icon(Icons.search, size: 18, color: textSub),
+                                    suffixIcon: _searchQuery.isNotEmpty
+                                        ? IconButton(
+                                            icon: Icon(Icons.close, size: 17, color: textSub),
+                                            onPressed: () {
+                                              _searchController.clear();
+                                              setState(() => _searchQuery = '');
+                                            },
+                                          )
+                                        : null,
                                     filled: true,
                                     fillColor: cardBg,
                                     contentPadding: const EdgeInsets.symmetric(vertical: 10),
@@ -799,13 +834,24 @@ class _KitchenPosScreenState extends State<KitchenPosScreen> {
                                         Padding(
                                           padding: const EdgeInsets.only(right: 6),
                                           child: ChoiceChip(
-                                            label: Text(cat[1], style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800)),
+                                            label: Text(cat[1], style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700)),
                                             selected: _selectedCategory == cat[0],
-                                            selectedColor: const Color(0xFF059669),
+                                            selectedColor: accent,
+                                            backgroundColor: cardBg,
+                                            side: BorderSide(color: _selectedCategory == cat[0] ? accent : border),
+                                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                                             labelStyle: TextStyle(
-                                              color: _selectedCategory == cat[0] ? Colors.white : textMain,
+                                              color: _selectedCategory == cat[0] ? accentFg : textMain,
                                             ),
-                                            onSelected: (_) => setState(() => _selectedCategory = cat[0]),
+                                            onSelected: (_) {
+                                              if (_searchQuery.isNotEmpty || _searchController.text.isNotEmpty) {
+                                                _searchController.clear();
+                                              }
+                                              setState(() {
+                                                _selectedCategory = cat[0];
+                                                _searchQuery = '';
+                                              });
+                                            },
                                           ),
                                         ),
                                     ],
@@ -831,14 +877,14 @@ class _KitchenPosScreenState extends State<KitchenPosScreen> {
                                 final price = getDishEffectivePrice(dish, _orderType);
                                 return InkWell(
                                   onTap: () => _addToCart(dish),
-                                  borderRadius: BorderRadius.circular(18),
+                                  borderRadius: BorderRadius.circular(10),
                                   child: Container(
                                     decoration: BoxDecoration(
                                       color: cardBg,
-                                      borderRadius: BorderRadius.circular(18),
+                                      borderRadius: BorderRadius.circular(10),
                                       border: Border.all(
-                                        color: inCart != null ? const Color(0xFF059669) : border,
-                                        width: inCart != null ? 2 : 1,
+                                        color: inCart != null ? accent : border,
+                                        width: inCart != null ? 1.5 : 1,
                                       ),
                                     ),
                                     child: Column(
@@ -846,7 +892,7 @@ class _KitchenPosScreenState extends State<KitchenPosScreen> {
                                       children: [
                                         Expanded(
                                           child: ClipRRect(
-                                            borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
+                                            borderRadius: const BorderRadius.vertical(top: Radius.circular(9)),
                                             child: Stack(
                                               fit: StackFit.expand,
                                               children: [
@@ -854,7 +900,7 @@ class _KitchenPosScreenState extends State<KitchenPosScreen> {
                                                   dish.localAssetPath,
                                                   fit: BoxFit.cover,
                                                   errorBuilder: (_, __, ___) => Container(
-                                                    color: const Color(0xFF059669).withValues(alpha: 0.1),
+                                                    color: subtleBg,
                                                     child: Center(
                                                       child: Text(dish.emoji, style: const TextStyle(fontSize: 32)),
                                                     ),
@@ -867,13 +913,13 @@ class _KitchenPosScreenState extends State<KitchenPosScreen> {
                                                     child: Container(
                                                       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                                                       decoration: BoxDecoration(
-                                                        color: const Color(0xFF059669),
-                                                        borderRadius: BorderRadius.circular(12),
+                                                        color: accent,
+                                                        borderRadius: BorderRadius.circular(6),
                                                       ),
                                                       child: Text(
                                                         '${inCart.qty}x',
-                                                        style: const TextStyle(
-                                                          color: Colors.white,
+                                                        style: TextStyle(
+                                                          color: accentFg,
                                                           fontSize: 11,
                                                           fontWeight: FontWeight.w900,
                                                         ),
@@ -935,24 +981,22 @@ class _KitchenPosScreenState extends State<KitchenPosScreen> {
                                                     Container(
                                                       padding: const EdgeInsets.all(2),
                                                       decoration: BoxDecoration(
-                                                        color: const Color(0xFF059669).withValues(alpha: 0.12),
-                                                        borderRadius: BorderRadius.circular(10),
-                                                        border: Border.all(
-                                                          color: const Color(0xFF059669).withValues(alpha: 0.35),
-                                                        ),
+                                                        color: subtleBg,
+                                                        borderRadius: BorderRadius.circular(8),
+                                                        border: Border.all(color: border),
                                                       ),
                                                       child: Row(
                                                         mainAxisSize: MainAxisSize.min,
                                                         children: [
                                                           InkWell(
                                                             onTap: () => _updateCartQty(dish.id, -1),
-                                                            borderRadius: BorderRadius.circular(7),
+                                                            borderRadius: BorderRadius.circular(6),
                                                             child: Container(
                                                               width: 22,
                                                               height: 22,
                                                               decoration: BoxDecoration(
-                                                                color: isDark ? const Color(0xFF1E293B) : Colors.white,
-                                                                borderRadius: BorderRadius.circular(7),
+                                                                color: cardBg,
+                                                                borderRadius: BorderRadius.circular(6),
                                                               ),
                                                               child: Icon(Icons.remove, size: 13, color: textMain),
                                                             ),
@@ -961,24 +1005,24 @@ class _KitchenPosScreenState extends State<KitchenPosScreen> {
                                                             padding: const EdgeInsets.symmetric(horizontal: 6),
                                                             child: Text(
                                                               '${inCart.qty}',
-                                                              style: const TextStyle(
+                                                              style: TextStyle(
                                                                 fontSize: 11,
                                                                 fontWeight: FontWeight.w900,
-                                                                color: Color(0xFF059669),
+                                                                color: textMain,
                                                               ),
                                                             ),
                                                           ),
                                                           InkWell(
                                                             onTap: () => _updateCartQty(dish.id, 1),
-                                                            borderRadius: BorderRadius.circular(7),
+                                                            borderRadius: BorderRadius.circular(6),
                                                             child: Container(
                                                               width: 22,
                                                               height: 22,
                                                               decoration: BoxDecoration(
-                                                                color: const Color(0xFF059669),
-                                                                borderRadius: BorderRadius.circular(7),
+                                                                color: accent,
+                                                                borderRadius: BorderRadius.circular(6),
                                                               ),
-                                                              child: const Icon(Icons.add, size: 13, color: Colors.white),
+                                                              child: Icon(Icons.add, size: 13, color: accentFg),
                                                             ),
                                                           ),
                                                         ],
@@ -987,27 +1031,25 @@ class _KitchenPosScreenState extends State<KitchenPosScreen> {
                                                   else
                                                     InkWell(
                                                       onTap: () => _addToCart(dish),
-                                                      borderRadius: BorderRadius.circular(10),
+                                                      borderRadius: BorderRadius.circular(8),
                                                       child: Container(
                                                         padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
                                                         decoration: BoxDecoration(
-                                                          color: const Color(0xFF059669).withValues(alpha: 0.1),
-                                                          borderRadius: BorderRadius.circular(10),
-                                                          border: Border.all(
-                                                            color: const Color(0xFF059669).withValues(alpha: 0.25),
-                                                          ),
+                                                          color: subtleBg,
+                                                          borderRadius: BorderRadius.circular(8),
+                                                          border: Border.all(color: border),
                                                         ),
                                                         child: Row(
                                                           mainAxisSize: MainAxisSize.min,
                                                           children: [
-                                                            const Icon(Icons.add, size: 13, color: Color(0xFF059669)),
+                                                            Icon(Icons.add, size: 13, color: textMain),
                                                             const SizedBox(width: 3),
                                                             Text(
                                                               t.add,
-                                                              style: const TextStyle(
+                                                              style: TextStyle(
                                                                 fontSize: 11,
-                                                                fontWeight: FontWeight.w900,
-                                                                color: Color(0xFF059669),
+                                                                fontWeight: FontWeight.w800,
+                                                                color: textMain,
                                                               ),
                                                             ),
                                                           ],
@@ -1088,6 +1130,7 @@ class _KitchenPosScreenState extends State<KitchenPosScreen> {
                                       context: context,
                                       order: o,
                                       menu: _menu,
+                                      waiters: _waiters,
                                       isAmharic: widget.isAmharic,
                                     );
                                     if (res == null || !mounted) return;
@@ -1128,10 +1171,10 @@ class _KitchenPosScreenState extends State<KitchenPosScreen> {
                                               children: [
                                                 Text(
                                                   '${formatEtb(o.totalAmount)} ETB',
-                                                  style: const TextStyle(
+                                                  style: TextStyle(
                                                     fontSize: 13,
                                                     fontWeight: FontWeight.w900,
-                                                    color: Color(0xFF059669),
+                                                    color: textMain,
                                                   ),
                                                 ),
                                                 const SizedBox(width: 6),
@@ -1194,9 +1237,9 @@ class _KitchenPosScreenState extends State<KitchenPosScreen> {
                                     widget.isAmharic
                                         ? '$cartQty ምግብ(ቦች) • ትዕዛዝ እይ'
                                         : '$cartQty item(s) • View Order',
-                                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: const Color(0xFF059669)),
+                                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: textSub),
                                   ),
-                                  const Icon(Icons.keyboard_arrow_up_rounded, size: 16, color: Color(0xFF059669)),
+                                  Icon(Icons.keyboard_arrow_up_rounded, size: 16, color: textSub),
                                 ],
                               ),
                               Text(
@@ -1210,10 +1253,11 @@ class _KitchenPosScreenState extends State<KitchenPosScreen> {
                     ),
                     ElevatedButton.icon(
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF059669),
-                        foregroundColor: Colors.white,
+                        backgroundColor: accent,
+                        foregroundColor: accentFg,
+                        elevation: 0,
                         padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                       ),
                       onPressed: _handleCheckout,
                       icon: const Icon(Icons.send_rounded, size: 16),
@@ -1247,26 +1291,39 @@ class _TabPill extends StatelessWidget {
   Widget build(BuildContext context) {
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(12),
+      borderRadius: BorderRadius.circular(8),
       child: Container(
         padding: const EdgeInsets.symmetric(vertical: 9),
         decoration: BoxDecoration(
           color: active
-              ? const Color(0xFF059669)
-              : (isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9)),
-          borderRadius: BorderRadius.circular(12),
+              ? (isDark ? Colors.white : const Color(0xFF09090B))
+              : (isDark ? const Color(0xFF27272A) : const Color(0xFFF4F4F5)),
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(
+            color: active
+                ? (isDark ? Colors.white : const Color(0xFF09090B))
+                : (isDark ? const Color(0xFF27272A) : const Color(0xFFE4E4E7)),
+          ),
         ),
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(icon, size: 15, color: active ? Colors.white : Colors.grey),
+            Icon(
+              icon,
+              size: 15,
+              color: active
+                  ? (isDark ? const Color(0xFF09090B) : Colors.white)
+                  : (isDark ? const Color(0xFFA1A1AA) : const Color(0xFF71717A)),
+            ),
             const SizedBox(width: 6),
             Text(
               label,
               style: TextStyle(
                 fontSize: 12,
-                fontWeight: FontWeight.w900,
-                color: active ? Colors.white : (isDark ? Colors.white70 : const Color(0xFF334155)),
+                fontWeight: FontWeight.w800,
+                color: active
+                    ? (isDark ? const Color(0xFF09090B) : Colors.white)
+                    : (isDark ? Colors.white70 : const Color(0xFF3F3F46)),
               ),
             ),
           ],
@@ -1288,23 +1345,23 @@ class _SummaryCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF0F172A) : Colors.white,
-        borderRadius: BorderRadius.circular(14),
+        color: isDark ? const Color(0xFF18181B) : Colors.white,
+        borderRadius: BorderRadius.circular(10),
         border: Border.all(
-          color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0),
+          color: isDark ? const Color(0xFF27272A) : const Color(0xFFE4E4E7),
         ),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(label, style: const TextStyle(fontSize: 10, color: Colors.grey, fontWeight: FontWeight.w700)),
+          Text(label, style: const TextStyle(fontSize: 10, color: Color(0xFF71717A), fontWeight: FontWeight.w700)),
           const SizedBox(height: 2),
           Text(
             value,
             style: TextStyle(
               fontSize: 14,
               fontWeight: FontWeight.w900,
-              color: isDark ? Colors.white : const Color(0xFF0F172A),
+              color: isDark ? Colors.white : const Color(0xFF09090B),
             ),
           ),
         ],

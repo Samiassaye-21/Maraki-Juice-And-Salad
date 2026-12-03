@@ -106,8 +106,8 @@ class _PinLockScreenState extends State<PinLockScreen> {
                             child: Container(
                               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                               decoration: BoxDecoration(
-                                color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9),
-                                borderRadius: BorderRadius.circular(10),
+                                color: isDark ? const Color(0xFF27272A) : const Color(0xFFF4F4F5),
+                                borderRadius: BorderRadius.circular(8),
                               ),
                               child: Text(
                                 widget.isAmharic ? 'አማ' : 'EN',
@@ -118,17 +118,17 @@ class _PinLockScreenState extends State<PinLockScreen> {
                           const SizedBox(width: 6),
                           InkWell(
                             onTap: widget.onToggleTheme,
-                            borderRadius: BorderRadius.circular(10),
+                            borderRadius: BorderRadius.circular(8),
                             child: Container(
                               padding: const EdgeInsets.all(7),
                               decoration: BoxDecoration(
-                                color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9),
-                                borderRadius: BorderRadius.circular(10),
+                                color: isDark ? const Color(0xFF27272A) : const Color(0xFFF4F4F5),
+                                borderRadius: BorderRadius.circular(8),
                               ),
                               child: Icon(
                                 isDark ? Icons.wb_sunny_rounded : Icons.nightlight_round,
                                 size: 16,
-                                color: isDark ? Colors.amber : const Color(0xFF475569),
+                                color: isDark ? Colors.amber : const Color(0xFF71717A),
                               ),
                             ),
                           ),
@@ -141,10 +141,10 @@ class _PinLockScreenState extends State<PinLockScreen> {
                     width: 60,
                     height: 60,
                     decoration: BoxDecoration(
-                      color: const Color(0xFF059669).withValues(alpha: 0.14),
-                      borderRadius: BorderRadius.circular(18),
+                      color: const Color(0xFF09090B),
+                      borderRadius: BorderRadius.circular(14),
                     ),
-                    child: const Icon(Icons.restaurant_rounded, color: Color(0xFF059669), size: 30),
+                    child: const Icon(Icons.restaurant_rounded, color: Colors.white, size: 30),
                   ),
                   const SizedBox(height: 14),
                   Text(
@@ -168,8 +168,8 @@ class _PinLockScreenState extends State<PinLockScreen> {
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
                           color: filled
-                              ? const Color(0xFF059669)
-                              : (isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0)),
+                              ? const Color(0xFF09090B)
+                              : (isDark ? const Color(0xFF27272A) : const Color(0xFFE4E4E7)),
                         ),
                       );
                     }),
@@ -229,20 +229,20 @@ class _PinKey extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9),
-      borderRadius: BorderRadius.circular(14),
+      color: isDark ? const Color(0xFF27272A) : const Color(0xFFF4F4F5),
+      borderRadius: BorderRadius.circular(10),
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(10),
         child: Center(
           child: icon != null
-              ? Icon(icon, size: 20, color: isDark ? Colors.white : const Color(0xFF0F172A))
+              ? Icon(icon, size: 20, color: isDark ? Colors.white : const Color(0xFF09090B))
               : Text(
                   label ?? '',
                   style: TextStyle(
                     fontSize: 20,
                     fontWeight: FontWeight.w900,
-                    color: isDark ? Colors.white : const Color(0xFF0F172A),
+                    color: isDark ? Colors.white : const Color(0xFF09090B),
                   ),
                 ),
         ),

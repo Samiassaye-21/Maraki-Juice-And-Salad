@@ -11,9 +11,16 @@ Future<Map<String, int>?> showChefOpeningBoxDialog({
   required int boxesBought,
   required int overallBoxesRemaining,
   required bool isAmharic,
+  String? prevDateIso,
+  int suggestedStandard = 0,
+  int suggestedChofan = 0,
 }) async {
-  final stdController = TextEditingController();
-  final chofanController = TextEditingController();
+  final stdController = TextEditingController(
+    text: prevDateIso != null ? '$suggestedStandard' : '',
+  );
+  final chofanController = TextEditingController(
+    text: prevDateIso != null ? '$suggestedChofan' : '',
+  );
   String? errorText;
   return showDialog<Map<String, int>>(
     context: context,
@@ -53,6 +60,26 @@ Future<Map<String, int>?> showChefOpeningBoxDialog({
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            if (prevDateIso != null)
+              Container(
+                margin: const EdgeInsets.only(bottom: 10),
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF4F4F5),
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: const Color(0xFFE4E4E7)),
+                ),
+                child: Text(
+                  isAmharic
+                      ? 'ባለፈው ቀን ($prevDateIso) የቀረው: $suggestedStandard መደበኛ እና $suggestedChofan ቻኦ ፋን ቦክስ ነበር።'
+                      : 'Previous day ($prevDateIso) ended with $suggestedStandard normal & $suggestedChofan Chao Fan box(es).',
+                  style: const TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w800,
+                    color: Color(0xFF09090B),
+                  ),
+                ),
+              ),
             if (boxesBought > 0)
               Container(
                 margin: const EdgeInsets.only(bottom: 10),
@@ -128,6 +155,18 @@ Future<Map<String, int>?> showChefOpeningBoxDialog({
                 setState(() => errorText = isAmharic
                     ? 'እባክዎ ለሁለቱም ትክክለኛ ቁጥር ያስገቡ (0 ወይም ከዚያ በላይ)።'
                     : 'Please enter valid numbers (0 or more) for both.');
+                return;
+              }
+              if (prevDateIso != null && std < suggestedStandard) {
+                setState(() => errorText = isAmharic
+                    ? 'መደበኛ ቦክስ ከትናንቱ ቀሪ ($suggestedStandard) ማነስ አይችልም።'
+                    : 'Normal boxes cannot be less than yesterday\'s remaining ($suggestedStandard).');
+                return;
+              }
+              if (prevDateIso != null && chofan < suggestedChofan) {
+                setState(() => errorText = isAmharic
+                    ? 'ቻኦ ፋን ቦክስ ከትናንቱ ቀሪ ($suggestedChofan) ማነስ አይችልም።'
+                    : 'Chao Fan boxes cannot be less than yesterday\'s remaining ($suggestedChofan).');
                 return;
               }
               final total = std + chofan;
@@ -1080,10 +1119,20 @@ Future<Map<String, dynamic>?> showEditSubmittedOrderSheet({
   required BuildContext context,
   required OrderModel order,
   required List<MenuItemModel> menu,
+  required List<WaiterModel> waiters,
   required bool isAmharic,
 }) async {
   final editItems = order.items.map((e) => Map<String, dynamic>.from(e)).toList();
   MenuItemModel? selectedDish = menu.isNotEmpty ? menu.first : null;
+  final waiterNames = <String>[
+    for (final w in waiters) w.fullName,
+  ];
+  if (order.waiterName.isNotEmpty && !waiterNames.contains(order.waiterName)) {
+    waiterNames.insert(0, order.waiterName);
+  }
+  String selectedWaiter = order.waiterName.isNotEmpty
+      ? order.waiterName
+      : (waiterNames.isNotEmpty ? waiterNames.first : '');
   bool confirmDelete = false;
 
   bool isJuiceItem(Map<String, dynamic> item) {
@@ -1213,6 +1262,33 @@ Future<Map<String, dynamic>?> showEditSubmittedOrderSheet({
                     ],
                   ),
                   const SizedBox(height: 12),
+                  if (waiterNames.isNotEmpty) ...[
+                    DropdownButtonFormField<String>(
+                      initialValue: selectedWaiter,
+                      isExpanded: true,
+                      decoration: InputDecoration(
+                        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                        labelText: isAmharic ? 'አስተናጋጅ / አዛውር (Waiter)' : 'Waiter / Transfer Order',
+                      ),
+                      items: waiterNames
+                          .map(
+                            (name) => DropdownMenuItem(
+                              value: name,
+                              child: Text(
+                                name,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+                              ),
+                            ),
+                          )
+                          .toList(),
+                      onChanged: (val) {
+                        if (val != null) setState(() => selectedWaiter = val);
+                      },
+                    ),
+                    const SizedBox(height: 12),
+                  ],
                   if (editItems.isEmpty)
                     Container(
                       padding: const EdgeInsets.all(16),
@@ -1400,7 +1476,7 @@ Future<Map<String, dynamic>?> showEditSubmittedOrderSheet({
                                     shift: order.shift,
                                     channel: order.channel,
                                     orderType: order.orderType,
-                                    waiterName: order.waiterName,
+                                    waiterName: selectedWaiter,
                                     status: order.status,
                                     ethiopianDate: order.ethiopianDate,
                                     beuOrderId: order.beuOrderId,
